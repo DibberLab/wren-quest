@@ -275,6 +275,12 @@ Q.swordXP(5000);step(Q.S.swl===Q.TUNE.sword.capBase,'with no crown pieces the sw
 setPc(7);Q.swordXP(5000);step(Q.S.swl>=15&&Q.S.swl<=19,'with 7 pieces it stops in the high teens ('+Q.S.swl+')');
 setPc(13);Q.swordXP(5000);step(Q.S.swl<30,'one piece short of half the course, level 30 is still out of reach');
 setPc(14);Q.swordXP(5000);step(Q.S.swl===30,'at 14 pieces (about half the course) the sword reaches level 30');const mh2=Q.S.maxHp;Q.S.hpc=0;for(let i=0;i<4;i++)Q.heartPiece('t');Q.G.mode='play';T(2);adv();step(Q.S.maxHp===mh2+2,'four heart pieces make a container');
+// quick bar: tap Q/E switches, holding freezes the world, arrows scroll, letting go equips
+fresh();go(18,23);Q.P.x=112;Q.P.y=80;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;Q.G.ents=[];for(const k of ['boomerang','bow','axe','hammer','spear'])Q.S.items[k]=1;{const own=Q.usable(),s0=own[1];Q.S.sel=s0;
+ press('KeyE');step(Q.S.sel===own[2]&&Q.G.mode==='play','tapping E switches to the next item');Q.S.sel=s0;
+ K.KeyE=1;T(Q.TUNE.qbar.hold+2);step(Q.G.mode==='qbar'&&Q.S.sel===s0,'holding E opens the quick bar on the item you had');const t0=Q.S.time,px0=Q.P.x;
+ press('ArrowRight');press('ArrowRight');step(Q.S.sel===own[3]&&Q.S.time===t0&&Q.P.x===px0,'arrows scroll the bar while the world stays frozen');
+ press('ArrowLeft');K.KeyE=0;T(2);step(Q.G.mode==='play'&&Q.S.sel===own[2],'letting go of E equips the item under the cursor')}
 // a saved game loads where it left off
 fresh();Q.S.shards=[Q.HD0+1,Q.HD0+2];Q.S.gems=77;Q.S.swl=6;Q.save();Q.S=Object.assign(Q.newState(),Q.loadSave());Q.startLoaded();step(Q.S.shards.length===2&&Q.S.gems===77&&Q.S.swl===6&&Q.G.mode==='play','a saved game loads where it left off');
 return {checks:n,bad};"""
@@ -288,6 +294,9 @@ for(const [x,y] of [[18,23],[0,0],[35,23],[35,0]])shot('overworld HUD '+x+','+y,
 shot('hole 27 dungeon HUD',()=>{worst();Q.enterDungeon(Q.HD0+27);T(60);Q.G.mode='play'});
 shot('throne HUD',()=>{worst();Q.enterDungeon(Q.NDUN);T(60);Q.G.mode='play'});
 shot('pause items',()=>{worst();go(18,23);Q.G.mode='pause';Q.G.ppage=0;Q.G.pcur=Q.INV.length-1});
+shot('quick bar',()=>{worst();go(18,23)});
+shot('quick bar open',()=>{worst();go(18,23);let b=null,bl=-1;for(const k of Q.usable()){const [n,d]=Q.itemInfo(k),l=n.length+d.length;if(l>bl){bl=l;b=k}}Q.S.sel=b;Q.G.qb={i:0,rep:0,t:0};Q.G.mode='qbar'});
+shot('quick bar open potion',()=>{worst();go(18,23);Q.S.sel='p_stone';Q.G.qb={i:0,rep:0,t:0};Q.G.mode='qbar'});
 shot('pause map',()=>{worst();go(18,23);Q.G.mode='pause';Q.G.ppage=1;Q.G.pcur=0});
 for(const c of [1,2,3])shot('scorecard '+c,()=>{worst();go(18,23);Q.openCard(c);T(60)});
 shot('admin menu',()=>{worst();go(18,23);Q.G.adm={i:26,col:1};Q.G.mode='admin'});

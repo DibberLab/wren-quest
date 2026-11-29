@@ -124,6 +124,8 @@ const TUNE={
          // XP is for sword skill: only sword kills count, with bonuses for clean fighting; a hit taken costs progress
          xp:{kill:1,clean:1,cleanFrames:600,combo:1,spin:1,beam:1,parry:1,boss:5,bossClean:5,duel:3,hurt:1}},
   stamina:{roll:28,jump:24,sprint:0.55,spin:34,axe:12,hammer:18,pick:6,regen:1.2,regenWinded:0.9},
+  // Quick bar: hold Q/E this many frames to freeze play and scroll items; slots shown; bar alpha when something is under it.
+  qbar:{hold:12,slots:7,openSlots:9,repeat:8,fade:0.3},
   golf:{maxThrow:210,puttFt:30,par3Reach:1.33,par4Reach:2.09,powerSpeed:0.03,releaseSpeed:0.06,releaseAim:0.28,releaseCurve:0.35,
         puttZone:0.22,puttZonePerFt:0.0055,puttZoneMin:0.05,puttSpeed:0.02,puttSpeedPerFt:0.0008,failsPerHeart:3,heartsPerHole:1,
         // max = longest throw in ft, cv = how much the shape bends, wind = wind drift, turn = extra right turn, ric = glances off trees
@@ -1113,7 +1115,7 @@ function usable(){return INV.filter(owned)}
 function itemInfo(k){if(k.startsWith('m_')){const m=SHROOMS[k.slice(2)];return[m.n,m.d]}if(CONS[k])return[CONS[k].n,CONS[k].d];const it=ITEMS[k];return it?[it.n,it.d||'']:['','']}
 function addSecret(id){if(!S.secrets.includes(id)){S.secrets.push(id);G.floats.push({x:128,y:40,s:'SECRET FOUND! '+S.secrets.length+'/'+NSEC,t:120,c:'#ff80ff'});sfx('secret')}}
 const ITEMS={
- chakram:{n:'CHAKRAM',d:'Stuns foes, grabs loot',msg:'You got the CHAKRAM! It stuns enemies and fetches loot. Switch items with Q/E.',give(){S.items.chakram=1;S.sel='chakram'}},
+ chakram:{n:'CHAKRAM',d:'Stuns foes, grabs loot',msg:'You got the CHAKRAM! It stuns enemies and fetches loot. Tap Q/E to switch items, or hold Q/E to see them all.',give(){S.items.chakram=1;S.sel='chakram'}},
  bombs:{n:'BOMBS',d:'Blasts cracked rocks'},
  bow:{n:'BOW',d:'Each arrow costs 1 gem'},
  flame:{n:'FLAME ROD',d:'Fireballs burn bushes',msg:'You got the FLAME ROD! Hurl fireballs that hit hard and burn bushes.',give(){S.items.flame=1;S.sel='flame'}},
@@ -1762,7 +1764,7 @@ function shopStock(cv,taken){if(cv.type==='hcshop')return taken?[{item:'p_heal',
   return[{item:'bombs',price:20},{item:a,price:CONS[a].price},{item:b,price:CONS[b].price}]}
 function caveTalk(){const cv=G.room.cv,taken=S.caves.includes(cv.id);let m;
   switch(cv.type){
-  case'intro':if(!taken){S.caves.push(cv.id);say(((S.beats||[]).includes('practice')?'There you are. I saw that last putt. The Course is waking, Wren.':'There you are. The Course is waking, Wren.')+' I can feel the seals on all twenty-seven holes. I am too old to play it. You are not. Take these.',()=>{S.items.sword=1;S.items.shield=1;S.items.bow=1;S.items.bombs=1;S.items.disc_putt=1;S.bombs=10;S.gems+=30;S.inv.p_heal=1;S.sel='disc_putt';save();giveItem('kit','You got a SWORD, SHIELD, BOW and BOMBS! The first hole is the basket right outside. Sink a throw into it (K/X) and the ground will open onto its keeper. Swing with J/Z (A), jump with SPACE (Y), roll with SHIFT (B) and hold it to sprint. The green bar is your stamina. Use items with K/X (X), switch with Q/E. Arrows cost 1 gem each. Open your inventory with ENTER.')});return}else m=HINTS[0];break;
+  case'intro':if(!taken){S.caves.push(cv.id);say(((S.beats||[]).includes('practice')?'There you are. I saw that last putt. The Course is waking, Wren.':'There you are. The Course is waking, Wren.')+' I can feel the seals on all twenty-seven holes. I am too old to play it. You are not. Take these.',()=>{S.items.sword=1;S.items.shield=1;S.items.bow=1;S.items.bombs=1;S.items.disc_putt=1;S.bombs=10;S.gems+=30;S.inv.p_heal=1;S.sel='disc_putt';save();giveItem('kit','You got a SWORD, SHIELD, BOW and BOMBS! The first hole is the basket right outside. Sink a throw into it (K/X) and the ground will open onto its keeper. Swing with J/Z (A), jump with SPACE (Y), roll with SHIFT (B) and hold it to sprint. The green bar is your stamina. Use items with K/X (X). Tap Q/E to switch, or hold Q/E to see them all. Arrows cost 1 gem each. Open your inventory with ENTER.')});return}else m=HINTS[0];break;
   case'supply':m='Supply cache! Your bombs are full again, and there is a potion on the shelf.';S.bombs=bombMax();S.inv.p_heal=Math.min(9,(S.inv.p_heal||0)+(S.caves.includes(cv.id)?0:1));if(!S.caves.includes(cv.id))S.caves.push(cv.id);sfx('key');save();break;
   case'shop':case'hcshop':m='Welcome, traveler! Walk into an item to buy it.';break;
   case'smith':m='Finest steel in the land! Walk into a weapon to buy it. No refunds. No exceptions. No crying.';break;
@@ -2092,6 +2094,28 @@ function updTitle(){if(AU.ctx&&AU.name!=='title'&&!AU.song)play('title');const o
   if(G.t%3===0&&G.tem.length<70)G.tem.push({x:R()*W,y:H+2,vy:-(0.3+R()*0.8),vx:(R()-0.5)*0.3,c:pick(['#ff7a2f','#ffd040','#ff4020']),s:R()<0.3?2:1,a:1});
   for(const e of G.tem){e.x+=e.vx+Math.sin((G.t+e.y)*0.03)*0.2;e.y+=e.vy;e.a=clamp(e.y/H,0,1)}G.tem=G.tem.filter(e=>e.y>-4);
   if(G.t>20&&(IN.pa||IN.pst)){auInit();sfx('sel');play(null);if(o[G.menu]==='CONTINUE'){const s=loadSave();if(s){S=Object.assign(newState(),s);startLoaded();return}}newGame()}}
+// Quick bar: always along the bottom of play; holding Q/E freezes the world, arrows (or Q/E taps) scroll, letting go equips.
+function openQBar(){const own=usable();if(G.qbWas&&own.includes(G.qbWas))S.sel=G.qbWas;G.qbHold=0;G.qb={i:Math.max(0,own.indexOf(S.sel)),rep:0,t:0};G.mode='qbar';sfx('sel')}
+function updQBar(){const q=G.qb,own=usable();if(!own.length){G.mode='play';return}q.t++;q.i=Math.min(q.i,own.length-1);
+  let d=0;if(IN.pL||IN.pl)d=-1;else if(IN.pR||IN.pr)d=1;else if(IN.x){if(++q.rep>=TUNE.qbar.repeat){q.rep=0;d=IN.x}}if(!IN.x)q.rep=-8;else if(d&&(IN.pL||IN.pR))q.rep=-8;
+  if(d){q.i=(q.i+d+own.length)%own.length;sfx('text')}S.sel=own[q.i];
+  if(!IN.l&&!IN.r){G.mode='play';G.qb=null;P.icd=Math.max(P.icd||0,8);sfx('sel')}}
+function qbItems(n){const own=usable();if(!own.length)return{own,list:[]};const c=Math.max(0,own.indexOf(S.sel)),h=Math.floor(n/2),list=[];
+  if(own.length<=n){for(let i=0;i<own.length;i++)list.push({k:own[i],o:i-c})}else for(let o=-h;o<=h;o++)list.push({k:own[(c+o+own.length*9)%own.length],o});return{own,list}}
+function drawQBar(){const open=G.mode==='qbar',n=open?TUNE.qbar.openSlots:TUNE.qbar.slots,{own,list}=qbItems(n);if(!own.length)return;
+  const sw=20,y=HUD+PH-21,more=own.length>n,bw=Math.min(n,own.length)*sw+4+(more?16:0),x0=128-Math.floor(bw/2);
+  if(!open){const top=PH-24,under=(x,yy,w)=>yy+16>top&&x+w>x0&&x<x0+bw;let hid=under(P.x,P.y,16);if(!hid)for(const e of G.ents)if(!e.dead&&under(e.x,e.y,e.w||16)){hid=1;break}ctx.globalAlpha=hid?TUNE.qbar.fade:0.9}
+  else{px(ctx,'rgba(8,4,14,0.55)',0,HUD,PW,PH)}
+  px(ctx,'#0a0610',x0,y,bw,21);px(ctx,'#3a2e48',x0,y,bw,1);
+  const sorted=own.length<=n;for(const it of list){const cx=sorted?x0+2+(own.indexOf(it.k))*sw:128-10+it.o*sw,sel=it.o===0;
+    px(ctx,sel?'#ff7a2f':'#2e2438',cx,y+1,20,20);px(ctx,'#0a0610',cx+1,y+2,18,18);drawIcon(it.k==='chakram'&&S.items.storm?'storm':it.k,cx+2,y+3)}
+  if(more){const ac=open?'#ffe0b0':'#8a7d96';for(let i=0;i<4;i++){px(ctx,ac,x0+3+i,y+11-i,1,i*2+1);px(ctx,ac,x0+bw-4-i,y+11-i,1,i*2+1)}}
+  ctx.globalAlpha=1;if(!open)return;
+  const [nm,ds]=itemInfo(S.sel),cnt=S.sel.startsWith('m_')?S.bag[S.sel.slice(2)]:CONS[S.sel]?S.inv[S.sel]:0,lines=wrapT(ds,28).slice(0,3),bh=38+lines.length*10,by=y-6-bh;
+  px(ctx,'#ff7a2f',8,by,240,bh);px(ctx,'#140c1c',9,by+1,238,bh-2);
+  txt(nm.slice(0,cnt?24:28),14,by+5,'#ffe0b0');if(cnt)txt('x'+cnt,242,by+5,'#ffffff','right');
+  lines.forEach((l,i)=>txt(l,14,by+17+i*10,'#a99db2'));
+  txt('ARROWS PICK  LET GO: EQUIP',128,by+bh-13,'#7fffd4','center')}
 function updPause(){if(IN.pst||IN.pb){G.mode='play';sfx('sel');return}if(IN.pl||IN.pr){G.ppage=G.ppage?0:1;sfx('sel')}
   if(G.ppage&&IN.pa){const nx=nextHole();openCard(nx?Math.ceil(nx.n/9):1,'pause');return}
   if(!G.ppage){const NI=INV.length;let c=G.pcur||0;if(IN.pL)c=(c+NI-1)%NI;if(IN.pR)c=(c+1)%NI;if(IN.pu)c=(c+NI-7)%NI;if(IN.pd)c=(c+7)%NI;if(c!==G.pcur){G.pcur=c;sfx('text')}
@@ -2104,7 +2128,8 @@ function countingDown(){return !!(G.holeEnter||G.tutEnter||G.golfWait)}
 function updatePlay(){updTraps();
   if(G.hitstop>0){G.hitstop--;return}
   if(IN.pst&&!G.bossDie){G.mode='pause';G.ppage=0;const i=INV.indexOf(S.sel);G.pcur=i>=0?i:0;sfx('sel');return}
-  if(IN.pl)cycleItem(-1);if(IN.pr)cycleItem(1);
+  if(IN.pl||IN.pr){G.qbHold=0;G.qbWas=S.sel;cycleItem(IN.pl?-1:1)}
+  if((IN.l||IN.r)&&!G.bossDie){if(++G.qbHold>=TUNE.qbar.hold&&usable().length){openQBar();return}}else G.qbHold=0;
   if(G.duel&&updDuel()){updParts();return}
   S.time+=1/60;
   for(const k in G.bf)if(k!=='bubble'&&G.bf[k]>0)G.bf[k]--;if(G.flash>0)G.flash--;
@@ -2140,6 +2165,7 @@ function tick(){poll();G.t++;
   case'dialog':updDialog();break;
   case'hold':if(--G.holdT<=0){G.mode='play';say(G.holdMsg)}break;
   case'pause':updPause();break;
+  case'qbar':updQBar();break;
   case'dying':updDying();break;
   case'over':updOver();break;
   case'win':updWin();break;
@@ -2469,6 +2495,7 @@ function draw(){ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;
   else if(G.mode==='golf'&&G.golf)drawGolf();
   else{drawWorld();if(G.mode==='mthrow')drawMT()}
   ctx.filter='none';ctx.restore();
+  if(G.mode==='play'||G.mode==='qbar'||G.mode==='hold')drawQBar();
   drawHUD();if(G.mode==='golf')golfCoach();
   if(G.mode==='pause')drawPause();
   if(G.mode==='over')drawOver();
