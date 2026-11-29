@@ -798,6 +798,7 @@ function teeStep(t){const n=t.n,h=HOLES[n-1],cx=t.c*16+8,cy=t.w*16;
 // centred label kept inside the playfield
 function ctxt(t,x,y,c){const h=t.length*4;txt(t,clamp(x,h+2,PW-h-2),Math.max(2,y),c,'center')}
 function drawTee(){const t=G.tee;if(!t)return;const X=t.c*16,Y=t.w*16,n=t.n,won=teeWon(n),open=teeOpen(n),nx=!won&&open,pulse=(Math.sin(G.t*0.1)+1)/2;
+  if(nx&&S.items.sword){for(let i=0;i<4;i++){ctx.globalAlpha=(0.07+0.05*pulse)*(4-i)/4;px(ctx,'#ffe680',X+4-i,0,8+i*2,Y+8)}ctx.globalAlpha=1}
   const col=won?'#7fe060':nx?'#ffd040':'#6a5a8a';ctx.globalAlpha=won?0.5:nx?0.35+pulse*0.4:0.25;px(ctx,col,X+2,Y+4,12,8);ctx.globalAlpha=1;
   txt(''+n,X+8,Y+4,won?'#d8ffc8':nx?'#ffffff':'#8a7aa0','center');
   if(won){const dn=holeDone(n),fc=dn?'#ffd040':'#7fe060';px(ctx,'#1a1020',X+13,Y-11,2,15);px(ctx,fc,X+15,Y-11,7,5);px(ctx,dn?'#fff2a0':'#b8f0a0',X+15,Y-11,7,1);if(dn&&(G.t>>4)%2)px(ctx,'#ffffff',X+18,Y-9,1,1)}else if(nx&&G.t%6===0)part(X+3+R()*10,Y+10,'#ffe060',0,-0.5,24,1,0);
@@ -2416,7 +2417,7 @@ function drawWorld(){ctx.drawImage(G.bg,0,0);animTiles();drawTraps();drawPuzzle(
   drawPlayer(0,0);
   G.shots.forEach(drawShot);
   for(const p of G.parts){ctx.globalAlpha=Math.min(1,p.t/8);ctx.fillStyle=p.c;ctx.fillRect(Math.round(p.x),Math.round(p.y),p.s,p.s)}ctx.globalAlpha=1;
-  drawDark();if(G.room.kind==='over'){const e=sceneEra();if(e)px(ctx,e===1?'rgba(110,40,70,0.2)':e===2?'rgba(8,10,48,0.4)':'rgba(70,0,12,0.36)',0,0,PW,PH)}for(const f of G.floats)txt(f.s,Math.round(f.x),Math.round(f.y),f.c,'center');
+  drawDark();if(G.room.kind==='over'){const e=sceneEra();if(e)px(ctx,e===1?'rgba(110,40,70,0.2)':e===2?'rgba(8,10,48,0.4)':'rgba(70,0,12,0.36)',0,0,PW,PH)}for(const f of G.floats)ctxt(f.s,Math.round(f.x),Math.round(f.y),f.c);
   if(G.bossDie&&G.bossDie.t%12<3){px(ctx,'rgba(255,255,255,0.25)',0,0,PW,PH)}
   const boss=G.ents.find(e=>e.boss&&!e.dead);
   if(boss){px(ctx,'#000',40,PH-14,176,10);px(ctx,'#3a1010',42,PH-12,172,6);px(ctx,boss.hp<boss.maxhp/2?'#ff5030':'#ffb030',42,PH-12,Math.round(172*Math.max(0,boss.hp)/boss.maxhp),6);txt(boss.cfg.n,128,PH-26,'#ffffff','center')}
