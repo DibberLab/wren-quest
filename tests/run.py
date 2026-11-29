@@ -296,6 +296,13 @@ step(Q.DUN[Q.HD0+1].lvl===1&&Q.DUN[Q.HD0+27].lvl===10&&Q.HOLES.every(h=>h.n===1|
 {fresh();const a=Q.makeEnemy('skeleton',0,0,Q.DUN[Q.HD0+1].lvl),b=Q.makeEnemy('skeleton',0,0,Q.DUN[Q.HD0+27].lvl);step(b.hp>a.hp*1.8&&b.tier===2&&a.tier===0,'a hole 27 skeleton is much tougher than a hole 1 one ('+a.hp+' vs '+b.hp+')')}
 fresh();go(18,23);Q.G.slicks=[];Q.gooAt(100,100,1);step(Q.G.slicks[0].r<=8,'a big goo slick is small now (r '+Q.G.slicks[0].r+')');
 {fresh();const h=Q.HOLES[0],d=Q.HD0+1;Q.S.shards=[d];Q.S.dun[d]={unl:[],keys:[],item:0,boss:1,hc:0,vis:[]};step(!Q.holeDone(1),'a won hole with treasure left is not done');Q.S.dun[d].item=1;Q.S.dun[d].hc=1;step(Q.holeDone(1),'won with its item and heart taken, the hole is done')}
+// stance: A from aim plants the foot; green is a clean stance, early is off balance, past the line is a foot fault (+1)
+{fresh();go(18,23);Q.startGolf(5);T(3);const g=Q.G.golf;if(step(!!g,'the hole 5 challenge opens for the stance check')){g.ph='aim';g.t=200;g.mk={x:g.lie.x,y:g.lie.y-60};press('KeyJ');step(g.ph==='plant','A in aim goes to the stance');
+  const z=Q.footZone();g.ft=1-z/2;press('KeyJ');step(g.ph==='power'&&!g.offBal&&g.strokes===0,'planting in the green is a clean stance');
+  g.ph='plant';g.ft=0.1;press('KeyJ');step(g.ph==='power'&&g.offBal===1,'planting early is off balance');
+  g.ph='plant';g.ft=1.02;g.offBal=0;const s0=g.strokes;press('KeyJ');step(g.strokes===s0+1&&g.ph==='power','past the line is a foot fault: +1');
+  g.ph='plant';g.ft=0;const s1=g.strokes;for(let i=0;i<200&&g.ph==='plant';i++)T(1);step(g.strokes===s1+1,'waiting too long is a foot fault too');
+  step(Q.footZone()>Q.TUNE.golf.foot.zoneMin&&Q.TUNE.golf.foot.zone-27*Q.TUNE.golf.foot.shrink<Q.TUNE.golf.foot.zone,'the green zone narrows on later holes')}Q.G.golf=null;Q.G.mode='play'}
 // three save slots: each keeps its own game; the title loads the one you pick; erase empties it
 fresh();for(let i=0;i<3;i++)Q.eraseSave(i);Q.G.slot=1;Q.S.gems=111;Q.save();Q.G.slot=2;Q.S.gems=222;Q.save();
 step(!Q.slotInfo(0)&&Q.loadSave(1).gems===111&&Q.loadSave(2).gems===222,'two slots keep their own games and the third stays empty');
@@ -356,6 +363,7 @@ shot('hud crown complete',()=>{worst();go(18,23);Q.S.shards=[];for(let i=1;i<=27
 shot('hud crown new piece',()=>{worst();go(18,23);Q.S.shards=[];for(let i=1;i<=12;i++)Q.S.shards.push(Q.HD0+i);Q.drawHUD();Q.S.shards.push(Q.HD0+20);Q.drawHUD()});
 golf('aim',g=>{g.ph='aim';g.t=200;g.mk={x:g.lie.x,y:g.lie.y-210};g.pv=null});
 golf('power',g=>{g.ph='power';g.pw=1.1});
+golf('stance',g=>{g.ph='plant';g.ft=0.7});golf('foot fault msg',g=>{g.ph='plant';g.ft=0.7;g.msg={s:'GOOSE: FOOT FAULT! +1',c:'#fff',t:50}});prac('stance',g=>{g.ph='plant';g.ft=0.5});
 golf('release',g=>{g.ph='rel';g.pw=1;g.rel=0.9});
 golf('retry heart lost',g=>{g.ph='retry';g.t=80;g.heartLost=1;g.failed=1});
 golf('retry',g=>{g.ph='retry';g.t=80;g.heartLost=0;g.fails=1;g.failed=1});
