@@ -105,7 +105,7 @@ canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;width
     </div>
     <div class="card">
       <h2>The quest</h2>
-      <p>Long ago this land settled every quarrel with a round on the Old Course. When the Obsidian King cheated in the Crown Round, the Course turned him to black glass, and he shattered the Ember Crown and buried a piece under each of its 27 baskets. Get your gear from the old groundskeeper's cave, sink a basket to drop into its dungeon, beat its keeper, then play the hole honestly (par or better) to break the seal. The land darkens as the round goes on. Collect all 27 pieces and face the King on his throne in the far northeast. Talk to strangers (walk up and press attack) for quests, clues and lies. Eat strange mushrooms. Beware wandering champions. There are 16 secrets to find. Progress saves in this browser.</p>
+      <p>Long ago this land settled every quarrel with a round on the Old Course. When the Obsidian King cheated in the Crown Round (foot faults on every throw, and a bag thrown in front of his own rolling disc), the Course turned him to black glass, and he shattered the Ember Crown and buried a piece under each of its 27 baskets. Get your gear from the old groundskeeper's cave, sink a basket to drop into its dungeon, beat its keeper, then play the hole honestly (par or better) to break the seal. The land darkens as the round goes on. Collect all 27 pieces and face the King on his throne in the far northeast. Talk to strangers (walk up and press attack) for quests, clues and lies. Eat strange mushrooms. Beware wandering champions. There are 16 secrets to find. Progress saves in this browser.</p>
     </div>
   </section>
 </main>
@@ -137,7 +137,7 @@ const TUNE={
   jumps:{hurdle:0.04,rune:0.075,moat:0.03},     // share of plain screens with each jump place: 11 hurdles, 10 rune gates, 17 moats today
   gates:{ember:0.4,crystal:0.3},
   traps:{spikes:0.18,crumble:0.14,spikeDmg:1},   // share of hole-dungeon rooms with timed spikes / crumbling floor (grows with the hole number)
-  // Kestrel's matches after holes 9, 18, 27: her power/release wobble (sd) and putting by match; win prizes
+  // Goose's matches after holes 9, 18, 27: his power/release wobble (sd) and putting by match; win prizes
   rival:{holes:[9,18,27],powerSd:[0.07,0.05,0.035],releaseSd:[0.22,0.16,0.1],puttMiss:[0.4,0.3,0.2],landSd:[12,10,8],maxOver:3,driveFt:30,puttWide:1.35},              // share of moat islands that become Ember thorn rings / Crystal seal rings
   charm:{chance:0.3,chanceOwed:0.6},           // Marebear charm duel chance (owed = while she holds one of your hearts)
   folk:0.22                                     // share of eligible overworld screens with a wandering person
@@ -618,7 +618,7 @@ const LM_LORE={'STANDING STONES':'Golfers once leaned their bags on these stones
  'GLASS STATUE':'A statue of the Obsidian King, made of the same black glass as him. It looks... sad.','FORGE RUIN':'The King’s crown was forged here, then forged again after he broke it. The anvil is still warm.'};
 const WARDEN_LORE=['I. Before kings, the land settled its quarrels with a round of discs.','II. The first wardens laid twenty-seven holes, one for every kind of trouble.','III. They wove the Ember Crown from the light of honest rounds.',
  'IV. Whoever played the Crown Round fair wore the crown, and the night stayed away.','V. For a thousand years, it worked. Mostly.','VI. Then came a king who had never won a single thing.',
- 'VII. He practised for forty years. He still missed the last putt.','VIII. So he nudged his disc into the chains. Just a little.','IX. The Course saw. The Course always sees.',
+ 'VII. He practised for forty years. He still could not reach the chains.','VIII. So he stepped past his lie on every throw. Just a little.','IX. On the last hole he threw his bag in front of his rolling disc. The Course saw.',
  'X. It turned him to glass, so all could see through him.','XI. The wardens are long gone. Only the Course remembers.','XII. Play it honestly, apprentice, and it will remember you too.'];
 const LMS=[],LMAT={};
 function lmFit(t,fw,fh,key){const seen=reachFromExits(t),cand=[];for(let w=2;w<=9-fh;w++)for(let c=2;c<=14-fw;c++)cand.push([c,w]);
@@ -1060,17 +1060,21 @@ const FOLK_TALK=[
  ['My dog went into the caverns and came back glowing. He is fine. Happier, even.','He lights up the whole house now.'],
  ['I heard the Throne is made of every bad decision ever made.','Explains the smell.'],
  ['Nice cap. Very pointy. Very floppy. Very you.','I have a cap like that. It is on a goat now.']];
-const FOLK_KIND=[['talk',30],['sage',10],['trader',14],['gift',10],['thief',14],['bandit',12],['challenge',10]];
+const FOLK_KIND=[['talk',30],['sage',10],['trader',14],['gift',10],['thief',14],['bandit',12],['challenge',10],['busy',4]];
+// Link hurries past now and then. He is too busy to talk; he has to save Hyrule.
+const LINK_TALK=['Sorry, can\'t stop. Hyrule needs saving.','Still busy. Still Hyrule.','Is this the way to Hyrule? ...Never mind. No time!','Ask me after I save Hyrule. It\'s a whole thing.'];
 function pickFolk(){let t=0;for(const k of FOLK_KIND)t+=k[1];let r=R()*t;for(const k of FOLK_KIND){r-=k[1];if(r<=0)return k[0]}return'talk'}
 function spawnFolk(rm,avoid){const sp=placeSpot(rm,300+ri(200),avoid);if(!sp)return;const kind=pickFolk(),pi=ri(FOLK_PAL.length);
   const n={wand:1,kind,id:'folk',name:pick(FOLK_N1)+' '+pick(FOLK_N2),x:sp[0],y:sp[1],ox:2,oy:2,w:12,h:12,spr:'hd',pal:FOLK_PAL[pi],pk:'folk'+pi,solid:1,t:30+ri(60),dir:ri(4),talk:pick(FOLK_TALK),tk:0,lvl:rm.lvl};
   if(kind==='trader'){const it=pick(CONSK);n.item=it;n.price=Math.max(15,Math.round(CONS[it].price*0.8))}
+  if(kind==='busy'){n.name='Link';n.pal={h:'#7a5a3a',d:'#4a3420',r:'#6080c0'};n.pk='folklink'}
   if(kind==='trader')n.stay=1;G.npcs.push(n);G.ents=G.ents.filter(e=>Math.hypot(e.x-sp[0],e.y-sp[1])>24)}
 function folkFoe(n,type,loot){G.npcs=G.npcs.filter(o=>o!==n);const e=makeEnemy(type,n.x,n.y,Math.max(1,n.lvl||1));e.spawn=0;e.pal=Object.assign({},HPAL,n.pal);e.pk=n.pk;e.name=n.name;if(loot)e.loot=loot;if(type==='thief')e.harmless=1;G.ents.push(e);return e}
 function folkSteal(n){const amt=Math.min(S.gems,Math.max(3,Math.min(30,Math.floor(S.gems*0.2))));if(amt<=0){G.floats.push({x:n.x+8,y:n.y-6,s:'PFFT, BROKE.',t:60,c:'#e0d0b0'});n.kind='talk';return}S.gems-=amt;sfx('chak');G.floats.push({x:P.x+8,y:P.y-8,s:'-'+amt+' GEMS! THIEF!',t:80,c:'#ff8080'});folkFoe(n,'thief',amt)}
 function folkTalk(n){const nm=n.name.toUpperCase()+': ';n.tk++;
   switch(n.kind){
   case'talk':say(nm+n.talk[(n.tk-1)%n.talk.length]);break;
+  case'busy':say(nm+LINK_TALK[(n.tk-1)%LINK_TALK.length]);n.t=0;break;
   case'sage':say(nm+(n.tk===1?'Listen close, little hero. ':'')+pick(HINTS));break;
   case'trader':{const c=CONS[n.item];if(n.sold){say(nm+'Pleasure doing business. Mind the goo.');break}if(!n.offered){n.offered=1;say(nm+'Fine wares, fair prices! One '+c.n+' for '+n.price+' gems. Talk to me again to buy it.');break}
     if(S.gems<n.price){say(nm+'That is '+n.price+' gems. Your purse says otherwise.');break}if((S.inv[n.item]||0)>=9){say(nm+'Your pack is too full for this one.');break}S.gems-=n.price;S.inv[n.item]=(S.inv[n.item]||0)+1;n.sold=1;sfx('key');say(nm+'Sold! One '+c.n+'. '+c.d+'.');save();break}
@@ -1089,6 +1093,7 @@ function folkBandit(n){if(n.fired)return;n.fired=1;const nm=n.name.toUpperCase()
 function updFolk(n){const d=Math.hypot(n.x-P.x,n.y-P.y);
   if(n.kind==='thief'&&d<90&&G.mode==='play'){if(d<14){folkSteal(n);return}const a=Math.atan2(P.y-n.y,P.x-n.x);const nx=n.x+Math.cos(a)*0.5,ny=n.y+Math.sin(a)*0.5;if(efree(n,nx,ny)){n.x=nx;n.y=ny}return}
   if(n.kind==='bandit'&&d<52&&G.mode==='play'&&!n.fired){folkBandit(n);return}
+  if(n.kind==='busy'){if(--n.t<=0){n.t=20+ri(40);n.dir=ri(4)}const dd=DIRS[n.dir],nx=n.x+dd[0]*1.1,ny=n.y+dd[1]*1.1;if(efree(n,nx,ny)&&Math.hypot(nx-P.x,ny-P.y)>=18){n.x=nx;n.y=ny}else n.t=0;return}
   if(n.stay||d<30)return;
   if(--n.t<=0){n.t=40+ri(90);n.dir=R()<0.3?-1:ri(4)}if(n.dir<0)return;const dd=DIRS[n.dir],nx=n.x+dd[0]*0.35,ny=n.y+dd[1]*0.35;if(efree(n,nx,ny)&&Math.hypot(nx-P.x,ny-P.y)>=30){n.x=nx;n.y=ny}else n.t=0}
 function thiefEscape(e){const ex=e.x<=20?-1:e.x>=220?1:0,ey=e.y<=20?-1:e.y>=140?1:0;let dx=ex,dy=ey;if(!dx&&!dy){if(Math.abs(e.x-120)>Math.abs(e.y-80))dx=e.x<120?-1:1;else dy=e.y<80?-1:1}
@@ -1185,7 +1190,7 @@ function onEnter(){const rm=G.room;unstick();
     const avoid=[];if(R()<0.12){const sp=placeSpot(rm,61,avoid);if(sp)G.picks.push({kind:'mush',mt:pickShroom(),x:sp[0]+4,y:sp[1]+4,perm:1})}save()}}
 function placeSpot(rm,seed,avoid){const cells=reachCells().filter(([c,w])=>c>=2&&c<=13&&w>=2&&w<=8);const tx=3+Math.floor(h2(seed,rm.x,rm.y)*10),ty=2+Math.floor(h2(rm.y,seed,rm.x)*6);
   cells.sort((a,b)=>Math.hypot(a[0]-tx,a[1]-ty)-Math.hypot(b[0]-tx,b[1]-ty));for(const [c,w] of cells){if(avoid.some(a=>a[0]===c&&a[1]===w))continue;if(Math.hypot(c*16-P.x,w*16-P.y)<44)continue;avoid.push([c,w]);return[c*16,w*16]}return null}
-function placeExtras(rm){const avoid=[];if(rm.lm){const L=LMS[rm.lm.id];G.npcs.push({lm:rm.lm.id+1,x:rm.lm.fc*16,y:rm.lm.fw2*16-4,solid:0});if(!(S.lm||[]).includes(rm.lm.id))G.banner={s:L.nm,t:130}}if(rm.jf&&rm.jf.kind==='moat'&&!S.opened.includes('j:'+rm.key))G.picks.push({kind:'chest',x:rm.jf.ic*16+9,y:rm.jf.iw*16+10,w:14,h:12,perm:1,content:'jump',jk:rm.key,wide:rm.jf.wide});if(BASKETS.has(rm.key)){const sp=placeSpot(rm,777,avoid);if(sp)G.basket={x:sp[0],y:sp[1],cx:sp[0]+8,cy:sp[1]+5,made:0};const hh=HOLEOF[rm.key],ri=hh?TUNE.rival.holes.indexOf(hh.n):-1;if(ri>=0&&S.rival&&S.rival.pend.includes(ri)){const kp=placeSpot(rm,4343,avoid);if(kp)G.npcs.push({rivalMatch:ri+1,x:kp[0],y:kp[1],spr:'hd',pal:CAST.kestrel.pal,pk:'ckestrel',solid:1})}const cid=hh&&!S.shards.includes(HD0+hh.n)?castDue():null;if(cid){const c=CAST[cid],cp=placeSpot(rm,4242,avoid);if(cp)G.npcs.push({cast:cid,x:cp[0],y:cp[1],spr:c.spr,pal:c.pal,pk:'c'+cid,solid:1})}}(NPCAT[rm.key]||[]).forEach((id,i)=>{const d=NPCM[id];if(S.gone.includes(id)||(d.hide&&d.hide()))return;const sp=placeSpot(rm,i*31+7,avoid);if(!sp)return;
+function placeExtras(rm){const avoid=[];if(rm.lm){const L=LMS[rm.lm.id];G.npcs.push({lm:rm.lm.id+1,x:rm.lm.fc*16,y:rm.lm.fw2*16-4,solid:0});if(!(S.lm||[]).includes(rm.lm.id))G.banner={s:L.nm,t:130}}if(rm.jf&&rm.jf.kind==='moat'&&!S.opened.includes('j:'+rm.key))G.picks.push({kind:'chest',x:rm.jf.ic*16+9,y:rm.jf.iw*16+10,w:14,h:12,perm:1,content:'jump',jk:rm.key,wide:rm.jf.wide});if(BASKETS.has(rm.key)){const sp=placeSpot(rm,777,avoid);if(sp)G.basket={x:sp[0],y:sp[1],cx:sp[0]+8,cy:sp[1]+5,made:0};const hh=HOLEOF[rm.key],ri=hh?TUNE.rival.holes.indexOf(hh.n):-1;if(ri>=0&&S.rival&&S.rival.pend.includes(ri)){const kp=placeSpot(rm,4343,avoid);if(kp)G.npcs.push({rivalMatch:ri+1,x:kp[0],y:kp[1],spr:'hd',pal:CAST.goose.pal,pk:'cgoose',solid:1})}const cid=hh&&!S.shards.includes(HD0+hh.n)?castDue():null;if(cid){const c=CAST[cid],cp=placeSpot(rm,4242,avoid);if(cp)G.npcs.push({cast:cid,x:cp[0],y:cp[1],spr:c.spr,pal:c.pal,pk:'c'+cid,solid:1})}}(NPCAT[rm.key]||[]).forEach((id,i)=>{const d=NPCM[id];if(S.gone.includes(id)||(d.hide&&d.hide()))return;const sp=placeSpot(rm,i*31+7,avoid);if(!sp)return;
     G.npcs.push({id,x:sp[0],y:sp[1],spr:d.spr,pal:d.pal,pk:'n'+id,solid:!d.watch,watch:d.watch,flipY:d.flipY});G.ents=G.ents.filter(e=>Math.hypot(e.x-sp[0],e.y-sp[1])>20)});
   const nm=R()<0.1?1:0;for(let i=0;i<nm;i++){const sp=placeSpot(rm,50+i*13+ri(40),avoid);if(sp)G.picks.push({kind:'mush',mt:pickShroom(),x:sp[0]+4,y:sp[1]+4,perm:1})}
   if(rm.kind==='over'){if(G.thief&&G.thief.key===rm.key){const th=G.thief;G.thief=null;const sp=placeSpot(rm,500+ri(99),avoid);if(sp){const e=makeEnemy('thief',sp[0],sp[1],Math.max(1,th.lvl));e.spawn=0;e.pal=th.pal;e.pk=th.pk;e.name=th.name;e.loot=th.loot;e.hops=th.hops;e.harmless=1;G.ents.push(e);G.floats.push({x:sp[0]+8,y:sp[1]-8,s:'THERE IS THE THIEF!',t:90,c:'#ffe060'})}}
@@ -1254,7 +1259,7 @@ function golfReset(){const g=G.golf,c=g.c;g.lie={x:c.tee.x,y:c.tee.y};g.prev={x:
 function golfMsg(s,c,t){G.golf.msg={s,c:c||'#ffffff',t:t||90}}
 function golfDist(){const g=G.golf;return Math.hypot(g.c.bk.x-g.lie.x,g.c.bk.y-g.lie.y)}
 function golfBag(){const b=GDISCS.filter(k=>S.items[k]);return b.length?b:['disc_putt']}
-// a disc's golf flight after Kestrel-match upgrades (S.upg): Driver +30 ft, Midrange/Crystal half wind
+// a disc's golf flight after Goose-match upgrades (S.upg): Driver +30 ft, Midrange/Crystal half wind
 function discStat(k){const b=TUNE.golf.discs[k],u=S&&S.upg||{};if(!b)return b;const o=Object.assign({},b);if(u.drive&&k==='disc_drive')o.max+=TUNE.rival.driveFt;if(u.wind&&(k==='disc_mid'||k==='disc_crystal'))o.wind*=0.5;return o}
 function gDisc(){const g=G.golf;return discStat(g.bag[g.di])}
 function golfPick(){const g=G.golf,need=golfDist()-PUTT_FT*0.5;let best=g.bag.length-1,bm=1e9;g.bag.forEach((k,i)=>{const m=discStat(k).max;if(m>=need&&m<bm){bm=m;best=i}});if(bm===1e9){let mx=0;g.bag.forEach((k,i)=>{if(discStat(k).max>mx){mx=discStat(k).max;best=i}})}g.di=best}
@@ -1376,7 +1381,7 @@ function drawGolf(){const g=G.golf,c=g.c;if(g.ph==='putt'&&g.pt){drawPutt();retu
   px(ctx,'#1a1020',c.tee.x-9,Y(c.tee.y)-3,18,10);px(ctx,'#9a8a78',c.tee.x-8,Y(c.tee.y)-2,16,8);
   for(const t of c.trees)drawObstacle(th.ob,Math.round(t.x),Y(t.y),t.r);
   drawBasket({x:Math.round(c.bk.x)-8,y:Y(c.bk.y)-5,cx:c.bk.x,cy:Y(c.bk.y),made:g.made});
-  if(g.match){const m=g.match;const kp=g.ra&&g.ra.from&&g.ra.i<g.ra.pts.length/2?g.ra.from:m.kl;if(!m.kin||g.ra)ctx.drawImage(gs('hd',CAST.kestrel.pal,'ckestrel'),Math.round(kp.x)-8,Y(kp.y)-14);if(g.ra){const n=Math.min(g.ra.pts.length/2,Math.floor(g.ra.i));for(let i=Math.max(0,n-12);i<n;i++)px(ctx,'rgba(255,140,100,0.6)',Math.round(g.ra.pts[i*2]),Y(g.ra.pts[i*2+1]),1,1);if(n>0)disc(ctx,'#ff6040',Math.round(g.ra.pts[n*2-2]),Y(g.ra.pts[n*2-1])-3,3)}}
+  if(g.match){const m=g.match;const kp=g.ra&&g.ra.from&&g.ra.i<g.ra.pts.length/2?g.ra.from:m.kl;if(!m.kin||g.ra)ctx.drawImage(gs('hd',CAST.goose.pal,'cgoose'),Math.round(kp.x)-8,Y(kp.y)-14);if(g.ra){const n=Math.min(g.ra.pts.length/2,Math.floor(g.ra.i));for(let i=Math.max(0,n-12);i<n;i++)px(ctx,'rgba(255,140,100,0.6)',Math.round(g.ra.pts[i*2]),Y(g.ra.pts[i*2+1]),1,1);if(n>0)disc(ctx,'#ff6040',Math.round(g.ra.pts[n*2-2]),Y(g.ra.pts[n*2-1])-3,3)}}
   const aiming=g.ph==='aim'||g.ph==='power'||g.ph==='rel';
   if(aiming){if(!g.pv){const s=golfAim(),e=golfPath(g.lie.x,g.lie.y,s.a,s.D,s.cv);g.pv=e.pts}for(let i=0;i<g.pv.length;i+=8){const k=i/g.pv.length,q=Math.max(1,Math.round(1/z));px(ctx,'rgba(255,255,255,'+(0.35+0.5*k)+')',Math.round(g.pv[i]),Y(g.pv[i+1]),q,q)}
     ctx.strokeStyle='rgba(255,255,255,0.14)';ctx.lineWidth=1/z;ctx.beginPath();ctx.arc(g.lie.x,Y(g.lie.y),gDisc().max,0,6.29);ctx.stroke();
@@ -1395,8 +1400,8 @@ function drawGolf(){const g=G.golf,c=g.c;if(g.ph==='putt'&&g.pt){drawPutt();retu
     txt('RELEASE',6,by+12,'#ffe060');px(ctx,'#000',62,by+12,112,7);px(ctx,'#3a3048',63,by+13,110,5);px(ctx,'#2a7a5a',118-7,by+13,14,5);px(ctx,'#ffffff',118,by+11,1,9);if(g.ph==='rel')px(ctx,'#ff7a2f',117+Math.round(g.rel*54),by+11,3,9);
     }
   const big=(a,b,col,b2)=>{px(ctx,'rgba(0,0,0,0.7)',0,56,PW,b2?60:48);txt(a,128,62,col,'center',16);if(b)txt(b,128,84,'#ffffff','center');if(b2)txt(b2,128,98,'#a0d0ff','center')};
-  if(g.ph==='intro'&&g.match)big('KESTREL VS WREN','HOLE '+g.h.n+'  PAR '+g.h.par,'#ff9a70','LOWEST SCORE WINS');
-  else if(g.ph==='mres'){const m=g.match,w=m.res==='win';big(w?'YOU WIN!':m.res==='tie'?'A TIE!':'KESTREL WINS',(g.strokes>=99?'YOU GAVE UP':'YOU '+g.strokes)+'  -  KESTREL '+m.ks,w?'#7fffd4':'#ff9a70',g.t>50?(w?'A: CONTINUE':'A: REMATCH   B: LATER'):'')}
+  if(g.ph==='intro'&&g.match)big('GOOSE VS WREN','HOLE '+g.h.n+'  PAR '+g.h.par,'#ff9a70','LOWEST SCORE WINS');
+  else if(g.ph==='mres'){const m=g.match,w=m.res==='win';big(w?'YOU WIN!':m.res==='tie'?'A TIE!':'GOOSE WINS',(g.strokes>=99?'YOU GAVE UP':'YOU '+g.strokes)+'  -  GOOSE '+m.ks,w?'#7fffd4':'#ff9a70',g.t>50?(w?'A: CONTINUE':'A: REMATCH   B: LATER'):'')}
   else if(g.ph==='intro')g.tut?big('PRACTICE HOLE','NOTHING TO LOSE HERE','#7fffd4'):big('HOLE '+g.h.n+'  PAR '+g.h.par,holeCourse(g.h).nm,'#ffe060',g.admin?'SINK IT IN PAR OR BETTER':g.replay?'REPLAY  BEST '+S.bk[g.h.key].s+'  B: LEAVE':'PAR OR BETTER  B: WALK AWAY');
   if(g.ph==='retry'&&g.tut)big('OVER PAR','NO HARM DONE IN PRACTICE','#ff6040',g.t>50?'A: AGAIN   B: SKIP':'');
   else if(g.ph==='retry'&&g.replay)big('OVER PAR','NO HEARTS AT STAKE ON A REPLAY','#ff6040',g.t>50?'A: AGAIN   B: LEAVE':'');
@@ -1430,7 +1435,8 @@ const SCENES={
  opening:[
   ['course','','Long ago this land settled every quarrel with one game: a round on the Old Course, twenty-seven holes laid by the first wardens.'],
   ['crown','','Whoever played the Crown Round honestly wore the Ember Crown, and its light kept the endless night away.'],
-  ['king','','Then a king played the Crown Round and nudged his disc into the chains when he thought no one was looking.'],
+  ['king','','Then a king played the Crown Round and cheated. On every tee he stepped a foot past his lie. Foot faults, every throw.'],
+  ['king','','On the last hole his disc rolled away down a hill, and he threw his bag in front of it to stop it.'],
   ['shards','','The Course saw. It turned him to black glass. In his rage the Obsidian King shattered the Crown and buried a piece under every basket.'],
   ['course','','His keepers guard each piece. Beat a keeper, then play its hole honestly, par or better, and the seal breaks.'],
   ['wren','','The wardens are long gone. Only the old groundskeeper is left, and his apprentice. Wake up, Wren.']],
@@ -1441,7 +1447,7 @@ const SCENES={
   ['king','THE OBSIDIAN KING','The front nine. Anyone can par the front nine.'],
   ['dusk','THE OBSIDIAN KING','Let us see how you play at dusk.']],
  eighteen:[
-  ['king','THE OBSIDIAN KING','Eighteen holes and not one stroke fudged. I never managed three.'],
+  ['king','THE OBSIDIAN KING','Eighteen holes and not one foot fault. I never managed three.'],
   ['night','THE OBSIDIAN KING','The night is mine now. Finish the round, if you can still see the chains.']],
  all:[
   ['crown','','The last seal breaks. Twenty-seven pieces hum together in Wren\'s pack.'],
@@ -1449,11 +1455,12 @@ const SCENES={
   ['king','THE OBSIDIAN KING','The far northeast, caddie. One more hole. No par this time.']],
  throne:[
   ['king','THE OBSIDIAN KING','You came. Good. I have waited a very long time for an honest opponent.'],
-  ['king','THE OBSIDIAN KING','The Course will not watch this one. Just you and me.'],
+  ['king','THE OBSIDIAN KING','The Course will not watch this one. Step past your lie if you like. Nobody will know.'],
+  ['wren','WREN','"I will know."'],
   ['king','THE OBSIDIAN KING','Draw.']],
  ending:[
   ['cracked','','The Obsidian King falls to one knee. The glass cracks, and cracks again.'],
-  ['oldman','','Inside is only an old man holding a chipped putter. "I just wanted to win," he says. "Just once."'],
+  ['oldman','','Inside is only an old man hugging a dented disc bag. "I just wanted to win," he says. "Just once."'],
   ['wren','WREN','"Then play a round with me. An honest one. Win it fair, or lose it fair."'],
   ['crown','','The Ember Crown rises, whole, and dawn spills over the Old Course for the first time in a hundred years.'],
   ['course','','Somewhere a basket rings. Then another. The land is playing again.']]};
@@ -1498,13 +1505,13 @@ function startReplay(n){startGolf(n);const g=G.golf;g.admin=false;g.replay=1}
 function replayEnd(){G.golf=null;G.mode='play';G.parts=[];areaMusic()}
 function replayOffer(n){const h=HOLES[n-1],e=S.bk[h.key],m=medalOf(h);ask('Replay hole '+n+' for a better medal? Best: '+(e?e.s+(m?' ('+MEDAL[m][0]+')':''):'-')+'. No hearts at stake.',[['Play it.',()=>startReplay(n)],['Not now.',()=>{}]])}
 
-// ================= KESTREL'S MATCHES =================
-// After holes 9, 18 and 27 Kestrel challenges Wren to the same hole, head to head. She tees off first and turns alternate.
-// Lower total wins; a tie or a loss can be replayed now or later (she waits at that basket). Each win upgrades a disc.
+// ================= GOOSE'S MATCHES =================
+// After holes 9, 18 and 27 Goose challenges Wren to the same hole, head to head. He tees off first and turns alternate.
+// Lower total wins; a tie or a loss can be replayed now or later (he waits at that basket). Each win upgrades a disc.
 const RIVAL_PRIZE=[['drive','Your DRIVER now flies 30 ft further.'],['wind','Your MIDRANGE and CRYSTAL now drift half as much in wind.'],['putt','Your putting target is a third wider.']];
 function gauss(){return (R()+R()+R()+R()-2)*1.732}
-function rivalOffer(idx){const lines=["Hole nine, apprentice. You and me, right now. Lowest score wins.","Rematch time. Hole eighteen. I've been practising. A lot.","Last one. Hole twenty-seven, under a blood moon. Let's make it count."];
-  ask('KESTREL: '+lines[idx],[["You're on.",()=>startMatch(idx)],['Not now.',()=>say("KESTREL: Chicken. I'll wait by the basket.")]])}
+function rivalOffer(idx){const lines=["Hole nine, apprentice. You and me, right now, by the book. Lowest score wins.","Rematch. Hole eighteen. I've been practising my stance. A lot.","Last one. Hole twenty-seven, under a blood moon. Feet behind the lie. Let's make it count."];
+  ask('GOOSE: '+lines[idx],[["You're on.",()=>startMatch(idx)],['Not now.',()=>say("GOOSE: Noted. Delay of game is not a penalty. Yet. I'll wait by the basket.")]])}
 function startMatch(idx){const hn=TUNE.rival.holes[idx];startGolf(hn);const g=G.golf;g.admin=false;g.match={idx,kl:{x:g.c.tee.x+12,y:g.c.tee.y},ks:0,kin:0,first:1}}
 function rivalAimFor(lie,mk,cv){const T=Math.hypot(mk.x-lie.x,mk.y-lie.y)||1,base=Math.atan2(mk.y-lie.y,mk.x-lie.x);let a=base,D=T;for(let i=0;i<5;i++){const e=golfPath(lie.x,lie.y,a,D,cv),ch=Math.hypot(e.x-lie.x,e.y-lie.y)||1;a-=Math.atan2(e.y-lie.y,e.x-lie.x)-base;D*=T/ch}return{a,D}}
 function rivalFly(c,x,y,a,D,cv){const v0=Math.sqrt(2*0.05*Math.max(1,D));let v=v0,t=0,hit=0;const T=v0/0.05,zm=Math.min(18,6+12*D/GOLF_MAX),pts=[];
@@ -1512,52 +1519,52 @@ function rivalFly(c,x,y,a,D,cv){const v0=Math.sqrt(2*0.05*Math.max(1,D));let v=v
     if(Math.hypot(x-c.bk.x,y-c.bk.y)<7&&z<10){if(sp<0.85)return{pts,res:'in',x,y};if(!hit){hit=1;v*=0.3;a+=Math.PI}}
     for(const tr of c.trees)if(z<13&&Math.hypot(x-tr.x,y-tr.y)<tr.r+2)return{pts,res:'stop',x:x-Math.cos(a)*4,y:y-Math.sin(a)*4};if(x<4||x>252||y<4||y>c.L-4)return{pts,res:'ob',x,y}}
   return{pts,res:c.water.some(w=>x>=w.x&&x<=w.x+w.w&&y>=w.y&&y<=w.y+w.h)?'ob':'stop',x,y}}
-// one Kestrel throw: returns the animation and what happens to her lie
+// one Goose throw: returns the animation and what happens to his lie
 function rivalShot(){const g=G.golf,m=g.match,c=g.c,R0=TUNE.rival,i=m.idx,L=m.kl,d=Math.hypot(c.bk.x-L.x,c.bk.y-L.y);m.ks++;
-  if(d<=PUTT_FT){const miss=R0.puttMiss[i]*d/PUTT_FT;if(R()>miss){m.kin=1;return{pts:[L.x,L.y,(L.x+c.bk.x)/2,(L.y+c.bk.y)/2,c.bk.x,c.bk.y],msg:'KESTREL SINKS THE PUTT!'}}
-    const u={x:(L.x-c.bk.x)/(d||1),y:(L.y-c.bk.y)/(d||1)},r=3+R()*5;m.kl={x:c.bk.x+u.x*r,y:c.bk.y+u.y*r};return{pts:[L.x,L.y,m.kl.x,m.kl.y],msg:'KESTREL MISSES THE PUTT'}}
+  if(d<=PUTT_FT){const miss=R0.puttMiss[i]*d/PUTT_FT;if(R()>miss){m.kin=1;return{pts:[L.x,L.y,(L.x+c.bk.x)/2,(L.y+c.bk.y)/2,c.bk.x,c.bk.y],msg:'GOOSE SINKS THE PUTT!'}}
+    const u={x:(L.x-c.bk.x)/(d||1),y:(L.y-c.bk.y)/(d||1)},r=3+R()*5;m.kl={x:c.bk.x+u.x*r,y:c.bk.y+u.y*r};return{pts:[L.x,L.y,m.kl.x,m.kl.y],msg:'GOOSE MISSES THE PUTT'}}
   const max=discStat('disc_drive').max;let tx=c.bk.x,ty=c.bk.y;if(c.mid&&L.y>c.mid.y+20&&d>max*0.9&&Math.hypot(c.mid.x-L.x,c.mid.y-L.y)>60){tx=c.mid.x;ty=c.mid.y}
   const dd=Math.hypot(tx-L.x,ty-L.y),k=Math.min(1,max/dd),mk={x:L.x+(tx-L.x)*k,y:L.y+(ty-L.y)*k},T=Math.sqrt(2*0.05*Math.max(1,dd*k))/0.05;mk.x-=c.wind.x*T*0.85;mk.y-=c.wind.y*T*0.85;
-  // pick the cleanest line first (3 shapes x 7 angles x full or 60% length, no wobble), then throw it with her wobble
+  // pick the cleanest line first (3 shapes x 7 angles x full or 60% length, no wobble), then throw it with his wobble
   let best=null,bd=1e9;for(const sh of [0,-0.75,0.75])for(const da of [0,-0.25,0.25,-0.6,0.6,-1.1,1.1])for(const rf of [1,0.6]){const a0=Math.atan2(mk.y-L.y,mk.x-L.x)+da,r0=Math.hypot(mk.x-L.x,mk.y-L.y)*rf,m2={x:L.x+Math.cos(a0)*r0,y:L.y+Math.sin(a0)*r0},so=rivalAimFor(L,m2,sh),tf=rivalFly(c,L.x,L.y,so.a,so.D,sh);const q=tf.res==='in'?-1:tf.res==='ob'?1e8:Math.hypot(c.bk.x-tf.x,c.bk.y-tf.y);if(q<bd){bd=q;best={so,sh}}}
   const sol=best.so,rel=gauss()*R0.releaseSd[i],pw=1+gauss()*R0.powerSd[i],D=Math.max(10,sol.D*pw+gauss()*R0.landSd[i]),f=rivalFly(c,L.x,L.y,sol.a+rel*TUNE.golf.releaseAim,D,best.sh+rel*TUNE.golf.releaseCurve);
-  if(f.res==='in'){m.kin=1;return{pts:f.pts,msg:m.ks===1?'KESTREL: ACE!!':'KESTREL HOLES OUT!'}}
-  if(f.res==='ob'){m.ks++;return{pts:f.pts,msg:'KESTREL: '+holeCourse(g.h).msg+' +1'}}
-  // like Wren's lies: step clear of a tree she stopped against, and off any hazard edge
+  if(f.res==='in'){m.kin=1;return{pts:f.pts,msg:m.ks===1?'GOOSE: ACE!!':'GOOSE HOLES OUT!'}}
+  if(f.res==='ob'){m.ks++;return{pts:f.pts,msg:'GOOSE: '+holeCourse(g.h).msg+' +1'}}
+  // like Wren's lies: step clear of a tree he stopped against, and off any hazard edge
   let lx=f.x,ly=f.y;for(const t of c.trees){const q=Math.hypot(lx-t.x,ly-t.y);if(q<t.r+4){lx=t.x+(lx-t.x)/(q||1)*(t.r+5);ly=t.y+(ly-t.y)/(q||1)*(t.r+5)}}
   for(const w of c.water)if(lx>=w.x&&lx<=w.x+w.w&&ly>=w.y&&ly<=w.y+w.h)ly=ly<w.y+w.h/2?w.y-3:w.y+w.h+3;
-  m.kl={x:clamp(lx,8,248),y:clamp(ly,8,c.L-8)};return{pts:f.pts,msg:'KESTREL: '+Math.round(Math.hypot(c.bk.x-m.kl.x,c.bk.y-m.kl.y))+' FT TO GO'}}
-// Kestrel takes her turn (if she hasn't holed out), then `then` resumes Wren's turn
+  m.kl={x:clamp(lx,8,248),y:clamp(ly,8,c.L-8)};return{pts:f.pts,msg:'GOOSE: '+Math.round(Math.hypot(c.bk.x-m.kl.x,c.bk.y-m.kl.y))+' FT TO GO'}}
+// Goose takes his turn (if he hasn't holed out), then `then` resumes Wren's turn
 function rivalTurn(then){const g=G.golf,m=g.match;if(m.kin||m.ks>=g.c.par+TUNE.rival.maxOver+1){m.kin=1;then();return}const from={x:m.kl.x,y:m.kl.y},r=rivalShot();g.ph='rival';g.ra={pts:r.pts,i:0,msg:r.msg,then,t:0,from}}
 function updRival(){const g=G.golf,ra=g.ra;if(!ra){g.ph='aim';return}const n=ra.pts.length/2;if(ra.i<n){ra.i=Math.min(n,ra.i+(n<10?0.25:1));if(Math.floor(ra.i)%10===0)sfx('chak');return}
   if(!ra.t){golfMsg(ra.msg,'#ff9a70',70);if(g.match.kin)sfx('chains')}if(++ra.t>55){g.ra=null;const f=ra.then;f()}}
-// after Wren's throw lands (or she holes out): Kestrel's turn, or the result
+// after Wren's throw lands (or he holes out): Goose's turn, or the result
 function matchNext(){const g=G.golf,m=g.match;if(g.made){if(m.kin){matchResult();return}rivalTurn(()=>{if(m.kin)matchResult();else rivalTurn(()=>matchNext())});return}
   if(g.strokes>=g.c.par+TUNE.rival.maxOver){g.strokes=99;if(m.kin)matchResult();else{m.kin=1;matchResult()}return}
   const go=()=>{g.disc=null;if(golfDist()<=PUTT_FT)startPutt();else{g.ph='aim';golfHome()}};if(m.kin)go();else rivalTurn(go)}
 function matchResult(){const g=G.golf,m=g.match;g.ph='mres';g.t=0;m.res=g.strokes<m.ks?'win':g.strokes===m.ks?'tie':'lose';sfx(m.res==='win'?'secret':'hurt')}
-function matchEnd(again){const g=G.golf,m=g.match;G.golf=null;G.mode='play';G.parts=[];areaMusic();S.rival=S.rival||{won:[],pend:[]};const st=castState('kestrel');
+function matchEnd(again){const g=G.golf,m=g.match;G.golf=null;G.mode='play';G.parts=[];areaMusic();S.rival=S.rival||{won:[],pend:[]};const st=castState('goose');
   if(m.res==='win'){S.rival.won.push(m.idx);S.rival.pend=S.rival.pend.filter(x=>x!==m.idx);S.upg=S.upg||{};S.upg[RIVAL_PRIZE[m.idx][0]]=1;st.r++;save();
-    say(["KESTREL: ...You beat me. Fair and square. Here. Take my old trick.","KESTREL: Again?! How?! ...Fine. You've earned this.","KESTREL: You beat me under a blood moon. I'll never forget it. Go fix the crown."][m.idx]+' '+RIVAL_PRIZE[m.idx][1]);return}
-  save();if(again){startMatch(m.idx);return}say("KESTREL: Ha! Come find me by the basket when you want another go.")}
+    say(["GOOSE: ...You beat me. Clean feet, clean card. Here. Take my old trick.","GOOSE: Again?! I watched every throw. Not one fault. ...Fine. You've earned this.","GOOSE: You beat me under a blood moon, by the book. I'll never forget it. Go fix the crown."][m.idx]+' '+RIVAL_PRIZE[m.idx][1]);return}
+  save();if(again){startMatch(m.idx);return}say("GOOSE: Good game. By the book. Come find me by the basket when you want another go.")}
 
 // ================= RECURRING CAST =================
 // Each cast member has beats: one short conversation each, met at the basket of a hole you haven't won yet once you hold `min` crown pieces.
 // Wren picks a reply; `d` nudges rapport (S.cast[id].r), which later lines read. One cast member per screen, in CAST_ORDER.
 const CAST={
- kestrel:{nm:'KESTREL',spr:'hd',pal:{h:'#e0603a',d:'#8a2a1a',r:'#ffe060'},beats:[
-  {min:1,say:()=>"So YOU'RE the groundskeeper's apprentice. I'm Kestrel. I've parred every hole on this course. Twice.",
-   opts:[['Nice to meet you.',"Polite. Cute. You'll need more than manners out there.",0],['Prove it.',"Ha! I like you. After hole nine, then. Don't be late.",1],['Twice? Really?',"...Once and a half. Whatever. See you at hole nine.",1]]},
-  {min:3,say:r=>r>0?"Still standing? The keepers usually eat apprentices. Not that I was worried.":"Oh. You again. The keepers didn't eat you?",
-   opts:[['They tried.',"Hm. Good. I want to beat you fair and square.",1],['Were you worried?',"Me? Worried? I was... warming up. Shut up.",1],['Go away, Kestrel.',"Fine! Fine. Hole nine. You'll see.",-1]]},
-  {min:6,say:()=>"Hole nine is coming. You and me, head to head. Loser carries the winner's bag. Bring your best disc.",
-   opts:[["You're on.","That's the spirit. I'll even let you throw first.",1],['What if I win?',"Then I carry your bag. Which won't happen. Probably.",0],['I bet you cheat.',"I would NEVER. The Course would turn me to glass!",0]]},
-  {min:10,say:r=>r>1?"Okay. Truth? You throw better than anyone I've played. Don't let it go to your head.":"That last match was a fluke. Everyone knows it.",
-   opts:[['Thanks, Kestrel.',"Don't make it weird. ...You're welcome.",1],['It was no fluke.',"...Fine. It wasn't. Happy now?",1],['Want a rematch?',"Hole eighteen. Count on it.",0]]},
-  {min:13,say:()=>"My grandmother caddied for the King, back before the glass. She said he cried on the last tee. Then he cheated.",
-   opts:[['Why did he cheat?',"She said he'd never won anything. Not once. I think about that a lot.",1],['That is so sad.',"Yeah. Don't tell anyone I told you.",1],['Glad I am not him.',"Me too. But some days I get it. Losing is the worst.",0]]},
-  {min:20,say:r=>r>2?"The night's getting heavy. When you go to the throne, I'm coming with you. Don't argue.":"The night's getting heavy. Try not to lose to him, apprentice.",
-   opts:[['Okay. Together.',"Together. Bring snacks. Big ones.",1],['I can do it alone.',"I know you can. That's why I'm worried.",0],['You just want glory.',"...Maybe a little. Mostly I want my friend back in one piece.",1]]}]},
+ goose:{nm:'GOOSE',spr:'hd',pal:{h:'#e8e4d8',d:'#6a6a72',r:'#ff9a30'},beats:[
+  {min:1,say:()=>"Hold it. Your back foot is past the tee. ...Oh, you're just standing there. Carry on. I'm Goose. I keep the rules on this course, since nobody else will.",
+   opts:[['Nice to meet you.',"Likewise. Handshakes are allowed. Hugs are a grey area.",0],['Who made you the ref?',"The rulebook did. I laminated it. After hole nine, you and me. Bring a marker disc.",1],['Rules are boring.',"Rules are the only reason the night isn't here already. See you at hole nine.",1]]},
+  {min:3,say:r=>r>0?"Still standing. Good. I watched your last hole. Feet behind the lie, every throw. I wrote it down.":"Oh. You again. I've been watching your feet.",
+   opts:[['You wrote it down?',"I write everything down. It's called being a good witness.",1],['Were you worried?',"About you? No. About your follow-through? A little.",1],['Go away, Goose.',"Fine. But I'm watching that back foot.",-1]]},
+  {min:6,say:()=>"Hole nine is coming. You and me, head to head, by the book. Mark your lie, plant your foot behind it, throw. No funny business.",
+   opts:[["You're on.","Excellent. I'll bring two copies of the rules. One is for you.",1],['What if I win?',"Then you win fair, and I shake your hand. That's the whole point.",0],['I bet you cheat.',"I would NEVER. I've called foot faults on myself. Twice. Out loud.",0]]},
+  {min:10,say:r=>r>1?"I checked my notes. Not one foot fault from you all season. Do you know how rare that is?":"That last match was close. I've gone over every throw. Twice.",
+   opts:[['Thanks, Goose.',"Don't make it weird. ...You're welcome.",1],['Do you ever relax?',"I relaxed once. Someone stood on my disc. Never again.",1],['Want a rematch?',"Hole eighteen. By the book. Count on it.",0]]},
+  {min:13,say:()=>"My grandad was the marshal at the Crown Round. He saw the King step past his lie, hole after hole. He never called it.",
+   opts:[['Why not?',"It was the King. Then the disc rolled down the hill and the King threw his bag in front of it. Grandad said nothing. That's why I call everything.",1],['That is so sad.',"Yeah. He said keeping quiet was the worst thing he ever did. Don't tell anyone I told you.",1],['Glad I am not him.',"Me too. But saying 'foot fault' to a king takes guts. I've been practising.",0]]},
+  {min:20,say:r=>r>2?"The night's getting heavy. When you go to the throne, I'm coming with you. Somebody has to watch his feet.":"The night's getting heavy. Try not to lose to him, apprentice. And mind your stance.",
+   opts:[['Okay. Together.',"Together. I'll bring the rulebook. And snacks. Big ones.",1],['I can do it alone.',"I know you can. That's why I'm worried.",0],['You just want glory.',"...Maybe a little. Mostly I want my friend back in one piece.",1]]}]},
  morrow:{nm:'MORROW',spr:'mage',pal:{p:'#3a2a4a',q:'#1a1020',y:'#ff6040'},beats:[
   {min:2,say:()=>"Hark. I am Morrow, herald of His Glassy Majesty. He bids you stop at once. He also bids you keep your elbow in when you putt.",
    opts:[['Tell him no.',"I shall. He will sulk. He sulks magnificently.",0],['...Thanks for the tip?',"It is a good tip. He has had a hundred years to think about putting.",1],['Is he all right?',"No one has asked that in a century. ...I will tell him you asked.",2]]},
@@ -1585,7 +1592,7 @@ const CAST={
    opts:[['She is a good cat.',"She's a terrible cat. The very best terrible cat.",1],['I will look after her.',"I know you will. You've a kind face under all that hat.",1],['She brought me a mouse.',"Oh, she likes you! Mice are her highest honour.",1]]},
   {min:18,say:()=>"The nights are so dark now. Here, take this. It isn't a heart this time. It's soup. In a bottle.",
    opts:[['Thank you, Granny.',"Drink it when you're poorly. Not before. It's very strong soup.",1,()=>{S.inv.p_heal=(S.inv.p_heal||0)+1}],['Soup in a bottle?',"Don't question an old woman's soup. Take it.",0,()=>{S.inv.p_heal=(S.inv.p_heal||0)+1}],['Is it safe?',"Mostly. Take it.",0,()=>{S.inv.p_heal=(S.inv.p_heal||0)+1}]]}]};
-const CAST_ORDER=['kestrel','morrow','rowan','mittens'];
+const CAST_ORDER=['goose','morrow','rowan','mittens'];
 function castState(id){S.cast=S.cast||{};return S.cast[id]=S.cast[id]||{i:0,r:0}}
 function castDue(){if(!S.items.sword)return null;for(const id of CAST_ORDER){const c=CAST[id],st=castState(id),b=c.beats[st.i];if(b&&pieces()>=b.min&&(!c.need||c.need()))return id}return null}
 function castTalk(n){beatTalk(n.cast,()=>{G.npcs=G.npcs.filter(q=>q!==n);puff(n.x+8,n.y+8,'#ffffff',10,1.2)})}

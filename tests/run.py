@@ -189,26 +189,26 @@ fresh();go(18,23);Q.openAdmin();step(Q.G.mode!=='admin','admin menu needs ?admin
 // recurring cast: meets you at an unwon basket once due; reply choices move rapport and advance the beat
 {fresh();const setPc=n=>{Q.S.shards=[];for(let i=1;i<=n;i++)Q.S.shards.push(Q.HD0+i)};const at=n=>{const h=Q.HOLES[n-1],[x,y]=h.key.split(',').map(Number);go(x,y);Q.P.x=112;Q.P.y=120;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;Q.G.banner=null;return Q.G.npcs.find(o=>o.cast)};
  setPc(0);step(!at(5),'no cast before the first crown piece');setPc(1);step(!at(1),'the cast never waits at a hole already won');
- const k=at(5);step(k&&k.cast==='kestrel','Kestrel waits at the next unwon basket after the first piece');
+ const k=at(5);step(k&&k.cast==='goose','Goose waits at the next unwon basket after the first piece');
  if(k){Q.talkTo(k);toOpts();
-  step(Q.G.mode==='dialog'&&Q.G.dlg.opts&&Q.G.dlg.opts.length===3,'Kestrel offers three replies');press('ArrowDown');step(Q.G.dlg&&Q.G.dlg.sel===1,'down moves the reply cursor');press('KeyJ');
-  step(Q.G.mode==='dialog'&&/hole nine/i.test(Q.G.dlg.pages.flat().join(' ')),'Kestrel answers the reply you picked');adv();adv();
-  step(Q.S.cast.kestrel.i===1&&Q.S.cast.kestrel.r===1&&!Q.G.npcs.some(o=>o.cast),'the reply sets rapport, the beat advances and Kestrel leaves');
+  step(Q.G.mode==='dialog'&&Q.G.dlg.opts&&Q.G.dlg.opts.length===3,'Goose offers three replies');press('ArrowDown');step(Q.G.dlg&&Q.G.dlg.sel===1,'down moves the reply cursor');press('KeyJ');
+  step(Q.G.mode==='dialog'&&/hole nine/i.test(Q.G.dlg.pages.flat().join(' ')),'Goose answers the reply you picked');adv();adv();
+  step(Q.S.cast.goose.i===1&&Q.S.cast.goose.r===1&&!Q.G.npcs.some(o=>o.cast),'the reply sets rapport, the beat advances and Goose leaves');
   step(!at(5),'the next beat waits for more crown pieces')}
- setPc(3);const k2=at(5);step(k2&&k2.cast==='kestrel'&&/Not that I was worried/.test(Q.CAST.kestrel.beats[1].say(Q.S.cast.kestrel.r)),'with rapport, Kestrel warms up');
- fresh();setPc(7);Q.S.cast={kestrel:{i:9,r:0},morrow:{i:9,r:0},rowan:{i:9,r:0}};Q.S.q.cat=1;step(!at(9),'Mittens waits until she is home with Granny');Q.S.q.cat=3;const m=at(9);step(m&&m.cast==='mittens','then Mittens comes to visit');
+ setPc(3);const k2=at(5);step(k2&&k2.cast==='goose'&&/I wrote it down/.test(Q.CAST.goose.beats[1].say(Q.S.cast.goose.r)),'with rapport, Goose warms up');
+ fresh();setPc(7);Q.S.cast={goose:{i:9,r:0},morrow:{i:9,r:0},rowan:{i:9,r:0}};Q.S.q.cat=1;step(!at(9),'Mittens waits until she is home with Granny');Q.S.q.cat=3;const m=at(9);step(m&&m.cast==='mittens','then Mittens comes to visit');
  fresh();Q.S.q.cat=3;setPc(18);Q.S.inv.p_heal=0;for(let b=0;b<3;b++){step(Q.beatTalk('granny'),'Granny has chat '+(b+1)+' after the cat quest');toOpts();press('KeyJ');adv();adv()}
  step(Q.S.inv.p_heal===1&&!Q.beatTalk('granny'),"Granny's soup arrives and her chats run out");Q.G.mode='play';Q.G.dlg=null}
-// Kestrel's matches: offered after holes 9/18/27, she tees off first, lower total wins, ties and losses rematch, wins upgrade discs
+// Goose's matches: offered after holes 9/18/27, she tees off first, lower total wins, ties and losses rematch, wins upgrade discs
 {fresh();go(18,23);for(const k of ['disc_mid','disc_drive'])Q.S.items[k]=1;Q.G.mode='play';
- Q.rivalQueue(9);T(2);step(Q.G.mode==='dialog'&&Q.G.dlg.opts&&/Kestrel|KESTREL/.test(Q.G.dlg.pages.flat().join(' ')),'winning hole 9 brings Kestrel\'s challenge');toOpts();press('KeyJ');
+ Q.rivalQueue(9);T(2);step(Q.G.mode==='dialog'&&Q.G.dlg.opts&&/Goose|GOOSE/.test(Q.G.dlg.pages.flat().join(' ')),'winning hole 9 brings Goose\'s challenge');toOpts();press('KeyJ');
  const g=Q.G.golf;step(g&&g.match&&g.match.idx===0&&!g.admin,'accepting starts the hole 9 match');
- if(g&&g.match){g.t=40;press('KeyJ');for(let i=0;i<600&&g.ph==='rival';i++)T(1);step(g.match.ks>=1&&g.ph==='aim','Kestrel tees off first, then it is Wren\'s turn');
+ if(g&&g.match){g.t=40;press('KeyJ');for(let i=0;i<600&&g.ph==='rival';i++)T(1);step(g.match.ks>=1&&g.ph==='aim','Goose tees off first, then it is Wren\'s turn');
   const m=g.match;m.kin=1;m.ks=4;g.strokes=2;Q.golfIn();for(let i=0;i<120&&g.ph!=='mres';i++)T(1);step(g.ph==='mres'&&m.res==='win','a lower total wins the match');
   const d0=Q.discStat('disc_drive').max;g.t=60;press('KeyJ');step(Q.S.upg.drive&&Q.discStat('disc_drive').max===d0+30&&Q.S.rival.won.includes(0)&&!Q.S.rival.pend.includes(0),'the win upgrades the Driver by 30 ft');adv()}
  Q.G.mode='play';Q.G.dlg=null;Q.startMatch(1);const g2=Q.G.golf;if(step(!!(g2&&g2.match),'the hole 18 match opens'+' (mode '+Q.G.mode+')')){g2.ph='aim';g2.match.kin=1;g2.match.ks=2;g2.strokes=3;Q.S.rival.pend=[1];Q.golfIn();for(let i=0;i<120&&g2.ph!=='mres';i++)T(1);
  step(g2.match.res==='lose','a higher total loses');g2.t=60;press('KeyL');adv();step(!Q.G.golf&&Q.S.rival.pend.includes(1)&&!Q.S.upg.wind,'B leaves the rematch for later, with no prize')}
- {const h=Q.HOLES[17],[x,y]=h.key.split(',').map(Number);go(x,y);Q.P.x=112;Q.P.y=120;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;step(Q.G.npcs.some(o=>o.rivalMatch===2),'Kestrel waits by the hole 18 basket for the rematch')}
+ {const h=Q.HOLES[17],[x,y]=h.key.split(',').map(Number);go(x,y);Q.P.x=112;Q.P.y=120;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;step(Q.G.npcs.some(o=>o.rivalMatch===2),'Goose waits by the hole 18 basket for the rematch')}
  Q.G.mode='play';Q.startMatch(1);const g3=Q.G.golf;if(step(!!(g3&&g3.match),'the hole 18 rematch opens'+' (mode '+Q.G.mode+')')){g3.ph='aim';g3.match.kin=1;g3.match.ks=3;g3.strokes=3;Q.golfIn();for(let i=0;i<120&&g3.ph!=='mres';i++)T(1);step(g3.match.res==='tie','an equal total is a tie');
  g3.t=60;press('KeyJ');step(Q.G.golf&&Q.G.golf.match&&Q.G.golf.match.ks===0&&Q.G.golf.strokes===0,'A replays a tie straight away');
  const g4=Q.G.golf;if(g4&&g4.match){g4.ph='aim';g4.match.kin=0;g4.strokes=g4.c.par+3;g4.disc={x:g4.lie.x,y:g4.lie.y};Q.golfAfter();for(let i=0;i<600&&g4.ph!=='mres';i++)T(1);step(g4.ph==='mres'&&g4.match.res==='lose','par + 3 without holing out gives the match away')}}
@@ -275,6 +275,9 @@ Q.swordXP(5000);step(Q.S.swl===Q.TUNE.sword.capBase,'with no crown pieces the sw
 setPc(7);Q.swordXP(5000);step(Q.S.swl>=15&&Q.S.swl<=19,'with 7 pieces it stops in the high teens ('+Q.S.swl+')');
 setPc(13);Q.swordXP(5000);step(Q.S.swl<30,'one piece short of half the course, level 30 is still out of reach');
 setPc(14);Q.swordXP(5000);step(Q.S.swl===30,'at 14 pieces (about half the course) the sword reaches level 30');const mh2=Q.S.maxHp;Q.S.hpc=0;for(let i=0;i<4;i++)Q.heartPiece('t');Q.G.mode='play';T(2);adv();step(Q.S.maxHp===mh2+2,'four heart pieces make a container');
+// Link: a rare passer-by who is too busy to talk
+fresh();go(18,23);Q.P.x=112;Q.P.y=80;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;Q.G.npcs=Q.G.npcs.filter(o=>!o.wand);{const w0=Q.FOLK_KIND.map(k=>k[1]);Q.FOLK_KIND.forEach(k=>k[1]=k[0]==='busy'?1:0);for(let i=0;i<5&&!Q.G.npcs.some(o=>o.kind==='busy');i++)Q.spawnFolk(Q.G.room,[]);Q.FOLK_KIND.forEach((k,i)=>k[1]=w0[i]);const ln=Q.G.npcs.find(o=>o.kind==='busy');
+ if(step(ln&&ln.name==='Link','Link can turn up among the folk')){let mv=0;for(let i=0;i<30;i++){const x0=ln.x,y0=ln.y;T(1);mv+=Math.hypot(ln.x-x0,ln.y-y0)}step(mv>6,'Link is always hurrying somewhere ('+mv.toFixed(0)+' px in 30 frames)');Q.folkTalk(ln);T(2);step(Q.G.mode==='dialog'&&/Hyrule/.test(Q.G.dlg.pages.flat().join(' ')),'Link is too busy to talk: Hyrule needs saving');adv();Q.G.mode='play'}}
 // quick bar: tap Q/E switches, holding freezes the world, arrows scroll, letting go equips
 fresh();go(18,23);Q.P.x=112;Q.P.y=80;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;Q.G.ents=[];for(const k of ['boomerang','bow','axe','hammer','spear'])Q.S.items[k]=1;{const own=Q.usable(),s0=own[1];Q.S.sel=s0;
  press('KeyE');step(Q.S.sel===own[2]&&Q.G.mode==='play','tapping E switches to the next item');Q.S.sel=s0;
@@ -320,7 +323,7 @@ const rshot=(name,f)=>shot('replay '+name,()=>{worst();go(18,23);Q.S.bk={};Q.rec
 rshot('intro',g=>{g.ph='intro';g.t=20});rshot('retry',g=>{g.ph='retry';g.t=80;g.failed=1});rshot('done',g=>{g.ph='done';g.made=1;g.t=50});
 shot('scorecard with medals',()=>{worst();go(18,23);Q.S.bk={};Q.HOLES.forEach((h,i)=>Q.recordScore(h,i%3===0?1:i%3===1?h.par-1:h.par+2));Q.openCard(1);Q.G.card.t=60});
 const mshot=(name,f)=>shot('match '+name,()=>{worst();go(18,23);Q.startMatch(2);T(3);const g=Q.G.golf;g.strokes=9;g.match.ks=12;f(g)});
-mshot('intro',g=>{g.ph='intro';g.t=20});mshot('aim',g=>{g.ph='aim';g.t=200});mshot('kestrel throws',g=>{g.ph='rival';g.ra={pts:[g.c.tee.x,g.c.tee.y,g.c.tee.x,g.c.tee.y-40],i:2,msg:'KESTREL: INTO AN OPEN GRAVE! +1',t:1,then:()=>{}};g.msg={s:g.ra.msg,c:'#ff9a70',t:60}});
+mshot('intro',g=>{g.ph='intro';g.t=20});mshot('aim',g=>{g.ph='aim';g.t=200});mshot('goose throws',g=>{g.ph='rival';g.ra={pts:[g.c.tee.x,g.c.tee.y,g.c.tee.x,g.c.tee.y-40],i:2,msg:'GOOSE: INTO AN OPEN GRAVE! +1',t:1,then:()=>{}};g.msg={s:g.ra.msg,c:'#ff9a70',t:60}});
 mshot('win',g=>{g.ph='mres';g.t=80;g.match.res='win'});mshot('lose',g=>{g.ph='mres';g.t=80;g.match.res='lose';g.strokes=99});
 for(const [nm,py] of [['bottom',40],['top',130]])shot('reply choices '+nm,()=>{worst();go(18,23);Q.P.y=py;Q.ask('MITTENS: Mittens drops something at your feet. It is a very small, very dead mouse.',[['She brought me a mouse.',()=>{}],['I will look after her.',()=>{}],['...Thanks for the tip?',()=>{}]]);const d=Q.G.dlg;d.pi=d.pages.length-1;d.ch=999;d.len=d.pages[d.pi].join('').length;d.sel=1});
 shot('sword limit banner',()=>{worst();go(18,23);Q.G.banner={s:'SWORD LIMIT: WIN CROWN PIECES',t:100}});
