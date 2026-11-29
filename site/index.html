@@ -2050,8 +2050,8 @@ function shopBuy(pk){const it=pk.item;
   else if(it==='heartc'){pk.dead=1;S.caves.push(pk.cid);S.maxHp=Math.min(32,S.maxHp+2);S.hp=S.maxHp;giveItem('heartc','HEART CONTAINER! Your life grows by one heart.')}
   save()}
 function giveItem(kind,msg){G.mode='hold';G.holdT=80;G.holdKind=kind;G.holdMsg=msg;jingle(kind==='shard'?'shard':'get');P.atk=0;P.spin=0;P.charge=0;P.atkHeld=0}
-function bossDeath(e){G.bossDie={t:0,x:ecx(e),y:ecy(e),final:!!e.cfg.final};G.ents.forEach(o=>{if(o!==e)o.dead=1});G.shots=[];play(null)}
-function updBossDie(){const b=G.bossDie;b.t++;if(b.t%6===0){const x=b.x+(R()-0.5)*36,y=b.y+(R()-0.5)*36;puff(x,y,pick(['#ff7a2f','#ffd040','#ffffff']),12,2.2);sfx('boom');G.shake=5}
+function bossDeath(e){G.bossDie={t:0,x:ecx(e),y:ecy(e),final:!!e.cfg.final};G.shake=0;G.ents.forEach(o=>{if(o!==e)o.dead=1});G.shots=[];play(null)}
+function updBossDie(){const b=G.bossDie;b.t++;if(b.t%6===0){const x=b.x+(R()-0.5)*36,y=b.y+(R()-0.5)*36;puff(x,y,pick(['#ff7a2f','#ffd040','#ffffff']),12,2.2);sfx('boom')}
   if(b.t>=96&&DUN[G.dn].hole){G.bossDie=null;bossXP();play(null);const h=HOLES[DUN[G.dn].hole-1],dk=TUNE.golf.discAt[h.n],got=dk&&!S.items[dk];if(got){S.items[dk]=1;save();sfx('get')}say((got?'The keeper drops a disc: the '+ITEMS[dk].n+'! '+TUNE.golf.discs[dk].nm+' throws up to '+TUNE.golf.discs[dk].max+' ft. Press Q/E to pick a disc for each throw. ':'')+'The keeper falls, and its lair opens onto the Old Course: '+holeCourse(h).nm+'. A ghostly basket rises: HOLE '+h.n+', PAR '+h.par+'. Play it honestly, par or better, and the seal breaks. Miss par and you play it again. Three misses cost a heart container, but never more than one per hole. Press B at the tee or after a miss to walk away; the basket will wait here.',()=>{S.dun[G.dn].bossDown=1;save();startGolf()});return}
   if(b.t>=96){G.bossDie=null;const ds=S.dun[G.dn];ds.boss=1;bossXP();if(b.final){winGame();return}G.room.t=dunTiles(G.room);G.bg=buildBg(G.room);G.shutOn=0;bossLoot(G.room);play('dun');sfx('secret');save()}}
 function winGame(){S.won=1;save();playScene('ending',()=>{G.mode='win';G.winT=0;jingle('win','title')})}
