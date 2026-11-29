@@ -303,6 +303,13 @@ fresh();go(18,23);Q.G.slicks=[];Q.gooAt(100,100,1);step(Q.G.slicks[0].r<=8,'a bi
   g.ph='plant';g.ft=1.02;g.offBal=0;const s0=g.strokes;press('KeyJ');step(g.strokes===s0+1&&g.ph==='power','past the line is a foot fault: +1');
   g.ph='plant';g.ft=0;const s1=g.strokes;for(let i=0;i<200&&g.ph==='plant';i++)T(1);step(g.strokes===s1+1,'waiting too long is a foot fault too');
   step(Q.footZone()>Q.TUNE.golf.foot.zoneMin&&Q.TUNE.golf.foot.zone-27*Q.TUNE.golf.foot.shrink<Q.TUNE.golf.foot.zone,'the green zone narrows on later holes')}Q.G.golf=null;Q.G.mode='play'}
+// Lenny the caddie: joins after the first piece, follows, fetches a dropped disc, points to the next hole, reads the wind
+{fresh();Q.S.lenny=0;go(18,23);Q.G.mode='play';Q.S.shards=[Q.HD0+1];Q.playScene('first');for(let i=0;i<20&&Q.G.mode==='scene';i++){K.Enter=1;T(1);K.Enter=0;T(30)}
+ step(Q.S.lenny===1&&Q.G.mode==='dialog'&&/LENNY/.test(Q.G.dlg.pages.flat().join(' ')),'Lenny joins after the first crown piece');adv();adv();Q.G.mode='play';Q.G.dlg=null;
+ Q.P.x=112;Q.P.y=120;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;Q.G.ents=[];const ln=Q.G.npcs.find(o=>o.lenny);if(step(!!ln,'Lenny is on the screen with Wren')){ln.x=20;ln.y=20;T(120);step(Math.hypot(ln.x-Q.P.x,ln.y-Q.P.y)<40,'Lenny follows Wren');
+  Q.G.picks.push({kind:'discdrop',dk:'disc_putt',x:60,y:120,perm:1,rt:9999});Q.G.discOut=1;for(let i=0;i<400&&Q.G.picks.some(p=>p.kind==='discdrop');i++)T(1);step(!Q.G.picks.some(p=>p.kind==='discdrop')&&!Q.G.discOut,'Lenny fetches a dropped disc');
+  Q.talkTo(ln);step(Q.G.mode==='dialog'&&/hole 2/.test(Q.G.dlg.pages.flat().join(' '))&&/(north|south|east|west)/.test(Q.G.dlg.pages.flat().join(' ')),'talking to Lenny points to the next hole');adv();adv();Q.G.mode='play';Q.G.dlg=null}
+ Q.startGolf(5);T(3);const g=Q.G.golf;if(g){g.ph='aim';g.msg=null;g.lennyAt=null;g.c.wind.s=0.05;T(2);step(g.msg&&/LENNY/.test(g.msg.s),'Lenny reads the wind at a new lie')}Q.G.golf=null;Q.G.mode='play';Q.S.lenny=0}
 // three save slots: each keeps its own game; the title loads the one you pick; erase empties it
 fresh();for(let i=0;i<3;i++)Q.eraseSave(i);Q.G.slot=1;Q.S.gems=111;Q.save();Q.G.slot=2;Q.S.gems=222;Q.save();
 step(!Q.slotInfo(0)&&Q.loadSave(1).gems===111&&Q.loadSave(2).gems===222,'two slots keep their own games and the third stays empty');
@@ -363,7 +370,7 @@ shot('hud crown complete',()=>{worst();go(18,23);Q.S.shards=[];for(let i=1;i<=27
 shot('hud crown new piece',()=>{worst();go(18,23);Q.S.shards=[];for(let i=1;i<=12;i++)Q.S.shards.push(Q.HD0+i);Q.drawHUD();Q.S.shards.push(Q.HD0+20);Q.drawHUD()});
 golf('aim',g=>{g.ph='aim';g.t=200;g.mk={x:g.lie.x,y:g.lie.y-210};g.pv=null});
 golf('power',g=>{g.ph='power';g.pw=1.1});
-golf('stance',g=>{g.ph='plant';g.ft=0.7});golf('foot fault msg',g=>{g.ph='plant';g.ft=0.7;g.msg={s:'GOOSE: FOOT FAULT! +1',c:'#fff',t:50}});prac('stance',g=>{g.ph='plant';g.ft=0.5});
+golf('lenny wind',g=>{g.ph='aim';g.msg={s:'LENNY: PUSHES RIGHT, AIM LEFT',c:'#a0d0ff',t:50}});golf('stance',g=>{g.ph='plant';g.ft=0.7});golf('foot fault msg',g=>{g.ph='plant';g.ft=0.7;g.msg={s:'GOOSE: FOOT FAULT! +1',c:'#fff',t:50}});prac('stance',g=>{g.ph='plant';g.ft=0.5});
 golf('release',g=>{g.ph='rel';g.pw=1;g.rel=0.9});
 golf('retry heart lost',g=>{g.ph='retry';g.t=80;g.heartLost=1;g.failed=1});
 golf('retry',g=>{g.ph='retry';g.t=80;g.heartLost=0;g.fails=1;g.failed=1});

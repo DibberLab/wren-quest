@@ -1229,7 +1229,7 @@ function spawnList(types,n,lvl){const far=reachCells().filter(([c,w])=>c>=2&&c<=
 function findSafe(rm){for(let r=0;r<9;r++)for(let w=5-r;w<=5+r;w++)for(let c=7-r;c<=7+r;c++){if(c<1||c>14||w<1||w>9)continue;if(Math.max(Math.abs(c-7),Math.abs(w-5))!==r)continue;if(EWALK.has(rm.t[w*16+c]))return[c*16,w*16-3]}return[112,77]}
 function pInside(){const h=phb();return h.x>=17&&h.x+h.w<=239&&h.y>=17&&h.y+h.h<=159}
 function areaName(){const r=G.room;if(!r)return'';if(r.kind==='cav')return CAVS[r.cv].n.toUpperCase();if(r.kind==='over')return r.nm.toUpperCase();if(r.kind==='dun')return DUN[r.d].n.toUpperCase();return'CAVE'}
-function onEnter(){const rm=G.room;unstick();
+function onEnter(){const rm=G.room;unstick();lennyEnter();
   if(rm.kind==='over'){if(!S.visited.includes(rm.key))S.visited.push(rm.key);S.sx=rm.x;S.sy=rm.y;play('over');
     const nm=rm.nm;if(G.lastArea!==nm){G.banner={s:nm.toUpperCase(),t:110};G.lastArea=nm}
     if(rm.arena&&!S.arenas.includes(rm.key)){G.arena={wave:1};G.pendingArena=1;G.banner={s:'AMBUSH!',t:90};spawnList(rm.B.en,Math.min(5,rm.n+2),rm.lvl);G.needClear=1}
@@ -1257,7 +1257,7 @@ function placeExtras(rm){const avoid=[];if(rm.lm){const L=LMS[rm.lm.id];G.npcs.p
 function vanish(n,perm){puff(n.x+8,n.y+8,'#c0c0d0',14,1.6);puff(n.x+8,n.y+8,'#40304a',10,1);sfx('low');G.npcs=G.npcs.filter(o=>o!==n)}
 function giveHeart(msg){S.maxHp=Math.min(32,S.maxHp+2);S.hp=S.maxHp;save();giveItem('heartc',msg)}
 function npcNear(){const b=swordBox(),g={x:b.x-3,y:b.y-3,w:b.w+6,h:b.h+6};return G.npcs.find(n=>!n.fairy&&!n.watch&&ov(g,{x:n.x+2,y:n.y+2,w:12,h:14}))}
-function talkTo(n){P.atk=0;P.atkHeld=0;P.charge=0;if(n.sign){say(n.text);return}if(n.wand){folkTalk(n);return}if(n.cave){caveTalk();return}if(n.cast){castTalk(n);return}if(n.lm){lmTalk(n.lm-1);return}if(n.rivalMatch){rivalOffer(n.rivalMatch-1);return}const d=NPCM[n.id];let res=d.say?d.say(n):null;
+function talkTo(n){P.atk=0;P.atkHeld=0;P.charge=0;if(n.sign){say(n.text);return}if(n.wand){folkTalk(n);return}if(n.cave){caveTalk();return}if(n.cast){castTalk(n);return}if(n.lenny){lennyTalk();return}if(n.lm){lmTalk(n.lm-1);return}if(n.rivalMatch){rivalOffer(n.rivalMatch-1);return}const d=NPCM[n.id];let res=d.say?d.say(n):null;
   if(!res){const i=S.tk[n.id]||0;S.tk[n.id]=i+1;res=d.lines[i%d.lines.length]}if(res.asked)return;if(typeof res==='string')say(res);else say(res[0],res[1])}
 const BOUNTIES=[['slime',20,'SLIMES'],['bat',15,'BATS'],['skeleton',15,'SKELETONS'],['wolf',12,'WOLVES'],['knight',10,'KNIGHTS'],['ghost',10,'GHOSTS']];
 // ---- puzzles ----
@@ -1332,7 +1332,7 @@ function updGolf(){const g=G.golf;if(!g)return;const c=g.c;g.t++;if(G.shake>0)G.
   for(const p of G.parts){p.x+=p.vx;p.y+=p.vy;p.vy+=p.g;p.t--}G.parts=G.parts.filter(p=>p.t>0);
   switch(g.ph){
   case'intro':if(g.match){if(g.t>150||(g.t>30&&IN.pa)){g.t=0;rivalTurn(()=>{g.ph='aim';golfHome()})}break}if(!g.admin&&!g.tut&&g.t>20&&IN.pb){golfLeave();break}if(g.t>150||(g.t>30&&IN.pa)){g.ph=golfDist()<=PUTT_FT?'aim':'aim';g.t=0}break;
-  case'aim':{if(IN.x||IN.y){g.held++;const sp=0.9+Math.min(2.6,g.held*0.06);let nx=clamp(g.mk.x+IN.x*sp,6,250),ny=clamp(g.mk.y+IN.y*sp,6,c.L-6);const dx=nx-g.lie.x,dy=ny-g.lie.y,dd=Math.hypot(dx,dy);const GM=gDisc().max;if(dd>GM){nx=g.lie.x+dx/dd*GM;ny=g.lie.y+dy/dd*GM}g.mk.x=nx;g.mk.y=ny;g.pv=null}else g.held=0;
+  case'aim':{lennyWind();if(IN.x||IN.y){g.held++;const sp=0.9+Math.min(2.6,g.held*0.06);let nx=clamp(g.mk.x+IN.x*sp,6,250),ny=clamp(g.mk.y+IN.y*sp,6,c.L-6);const dx=nx-g.lie.x,dy=ny-g.lie.y,dd=Math.hypot(dx,dy);const GM=gDisc().max;if(dd>GM){nx=g.lie.x+dx/dd*GM;ny=g.lie.y+dy/dd*GM}g.mk.x=nx;g.mk.y=ny;g.pv=null}else g.held=0;
     if(IN.pb){g.shape=(g.shape+1)%3;g.pv=null;sfx('text')}
     if((IN.pl||IN.pr)&&g.bag.length>1){g.di=(g.di+(IN.pr?1:g.bag.length-1))%g.bag.length;const GM=gDisc().max,dx=g.mk.x-g.lie.x,dy=g.mk.y-g.lie.y,dd=Math.hypot(dx,dy);if(dd>GM){g.mk.x=g.lie.x+dx/dd*GM;g.mk.y=g.lie.y+dy/dd*GM}g.pv=null;sfx('sel')}if(IN.pa&&Math.hypot(g.mk.x-g.lie.x,g.mk.y-g.lie.y)>4){g.ph='plant';g.ft=0;g.offBal=0;sfx('sel')}break}
   case'plant':{const F=TUNE.golf.foot;g.ft+=F.speed*(1+(g.h.n||0)*F.speedPerHole);const z=footZone();if(IN.pb){g.ph='aim';break}
@@ -1532,7 +1532,7 @@ function playScene(name,after){G.scene={name,pages:SCENES[name],i:0,ch:0,t:0,aft
 function updScene(){const sc=G.scene,pg=sc.pages[sc.i],len=pg[2].length;sc.t++;if(sc.ch<len){sc.ch+=1.2;if(G.t%3===0)sfx('text')}
   if(IN.pst&&sc.t>20){sc.i=sc.pages.length;}
   else if(IN.pa||IN.pb){if(sc.ch<len)sc.ch=len;else{sc.i++;sc.ch=0;sc.t=0}}
-  if(sc.i>=sc.pages.length){G.scene=null;G.mode='play';if(sc.name==='nine'||sc.name==='eighteen'||sc.name==='all'){G.shake=10;sfx('boom')}areaMusic();if(sc.after)sc.after()}}
+  if(sc.i>=sc.pages.length){G.scene=null;G.mode='play';if(sc.name==='nine'||sc.name==='eighteen'||sc.name==='all'){G.shake=10;sfx('boom')}areaMusic();const af=sc.after;if(sc.name==='first'&&!S.lenny)lennyJoin(af);else if(af)af()}}
 function sceneEra(){return S&&!S.won?Math.min(3,Math.floor((S.shards||[]).length/9)):0}
 function drawSceneArt(bg,t){const cx=128,cy=74;
   const sky=(a,b)=>{for(let y=0;y<148;y+=4){const k=y/148;px(ctx,k<0.5?a:b,0,y,W,4)}};
@@ -1675,6 +1675,30 @@ function gateHit(s,tl){if(tl!==TH&&tl!==SG&&tl!==EY&&tl!==OS)return false;
   if(tl===TH&&s.glow){gateOpen('ember');return false}if(tl===EY&&s.dk==='disc_crystal'){gateOpen('crystal');return true}
   if(!G.gateHint){G.gateHint=1;G.floats.push({x:s.x,y:s.y-10,s:tl===TH?'ONLY FIRE BURNS THORNS':tl===EY?'IT WAITS FOR CRYSTAL':tl===OS?'ONLY INFERNO MELTS IT':'SEALED STONE',t:70,c:'#e0c0ff'})}return true}
 
+// ================= LENNY THE CADDIE =================
+// Joins after the first crown piece. Follows Wren everywhere, reads the wind at each new lie, points out hidden caverns
+// and soft soil, fetches dropped discs, and (when you talk to him) says which way the next hole is.
+const LENNY_PAL={h:'#3a6aa0',d:'#203a60',r:'#e8d0a0'};
+const LENNY_TALK=["Towel's dry, discs are clean. We're good.","Don't look at me. Look at the chains.","I caddied for a goat once. Long story. He shanked everything.","Keep your back foot behind the lie. Goose is always watching."];
+function lennyJoin(after){S.lenny=1;lennyEnter();save();say("A lanky fellow in a bucket hat jogs up, a towel over his shoulder. LENNY: Name's Lenny. Caddie. I saw that round. You need someone to carry the towel. I'll read the wind, fetch your strays and keep quiet. Mostly. Talk to me if you get lost.",after)}
+function lennyEnter(){if(!S||!S.lenny||G.npcs.some(n=>n.lenny))return;G.npcs.push({lenny:1,x:clamp(P.x-14,8,232),y:P.y,spr:'hd',pal:LENNY_PAL,pk:'lenny',solid:0,tk:0});G.lennyHint=0}
+function updLenny(n){const dp=G.picks.find(p=>p.kind==='discdrop');let tx,ty;
+  if(dp){tx=dp.x-4;ty=dp.y-8;if(Math.hypot(n.x-tx,n.y-ty)<6){G.picks=G.picks.filter(p=>p!==dp);G.discOut=0;sfx('key');G.floats.push({x:n.x+8,y:n.y-8,s:'LENNY: GOT IT!',t:60,c:'#a0d0ff'})}}
+  else{const d=DIRS[P.dir];tx=P.x-d[0]*16;ty=P.y-d[1]*16}
+  const dx=tx-n.x,dy=ty-n.y,dd=Math.hypot(dx,dy);if(dd>110){n.x=tx;n.y=ty}else if(dd>(dp?1:14)){const sp=Math.min(dp?1.8:1.5,dd*0.06);n.x+=dx/dd*sp;n.y+=dy/dd*sp}n.x=clamp(n.x,4,236);n.y=clamp(n.y,4,156);
+  if(G.room.kind==='over'&&!G.lennyHint&&G.mode==='play'){const k=G.room.key,mo=MOUTHAT[k],dg=DIGAT[k];let at=null,msg='';
+    if(mo&&!S.opened.includes('m:'+k)&&CAVS[mo.cav].mouths[mo.mi].hide!=='none'){const m=CAVS[mo.cav].mouths[mo.mi];at=m.cell;msg=m.hide==='rock'?'LENNY: HOLLOW BOULDER THERE':'LENNY: SOFT GROUND. DIG?'}
+    else if(dg&&!(S.dug||[]).includes(k)){at=dg.cell;msg='LENNY: SOMETHING BURIED HERE'}
+    if(at){G.lennyHint={c:at[0],w:at[1],t:240};G.floats.push({x:128,y:clamp(n.y-10,8,150),s:msg,t:140,c:'#a0d0ff'})}else G.lennyHint={t:0}}
+  if(G.lennyHint&&G.lennyHint.t>0){G.lennyHint.t--;if(G.t%12===0)part(G.lennyHint.c*16+8,G.lennyHint.w*16+6,'#a0d0ff',(R()-0.5)*0.6,-0.6,22,1,0)}}
+function lennyTalk(){const n=teeNext();let dir='';if(n&&G.room.kind==='over'){const [x,y]=n.key.split(',').map(Number),dx=x-G.room.x,dy=y-G.room.y;dir=!dx&&!dy?'It\'s right here, on this screen.':'It\'s '+[dy<0?'north':dy>0?'south':'',dx<0?'west':dx>0?'east':''].filter(Boolean).join('-')+' of here.'}
+  const tk=(S.lennyTk=(S.lennyTk||0)+1);say('LENNY: '+(n?'Next up is hole '+n.n+', par '+n.par+'. '+dir+' ':'Every hole is won. Go see the King. ')+LENNY_TALK[(tk-1)%LENNY_TALK.length])}
+// at each new lie in a challenge, Lenny reads the wind once
+function lennyWind(){const g=G.golf;if(!S.lenny||!g||g.tut)return;const k=Math.round(g.lie.x)+','+Math.round(g.lie.y);if(g.lennyAt===k)return;g.lennyAt=k;const w=g.c.wind;if(g.msg&&g.msg.t>20)return;
+  if(w.s<0.012){golfMsg('LENNY: NO WIND. THROW STRAIGHT','#a0d0ff',90);return}
+  const bx=g.c.bk.x-g.lie.x,by=g.c.bk.y-g.lie.y,bl=Math.hypot(bx,by)||1,cr=(bx/bl)*Math.sin(w.a)-(by/bl)*Math.cos(w.a),al=(bx/bl)*Math.cos(w.a)+(by/bl)*Math.sin(w.a);
+  golfMsg('LENNY: '+(Math.abs(cr)<0.35?(al>0?'WIND AT YOUR BACK':'WIND IN YOUR FACE'):cr>0?'PUSHES RIGHT, AIM LEFT':'PUSHES LEFT, AIM RIGHT'),'#a0d0ff',100)}
+
 function startDuel(type,o){o=o||{};const lvl=o.lvl||2;const D={type,t:0,phase:'ready',combo:0,comboT:0,saved:G.room.t.slice(),npcs:G.npcs,dojo:o.dojo,lvl,arena:G.arena,needClear:G.needClear,ents:G.ents.filter(e=>!e.dead&&!e.champ)};G.duel=D;
   G.npcs=[];G.ents=[];G.shots=[];G.bombs=[];G.needClear=0;G.arena=null;G.pendingArena=0;
   for(let i=0;i<176;i++){const c=i%16,w=i>>4,border=c===0||c===15||w===0||w===10,v=G.room.t[i];if(G.room.kind==='over'){if(border){if(WALK.has(v))G.room.t[i]=BA}else G.room.t[i]=GR}else if(v===DO)G.room.t[i]=SH}
@@ -1749,7 +1773,7 @@ function collectShroom(pk){const t=pk.mt,M=SHROOMS[t];const first=!S.seen[t];S.s
 function openWarp(){const o=[{n:'EMBERGLEN (START)',x:START[0],y:START[1]}];for(const h of HOLES){if(!S.visited.includes(h.key))continue;const [x,y]=h.key.split(',').map(Number);o.push({n:'HOLE '+h.n+(S.shards.includes(HD0+h.n)?' *':''),x,y})}{const k=CEN[NDUN][1]+','+CEN[NDUN][2];if(S.visited.includes(k))o.push({n:DUN[NDUN].n.toUpperCase(),x:CEN[NDUN][1],y:CEN[NDUN][2],d:NDUN})}G.warp={o,i:0};G.mode='warp';sfx('secret')}
 function updWarp(){const w=G.warp;if(IN.pu)w.i=(w.i+w.o.length-1)%w.o.length;if(IN.pd)w.i=(w.i+1)%w.o.length;if(IN.pu||IN.pd)sfx('sel');if(IN.pb||IN.pst){G.mode='play';return}
   if(IN.pa||IN.pi){const t=w.o[w.i];G.mode='play';fadeTo(()=>{G.lastArea=null;const rm=genScreen(t.x,t.y);setRoom(rm);if(t.d){P.x=112;P.y=52}else{const f=findSafe(rm);P.x=f[0];P.y=f[1]}P.dir=2;onEnter()})}}
-function updNpcs(){for(const n of G.npcs.slice()){if(n.wand){updFolk(n);continue}if(n.watch&&Math.hypot(n.x-P.x,n.y-P.y)<64)vanish(n,0)}
+function updNpcs(){for(const n of G.npcs.slice()){if(n.wand){updFolk(n);continue}if(n.lenny){updLenny(n);continue}if(n.watch&&Math.hypot(n.x-P.x,n.y-P.y)<64)vanish(n,0)}
   if(S.q.cat===2){G.trail.push([P.x,P.y]);if(G.trail.length>40)G.trail.shift()}
   if(G.room.kind==='over'&&['grave','volcano','snow'].includes(G.room.bn)&&R()<1/700)G.floats.push({x:20+R()*216,y:30+R()*120,s:pick(['...wren...','behind you','it sees you','so cold','hello?','not alone']),t:120,c:'#9a9ac8'})}
 function discLand(s){const tl=tileAt(s.x,s.y),c=Math.floor(s.x/16),w=Math.floor(s.y/16);
