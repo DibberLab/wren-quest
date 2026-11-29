@@ -25,8 +25,8 @@ header p{margin:0;color:var(--dim);font-size:15px}
 .cab{background:linear-gradient(180deg,var(--shell2),var(--shell));border-radius:18px;padding:clamp(8px,2vw,20px);box-shadow:0 24px 60px #0009,inset 0 2px 0 #ffffff14,inset 0 -4px 0 #0007}
 .screen{background:#000;border-radius:8px;padding:clamp(4px,1vw,8px);box-shadow:inset 0 0 0 2px #0a070d,0 0 50px #ff7a2f1f;display:flex;justify-content:center;align-items:center}
 .screen:fullscreen{border-radius:0;padding:0;height:100vh}
-canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;width:100%;max-width:calc((100vh - 150px)*256/232);min-width:256px;height:auto;aspect-ratio:256/232;outline:none;cursor:pointer}
-.screen:fullscreen canvas{max-width:calc(100vh*256/232);max-height:100vh}
+canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;width:100%;max-width:calc((100vh - 150px)*256/252);min-width:256px;height:auto;aspect-ratio:256/252;outline:none;cursor:pointer}
+.screen:fullscreen canvas{max-width:calc(100vh*256/252);max-height:100vh}
 .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
 .bar button{font:11px "Press Start 2P",monospace;color:var(--ink);background:#3b2e48;border:0;border-radius:8px;padding:0 14px;min-height:44px;cursor:pointer;box-shadow:inset 0 -3px 0 #0006}
 .bar button:hover{background:#4a3a5a}
@@ -61,7 +61,7 @@ canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;width
     <p>An 8-bit quest across 864 screens and 27 holes</p>
   </header>
   <div class="cab">
-    <div class="screen" id="screen"><canvas id="game" width="256" height="232" tabindex="0" aria-label="Wren Quest game screen"></canvas></div>
+    <div class="screen" id="screen"><canvas id="game" width="256" height="252" tabindex="0" aria-label="Wren Quest game screen"></canvas></div>
     <div class="touch" aria-hidden="true">
       <div class="dpad"><button data-k="up">&#9650;</button><button data-k="left">&#9664;</button><button data-k="right">&#9654;</button><button data-k="down">&#9660;</button></div>
       <div class="mid"><button data-k="start">START</button><button data-k="cyc">ITEM&#8635;</button></div>
@@ -125,7 +125,7 @@ const TUNE={
          xp:{kill:1,clean:1,cleanFrames:600,combo:1,spin:1,beam:1,parry:1,boss:5,bossClean:5,duel:3,hurt:1}},
   stamina:{roll:28,jump:24,sprint:0.55,spin:34,axe:12,hammer:18,pick:6,regen:1.2,regenWinded:0.9},
   // Quick bar: hold Q/E this many frames to freeze play and scroll items; slots shown; bar alpha when something is under it.
-  qbar:{hold:12,slots:7,openSlots:9,repeat:8,fade:0.3},
+  qbar:{hold:12,slots:14,delay:10,repeat:3},
   golf:{maxThrow:210,puttFt:30,par3Reach:1.33,par4Reach:2.09,powerSpeed:0.03,releaseSpeed:0.06,releaseAim:0.28,releaseCurve:0.35,
         puttZone:0.22,puttZonePerFt:0.0055,puttZoneMin:0.05,puttSpeed:0.02,puttSpeedPerFt:0.0008,failsPerHeart:3,heartsPerHole:1,
         // max = longest throw in ft, cv = how much the shape bends, wind = wind drift, turn = extra right turn, ric = glances off trees
@@ -144,7 +144,7 @@ const TUNE={
 };
 'use strict';
 // ================= CORE =================
-const W=256,H=232,HUD=56,PW=256,PH=176;
+const W=256,H=252,HUD=56,PW=256,PH=176,QB=HUD+PH;
 const cvs=document.getElementById('game'),ctx=cvs.getContext('2d');
 ctx.imageSmoothingEnabled=false;
 const DIRS=[[0,-1],[1,0],[0,1],[-1,0]];
@@ -2094,28 +2094,27 @@ function updTitle(){if(AU.ctx&&AU.name!=='title'&&!AU.song)play('title');const o
   if(G.t%3===0&&G.tem.length<70)G.tem.push({x:R()*W,y:H+2,vy:-(0.3+R()*0.8),vx:(R()-0.5)*0.3,c:pick(['#ff7a2f','#ffd040','#ff4020']),s:R()<0.3?2:1,a:1});
   for(const e of G.tem){e.x+=e.vx+Math.sin((G.t+e.y)*0.03)*0.2;e.y+=e.vy;e.a=clamp(e.y/H,0,1)}G.tem=G.tem.filter(e=>e.y>-4);
   if(G.t>20&&(IN.pa||IN.pst)){auInit();sfx('sel');play(null);if(o[G.menu]==='CONTINUE'){const s=loadSave();if(s){S=Object.assign(newState(),s);startLoaded();return}}newGame()}}
-// Quick bar: always along the bottom of play; holding Q/E freezes the world, arrows (or Q/E taps) scroll, letting go equips.
-function openQBar(){const own=usable();if(G.qbWas&&own.includes(G.qbWas))S.sel=G.qbWas;G.qbHold=0;G.qb={i:Math.max(0,own.indexOf(S.sel)),rep:0,t:0};G.mode='qbar';sfx('sel')}
-function updQBar(){const q=G.qb,own=usable();if(!own.length){G.mode='play';return}q.t++;q.i=Math.min(q.i,own.length-1);
-  let d=0;if(IN.pL||IN.pl)d=-1;else if(IN.pR||IN.pr)d=1;else if(IN.x){if(++q.rep>=TUNE.qbar.repeat){q.rep=0;d=IN.x}}if(!IN.x)q.rep=-8;else if(d&&(IN.pL||IN.pR))q.rep=-8;
-  if(d){q.i=(q.i+d+own.length)%own.length;sfx('text')}S.sel=own[q.i];
+// Quick bar: a strip under the playfield with every owned item. Tap Q/E to switch; hold Q/E to freeze the world and pick
+// with the arrows (a press steps at once, holding repeats fast); letting go equips. The row stays put and the cursor slides.
+function openQBar(){const own=usable();if(G.qbWas&&own.includes(G.qbWas))S.sel=G.qbWas;G.qbHold=0;G.qb={rep:0};G.mode='qbar';sfx('sel')}
+function updQBar(){const q=G.qb,own=usable();if(!own.length){G.mode='play';return}let i=Math.max(0,own.indexOf(S.sel)),d=0;
+  if(IN.pL||IN.pl)d=-1;else if(IN.pR||IN.pr)d=1;
+  if(IN.x&&!d){if(++q.rep>=TUNE.qbar.delay){q.rep=TUNE.qbar.delay-TUNE.qbar.repeat;d=IN.x}}else if(!IN.x)q.rep=0;
+  if(d){i=(i+d+own.length)%own.length;S.sel=own[i];sfx('text')}
   if(!IN.l&&!IN.r){G.mode='play';G.qb=null;P.icd=Math.max(P.icd||0,8);sfx('sel')}}
-function qbItems(n){const own=usable();if(!own.length)return{own,list:[]};const c=Math.max(0,own.indexOf(S.sel)),h=Math.floor(n/2),list=[];
-  if(own.length<=n){for(let i=0;i<own.length;i++)list.push({k:own[i],o:i-c})}else for(let o=-h;o<=h;o++)list.push({k:own[(c+o+own.length*9)%own.length],o});return{own,list}}
-function drawQBar(){const open=G.mode==='qbar',n=open?TUNE.qbar.openSlots:TUNE.qbar.slots,{own,list}=qbItems(n);if(!own.length)return;
-  const sw=20,y=HUD+PH-21,more=own.length>n,bw=Math.min(n,own.length)*sw+4+(more?16:0),x0=128-Math.floor(bw/2);
-  if(!open){const top=PH-24,under=(x,yy,w)=>yy+16>top&&x+w>x0&&x<x0+bw;let hid=under(P.x,P.y,16);if(!hid)for(const e of G.ents)if(!e.dead&&under(e.x,e.y,e.w||16)){hid=1;break}ctx.globalAlpha=hid?TUNE.qbar.fade:0.9}
-  else{px(ctx,'rgba(8,4,14,0.55)',0,HUD,PW,PH)}
-  px(ctx,'#0a0610',x0,y,bw,21);px(ctx,'#3a2e48',x0,y,bw,1);
-  const sorted=own.length<=n;for(const it of list){const cx=sorted?x0+2+(own.indexOf(it.k))*sw:128-10+it.o*sw,sel=it.o===0;
-    px(ctx,sel?'#ff7a2f':'#2e2438',cx,y+1,20,20);px(ctx,'#0a0610',cx+1,y+2,18,18);drawIcon(it.k==='chakram'&&S.items.storm?'storm':it.k,cx+2,y+3)}
-  if(more){const ac=open?'#ffe0b0':'#8a7d96';for(let i=0;i<4;i++){px(ctx,ac,x0+3+i,y+11-i,1,i*2+1);px(ctx,ac,x0+bw-4-i,y+11-i,1,i*2+1)}}
-  ctx.globalAlpha=1;if(!open)return;
-  const [nm,ds]=itemInfo(S.sel),cnt=S.sel.startsWith('m_')?S.bag[S.sel.slice(2)]:CONS[S.sel]?S.inv[S.sel]:0,lines=wrapT(ds,28).slice(0,3),bh=38+lines.length*10,by=y-6-bh;
-  px(ctx,'#ff7a2f',8,by,240,bh);px(ctx,'#140c1c',9,by+1,238,bh-2);
-  txt(nm.slice(0,cnt?24:28),14,by+5,'#ffe0b0');if(cnt)txt('x'+cnt,242,by+5,'#ffffff','right');
-  lines.forEach((l,i)=>txt(l,14,by+17+i*10,'#a99db2'));
-  txt('ARROWS PICK  LET GO: EQUIP',128,by+bh-13,'#7fffd4','center')}
+function qbWin(own){const n=TUNE.qbar.slots,i=Math.max(0,own.indexOf(S.sel));let o=G.qbOff||0;if(own.length<=n)o=0;else{if(i<o)o=i;if(i>=o+n)o=i-n+1;o=clamp(o,0,own.length-n)}G.qbOff=o;return o}
+function drawQBar(){px(ctx,'#000',0,QB,W,H-QB);if(!S)return;const own=usable(),open=G.mode==='qbar',n=TUNE.qbar.slots,sw=17,x0=Math.round((W-n*sw)/2),y=QB+2;
+  px(ctx,'#2a2036',0,QB,W,1);if(!own.length){txt('NO ITEMS YET',128,QB+7,'#4a3a5a','center');return}
+  const o=qbWin(own),si=own.indexOf(S.sel);
+  for(let j=0;j<n;j++){const k=own[o+j],x=x0+j*sw;px(ctx,'#1c1528',x,y,16,16);if(k)drawIcon(k==='chakram'&&S.items.storm?'storm':k,x,y)}
+  if(o>0)for(let i=0;i<3;i++)px(ctx,'#a99db2',x0-6+i,y+8-i,1,i*2+1);if(o+n<own.length)for(let i=0;i<3;i++)px(ctx,'#a99db2',x0+n*sw+4-i,y+8-i,1,i*2+1);
+  if(si>=0){const tx=x0+(si-o)*sw-1;G.qbX=G.qbX==null||Math.abs(G.qbX-tx)>sw*3?tx:G.qbX+(tx-G.qbX)*0.5;const cx=Math.round(G.qbX),c=open?'#ffd060':'#ff7a2f';
+    px(ctx,c,cx,y-1,18,1);px(ctx,c,cx,y+16,18,1);px(ctx,c,cx,y-1,1,18);px(ctx,c,cx+17,y-1,1,18)}
+  if(!open)return;px(ctx,'rgba(8,4,14,0.35)',0,HUD,PW,PH);
+  const [nm,ds]=itemInfo(S.sel),cnt=S.sel.startsWith('m_')?S.bag[S.sel.slice(2)]:CONS[S.sel]?S.inv[S.sel]:0,lines=wrapT(ds,24).slice(0,3),hint='ARROWS PICK  LET GO: EQUIP',
+    head=nm+(cnt?' x'+cnt:''),bw=Math.max(head.length,hint.length,...lines.map(l=>l.length))*8+12,bh=30+lines.length*10,bx=clamp(x0+(si-o)*sw+8-bw/2,2,W-2-bw),by=QB-4-bh;
+  px(ctx,'#ff7a2f',bx,by,bw,bh);px(ctx,'#140c1c',bx+1,by+1,bw-2,bh-2);txt(head,bx+6,by+5,'#ffe0b0');
+  lines.forEach((l,i)=>txt(l,bx+6,by+16+i*10,'#a99db2'));txt(hint,bx+6,by+bh-12,'#7fffd4')}
 function updPause(){if(IN.pst||IN.pb){G.mode='play';sfx('sel');return}if(IN.pl||IN.pr){G.ppage=G.ppage?0:1;sfx('sel')}
   if(G.ppage&&IN.pa){const nx=nextHole();openCard(nx?Math.ceil(nx.n/9):1,'pause');return}
   if(!G.ppage){const NI=INV.length;let c=G.pcur||0;if(IN.pL)c=(c+NI-1)%NI;if(IN.pR)c=(c+1)%NI;if(IN.pu)c=(c+NI-7)%NI;if(IN.pd)c=(c+7)%NI;if(c!==G.pcur){G.pcur=c;sfx('text')}
@@ -2495,8 +2494,7 @@ function draw(){ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;
   else if(G.mode==='golf'&&G.golf)drawGolf();
   else{drawWorld();if(G.mode==='mthrow')drawMT()}
   ctx.filter='none';ctx.restore();
-  if(G.mode==='play'||G.mode==='qbar'||G.mode==='hold')drawQBar();
-  drawHUD();if(G.mode==='golf')golfCoach();
+  drawHUD();drawQBar();if(G.mode==='golf')golfCoach();
   if(G.mode==='pause')drawPause();
   if(G.mode==='over')drawOver();
   if(G.mode==='win')drawWin();
