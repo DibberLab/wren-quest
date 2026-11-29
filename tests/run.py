@@ -314,6 +314,22 @@ fresh();go(18,23);Q.G.slicks=[];Q.gooAt(100,100,1);step(Q.G.slicks[0].r<=8,'a bi
 {const ws=Q.HOLES.map(h=>Q.golfCourse(h).weather);step(ws[0]==='clear'&&ws.filter(w=>w!=='clear').length>=8,'hole 1 is clear and the course has weather ('+ws.filter(w=>w!=='clear').length+' holes)');
  step(ws.slice(18).filter(w=>w!=='clear').length>ws.slice(0,9).filter(w=>w!=='clear').length,'the back nine has more weather than the front');
  fresh();go(18,23);Q.S.items.disc_drive=1;Q.startGolf(27);T(3);const g=Q.G.golf;if(g){const m0=Q.discStat('disc_drive').max;g.di=g.bag.indexOf('disc_drive');g.c.rangeK=0.92;step(Q.gDisc().max===Math.round(m0*0.92),'rain cuts a disc\'s range');g.c.gust=0.7;g.c.gph=0;step(Q.gustK(g.c,17)>1.5&&Q.gustK(g.c,52)<0.5,'gusts swing the wind up and down')}Q.G.golf=null;Q.G.mode='play'}
+// disc collection: caverns and champions give rare discs; their flights do what they say; the rack page shows them
+{fresh();go(18,23);const ck=Object.keys(Q.TUNE.golf.rareCav)[0],dk=Q.TUNE.golf.rareCav[ck];Q.S.items[dk]=0;Q.cavReward({content:'geode',cav:+ck});step(Q.S.items[dk]===1,'cavern '+ck+' gives the '+dk+' disc with its treasure');Q.G.mode='play';Q.G.dlg=null;
+ Q.S.champs=0;Q.S.items.rd_anvil=0;Q.startDuel('duelist',{lvl:1});T(115);Q.G.duel.phase='ko';Q.G.duel.t=200;T(3);step(Q.S.items.rd_anvil===1,'the first champion win gives the Anvil');Q.G.mode='play';Q.G.dlg=null;
+ step(Q.RDISCS.length===6&&Q.RDISCS.every(k=>Object.values(Q.TUNE.golf.rareCav).includes(k)||Object.values(Q.TUNE.golf.rareChamp).includes(k)),'all six rare discs have a home');
+ Q.S.items.rd_root=1;Q.S.items.rd_skipper=1;Q.startGolf(27);T(3);const g=Q.G.golf;if(g){g.ph='aim';g.bag=Q.golfBag();step(g.bag.includes('rd_root')&&g.bag.includes('rd_skipper'),'rare discs go in the golf bag');
+  g.c.trees=[{x:g.lie.x,y:g.lie.y-40,r:8}];g.di=g.bag.indexOf('rd_root');g.disc={x:g.lie.x,y:g.lie.y,a:-Math.PI/2,v:3,v0:3,cv:0,t:0,T:60,zm:6,z:0,hitB:0,gd:Q.gDisc()};g.ph='fly';for(let i=0;i<40&&g.ph==='fly';i++)Q.golfFly();step(g.disc.passT>0&&g.disc.y<g.lie.y-50,'the Rootseeker slips through a tree');
+  g.c.water=[{x:g.lie.x-20,y:g.lie.y-80,w:40,h:20}];g.c.trees=[];g.strokes=0;g.di=g.bag.indexOf('rd_skipper');g.disc={x:g.lie.x,y:g.lie.y-70,a:-Math.PI/2,v:0,v0:3,cv:0,t:0,T:60,zm:6,z:0,hitB:0,gd:Q.gDisc()};Q.golfEnd('stop');step(g.strokes===1&&g.msg&&/SKIP/.test(g.msg.s),'the Skipper skips off water with no penalty')}
+ Q.G.golf=null;Q.G.mode='pause';Q.G.ppage=0;press('KeyE');press('KeyE');step(Q.G.ppage===2,'E twice reaches the disc rack');Q.G.mode='play'}
+// Night Round: from the win screen, A starts it: gear kept, crown and dungeons reset, mirrored courses, tougher keepers, and the King's match at the end
+{fresh();go(18,23);Q.S.items.disc_drive=1;Q.S.shards=Q.HOLES.map(h=>Q.HD0+h.n);Q.S.swl=20;const mh=Q.S.maxHp;Q.G.mode='win';Q.G.winT=200;press('KeyJ');T(2);
+ step(Q.S.ng===1&&Q.S.shards.length===0&&Q.S.items.disc_drive===1&&Q.S.swl===20&&Q.S.maxHp===mh,'A on the win screen starts the Night Round, keeping gear');
+ step(Q.G.mode==='scene'&&Q.G.scene.name==='night','the Night Round opens with its scene');for(let i=0;i<20&&Q.G.mode==='scene';i++){K.Enter=1;T(1);K.Enter=0;T(30)}Q.G.mode='play';Q.G.dlg=null;
+ const h5=Q.HOLES[4],c=Q.golfCourse(h5);Q.S.ng=0;const c0=Q.golfCourse(h5);Q.S.ng=1;step(Math.abs(c.bk.x-(256-c0.bk.x))<0.01&&Math.abs(c.tee.x-(256-c0.tee.x))<0.01,'courses are mirrored by night');
+ step(Q.dlvlS(Q.HD0+5)===Q.DUN[Q.HD0+5].lvl+4&&Q.nightK()===1.5,'night foes are 4 levels up and keepers have 50% more hp');
+ Q.startMatch(3);const g=Q.G.golf;if(step(g&&g.match&&g.h.n===27,'the King\'s match is on hole 27')){g.ph='mres';g.t=60;g.match.res='lose';press('KeyL');step(Q.G.golf&&Q.G.golf.match,'B cannot walk away from the King');g.t=60;press('KeyJ');step(Q.G.golf&&Q.G.golf.match&&Q.G.golf.match.ks===0,'A replays him');
+  const g2=Q.G.golf;g2.ph='mres';g2.t=60;g2.match.res='win';press('KeyJ');adv();T(3);step(Q.S.won===1&&Q.G.mode==='scene'&&Q.G.scene.name==='ending','beating the King honestly ends the Night Round')}Q.G.golf=null;Q.G.mode='play';Q.G.scene=null;Q.S.ng=0}
 // three save slots: each keeps its own game; the title loads the one you pick; erase empties it
 fresh();for(let i=0;i<3;i++)Q.eraseSave(i);Q.G.slot=1;Q.S.gems=111;Q.save();Q.G.slot=2;Q.S.gems=222;Q.save();
 step(!Q.slotInfo(0)&&Q.loadSave(1).gems===111&&Q.loadSave(2).gems===222,'two slots keep their own games and the third stays empty');
@@ -342,6 +358,10 @@ shot('quick bar open potion',()=>{worst();go(18,23);Q.S.sel='p_stone';Q.G.qb={i:
 shot('tee box locked',()=>{worst();Q.S.shards=[];const h=Q.HOLES[4],[x,y]=h.key.split(',').map(Number);go(x,y);Q.P.x=112;Q.P.y=120;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;Q.G.ents=[];const e=Q.G.tee;Q.P.x=e.c*16+20;Q.P.y=e.w*16+20});
 shot('tee box won',()=>{worst();const h=Q.HOLES[4],[x,y]=h.key.split(',').map(Number);go(x,y);Q.P.x=112;Q.P.y=120;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;Q.G.ents=[];const e=Q.G.tee;Q.P.x=e.c*16+20;Q.P.y=e.w*16+20});
 shot('cavern cleared flag',()=>{worst();const k=Object.keys(Q.MOUTHAT)[0],[x,y]=k.split(',').map(Number),mo=Q.MOUTHAT[k];Q.S.cavr=[mo.cav];Q.S.opened.push('m:'+k);go(x,y);Q.G.ents=[];const m=Q.CAVS[mo.cav].mouths[mo.mi];Q.P.x=m.cell[0]*16;Q.P.y=m.cell[1]*16+20});
+shot('disc rack',()=>{worst();for(const k of Q.GDISCS)Q.S.items[k]=1;Q.S.ng=3;go(18,23);Q.G.mode='pause';Q.G.ppage=2;Q.G.dcur=8});
+shot('disc rack unknown',()=>{worst();for(const k of Q.RDISCS)Q.S.items[k]=0;go(18,23);Q.G.mode='pause';Q.G.ppage=2;Q.G.dcur=6});
+shot('disc rack long note',()=>{worst();for(const k of Q.GDISCS)Q.S.items[k]=1;go(18,23);Q.G.mode='pause';Q.G.ppage=2;Q.G.dcur=Q.GDISCS.indexOf('rd_lantern')});
+shot('win screen night prompt',()=>{worst();go(18,23);Q.G.mode='win';Q.G.winT=200;Q.G.t=16});
 shot('pause map',()=>{worst();go(18,23);Q.G.mode='pause';Q.G.ppage=1;Q.G.pcur=0});
 for(const c of [1,2,3])shot('scorecard '+c,()=>{worst();go(18,23);Q.openCard(c);T(60)});
 shot('admin menu',()=>{worst();go(18,23);Q.G.adm={i:26,col:1};Q.G.mode='admin'});
@@ -360,6 +380,7 @@ rshot('intro',g=>{g.ph='intro';g.t=20});rshot('retry',g=>{g.ph='retry';g.t=80;g.
 shot('scorecard with medals',()=>{worst();go(18,23);Q.S.bk={};Q.HOLES.forEach((h,i)=>Q.recordScore(h,i%3===0?1:i%3===1?h.par-1:h.par+2));Q.openCard(1);Q.G.card.t=60});
 const mshot=(name,f)=>shot('match '+name,()=>{worst();go(18,23);Q.startMatch(2);T(3);const g=Q.G.golf;g.strokes=9;g.match.ks=12;f(g)});
 mshot('intro',g=>{g.ph='intro';g.t=20});mshot('aim',g=>{g.ph='aim';g.t=200});mshot('goose throws',g=>{g.ph='rival';g.ra={pts:[g.c.tee.x,g.c.tee.y,g.c.tee.x,g.c.tee.y-40],i:2,msg:'GOOSE: INTO AN OPEN GRAVE! +1',t:1,then:()=>{}};g.msg={s:g.ra.msg,c:'#ff9a70',t:60}});
+shot('king match intro',()=>{worst();go(18,23);Q.S.ng=1;Q.startMatch(3);T(3);const g=Q.G.golf;g.ph='intro';g.t=20});shot('king match lose',()=>{worst();go(18,23);Q.S.ng=1;Q.startMatch(3);T(3);const g=Q.G.golf;g.ph='mres';g.t=80;g.match.res='lose';g.strokes=9;g.match.ks=12});
 mshot('win',g=>{g.ph='mres';g.t=80;g.match.res='win'});mshot('lose',g=>{g.ph='mres';g.t=80;g.match.res='lose';g.strokes=99});
 for(const [nm,py] of [['bottom',40],['top',130]])shot('reply choices '+nm,()=>{worst();go(18,23);Q.P.y=py;Q.ask('MITTENS: Mittens drops something at your feet. It is a very small, very dead mouse.',[['She brought me a mouse.',()=>{}],['I will look after her.',()=>{}],['...Thanks for the tip?',()=>{}]]);const d=Q.G.dlg;d.pi=d.pages.length-1;d.ch=999;d.len=d.pages[d.pi].join('').length;d.sel=1});
 shot('sword limit banner',()=>{worst();go(18,23);Q.G.banner={s:'SWORD LIMIT: WIN CROWN PIECES',t:100}});
