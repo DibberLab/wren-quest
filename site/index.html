@@ -1159,9 +1159,12 @@ const swordLv=()=>S.items.sword||0,SWNAME=['NO SWORD','SWORD','EMBER BLADE','SUN
 const HINTS=['27 baskets hide 27 dungeons and 27 crown pieces. After each boss, sink the ghostly hole in par or better: aim, lock power, then lock the curve. Watch the wind.','Hold the sword button to charge, then let go for a spin slash.','Roll through danger! Nothing can touch you mid-roll. Hold the roll button to sprint. Rolling, sprinting, jumping and spin attacks use the green stamina bar.','Low wooden hurdles block some paths: jump them. Land a jump on a glowing rune stone to sink stone pillars. Some chests sit on islands; wide moats need a sprinting jump.','Folk wander the land. Some chat, some trade, some give gifts. Some steal: chase a thief down, even into the next screen, to get your gems back.','Out of stamina? You are WINDED until the bar refills a little. Marebears ooze sticky white goo that slows you down, and a smitten Marebear may try to steal your heart for good.','Cracked rocks hide caves. A bomb will open them up.','Swing your sword at enemy shots to parry them back.','At full health your sword fires a beam.','The Obsidian Throne lies in the far northeast, past the lava fields.','Supply caves refill your bombs for free.','Huge caverns run beneath the land. Some hide under boulders, some under soft soil.','Underground, wisps burn bright. Do not let one get close.','Moles only show themselves to bite. Strike when they surface.','Ore veins sparkle in cavern walls. A pick-shovel turns them into gems.','Arrows cost a gem each. Spend wisely, or find the Endless Quiver.','Some cracked rocks hide secret dungeons. Solve their puzzles for relics you do not need, but will love.','Champions roam the wilds. Block, dodge, and strike while they recover.','A dojo master will arrange a fair fight with a champion.','Mushrooms do strange things. Red ones heal. The jester ones... who knows.','A rock somewhere talks. Keep talking back.','Every dungeon hides an upgrade in a treasure chest.','Ambushes seal you in. Clear both waves for a prize.','Chain kills quickly for combo bonuses.','Frozen foes take double damage. Try it on a boss.'];
 const SKEY='wrenquest-save-v3';
 function newState(){return{maxHp:8,hp:8,gems:0,bombs:0,arrows:0,items:{},sel:null,shards:[],keys:{},dun:{},caves:[],opened:[],arenas:[],visited:[],sx:START[0],sy:START[1],deaths:0,time:0,swl:1,swx:0,hpc:0,bk:{},champs:0,cavr:[],cvis:[],dug:[],q:{},gone:[],qgot:[],tk:{},kills:{},beats:[],cast:{},lm:[],cardGold:[],rival:{won:[],pend:[]},upg:{},golfLost:{},mareHearts:0,bounty:{},inv:{},relics:{},secrets:[],bag:{},seen:{},featherUsed:0,gold:0}}
-function save(){try{localStorage.setItem(SKEY,JSON.stringify(S))}catch(e){}}
-function loadSave(){try{const s=localStorage.getItem(SKEY);return s?JSON.parse(s):null}catch(e){return null}}
-G.hasSave=!!loadSave();
+// Three save slots: SKEY-0..2. G.slot is the one in play.
+const NSLOT=3;G.slot=0;const skey=i=>SKEY+'-'+i;
+function save(){try{localStorage.setItem(skey(G.slot||0),JSON.stringify(S))}catch(e){}}
+function loadSave(i){try{const s=localStorage.getItem(skey(i==null?(G.slot||0):i));return s?JSON.parse(s):null}catch(e){return null}}
+function eraseSave(i){try{localStorage.removeItem(skey(i))}catch(e){}}
+function slotInfo(i){const s=loadSave(i);if(!s)return null;const t=Math.floor(s.time||0),pc=(s.shards||[]).length;return{pc,hearts:(s.maxHp||6)/2,time:Math.floor(t/3600)+':'+String(Math.floor(t/60)%60).padStart(2,'0'),won:!!s.won,ng:s.ng||0}}
 
 // ================= ROOMS =================
 function setRoom(room){G.slicks=[];G.mt=null;G.crk={};G.replayQ=0;G.capHint=0;G.gateHint=0;G.holeEnter=null;G.tutEnter=0;G.golfWait=0;G.trail=[];G.strokes=0;G.basket=null;G.discOut=0;G.glowT=0;G.duelPending=0;G.puz=null;G.room=room;G.bg=buildBg(room);G.ents=[];G.shots=[];G.picks=[];G.bombs=[];G.parts=[];G.floats=[];G.npcs=[];G.arena=null;G.pendingShut=0;G.pendingArena=0;G.needClear=0;G.shutOn=0;G.bossPending=0;G.bossDie=null}
@@ -2095,12 +2098,14 @@ function newGame(){S=newState();G.bf={};if(G.konami){S.gold=1;S.secrets.push('ko
   playScene('opening',()=>say('Wren! You overslept again. The groundskeeper wants to see you throw before anything else. Your putter is in your hand: walk up to the basket and press K/X (X) to line up a throw.'))}
 function startLoaded(){G.lastArea=null;if(S.sel&&!INV.includes(S.sel)&&!(ITEMS[S.sel]&&S.items[S.sel]))S.sel=usable()[0]||null;
   if(S.relics&&S.relics.echo&&S.echoLeft===undefined)S.echoLeft=10;G.bf={};if(G.konami&&!S.gold){S.gold=1;if(!S.secrets.includes('konami'))S.secrets.push('konami')}const rm=genScreen(S.sx,S.sy);setRoom(rm);const f=findSafe(rm);P.x=f[0];P.y=f[1];P.dir=2;P.inv=60;if(S.hp<=0)S.hp=S.maxHp;G.mode='play';onEnter()}
-function titleOpts(){return G.hasSave?['CONTINUE','NEW GAME']:['NEW GAME']}
+function titleOpts(){return[0,1,2]}
 function updTitle(){if(AU.ctx&&AU.name!=='title'&&!AU.song)play('title');const o=titleOpts();if(G.menu>=o.length)G.menu=0;
-  if(IN.pu||IN.pd){G.menu=(G.menu+1)%o.length;sfx('sel')}
+  if(G.erase!=null){if(IN.pa){eraseSave(G.erase);G.erase=null;sfx('bomb')}else if(IN.pb||IN.pst||IN.pu||IN.pd){G.erase=null;sfx('sel')}return}
+  if(IN.pu||IN.pd){G.menu=(G.menu+(IN.pd?1:o.length-1))%o.length;sfx('sel')}
+  if(G.t>20&&IN.pi&&slotInfo(G.menu)){G.erase=G.menu;sfx('tink');return}
   if(G.t%3===0&&G.tem.length<70)G.tem.push({x:R()*W,y:H+2,vy:-(0.3+R()*0.8),vx:(R()-0.5)*0.3,c:pick(['#ff7a2f','#ffd040','#ff4020']),s:R()<0.3?2:1,a:1});
   for(const e of G.tem){e.x+=e.vx+Math.sin((G.t+e.y)*0.03)*0.2;e.y+=e.vy;e.a=clamp(e.y/H,0,1)}G.tem=G.tem.filter(e=>e.y>-4);
-  if(G.t>20&&(IN.pa||IN.pst)){auInit();sfx('sel');play(null);if(o[G.menu]==='CONTINUE'){const s=loadSave();if(s){S=Object.assign(newState(),s);startLoaded();return}}newGame()}}
+  if(G.t>20&&(IN.pa||IN.pst)){auInit();sfx('sel');play(null);G.slot=G.menu;const s=loadSave();if(s){S=Object.assign(newState(),s);startLoaded();return}newGame()}}
 // Quick bar: a strip under the playfield with every owned item. Tap Q/E to switch; hold Q/E to freeze the world and pick
 // with the arrows (a press steps at once, holding repeats fast); letting go equips. The row stays put and the cursor slides.
 function openQBar(){const own=usable();if(G.qbWas&&own.includes(G.qbWas))S.sel=G.qbWas;G.qbHold=0;G.qb={rep:0};G.mode='qbar';sfx('sel')}
@@ -2127,8 +2132,8 @@ function updPause(){if(IN.pst||IN.pb){G.mode='play';sfx('sel');return}if(IN.pl||
   if(!G.ppage){const NI=INV.length;let c=G.pcur||0;if(IN.pL)c=(c+NI-1)%NI;if(IN.pR)c=(c+1)%NI;if(IN.pu)c=(c+NI-7)%NI;if(IN.pd)c=(c+7)%NI;if(c!==G.pcur){G.pcur=c;sfx('text')}
     if(IN.pa||IN.pi){const k=INV[G.pcur];if(owned(k)){S.sel=k;sfx('sel')}else sfx('tink')}}}
 function updDying(){G.dieT--;if(G.dieT%6===0)P.dir=(P.dir+1)%4;updParts();if(G.dieT<=0){G.mode='over';G.menu=0}}
-function updOver(){if(IN.pu||IN.pd){G.menu^=1;sfx('sel')}if(IN.pa||IN.pst){sfx('sel');if(G.menu===0)respawn();else{S.hp=S.maxHp;save();G.hasSave=true;G.mode='title';G.menu=0;play(null)}}}
-function updWin(){G.winT++;if(G.winT>150&&(IN.pa||IN.pst)){G.hasSave=true;G.mode='title';G.menu=0;play(null)}}
+function updOver(){if(IN.pu||IN.pd){G.menu^=1;sfx('sel')}if(IN.pa||IN.pst){sfx('sel');if(G.menu===0)respawn();else{S.hp=S.maxHp;save();G.mode='title';G.menu=G.slot||0;play(null)}}}
+function updWin(){G.winT++;if(G.winT>150&&(IN.pa||IN.pst)){G.mode='title';G.menu=G.slot||0;play(null)}}
 // No random duel may start while the ground is opening, a practice hole is starting or a hole challenge is resuming.
 function countingDown(){return !!(G.holeEnter||G.tutEnter||G.golfWait)}
 function updatePlay(){updTraps();
@@ -2196,7 +2201,10 @@ function drawTitle(){if(!titleBg)titleBg=makeTitleBg();ctx.drawImage(titleBg,0,0
   ctx.fillStyle='#3a0a08';ctx.fillText('WREN QUEST',130,38);
   const gr=ctx.createLinearGradient(0,36,0,52);gr.addColorStop(0,'#ffe680');gr.addColorStop(1,'#ff5a20');ctx.fillStyle=gr;ctx.fillText('WREN QUEST',128,36);
   txt(G.konami?'GOLDEN WREN MODE':'THE SHATTERED CROWN',128,60,G.konami?'#ffe060':'#e8c8b0','center');
-  const o=titleOpts();o.forEach((s,i)=>{const y=100+i*16;txt(s,128,y,i===G.menu?'#ffffff':'#8a7a9a','center');if(i===G.menu&&(G.t>>4)%2===0)ctx.drawImage(HEARTS[2],128-s.length*4-14,y+1)});
+  for(let i=0;i<NSLOT;i++){const y=88+i*18,on=i===G.menu,f=slotInfo(i),c=on?'#ffffff':'#8a7a9a';px(ctx,on?'rgba(255,122,47,0.18)':'rgba(0,0,0,0.25)',20,y-4,216,16);
+    if(on&&(G.t>>4)%2===0)ctx.drawImage(HEARTS[2],24,y-1);txt('SLOT '+(i+1),38,y,c);
+    if(!f)txt('NEW GAME',228,y,on?'#ffe0b0':'#5a4a6a','right');else{txt((f.ng?'N':'')+f.pc+'/27',150,y,on?'#ffd060':'#8a7040','right');txt(f.time,228,y,c,'right')}}
+  if(G.erase!=null)txt('ERASE SLOT '+(G.erase+1)+'? A YES  B NO',128,146,'#ff6050','center');else if(slotInfo(G.menu))txt('A PLAY   X ERASE',128,146,'#7a6a8a','center');
   ctx.drawImage(heroImg(0,0),112,166,32,32);drawCap(112,166,0,2);
   txt(AU.ctx?'START: ENTER / SPACE / (A)':'CLICK OR PRESS ANY KEY',128,216,'#b8a8c0','center')}
 const HPALG=Object.assign({},HPAL,{h:'#e8b830',d:'#a07010',r:'#ffffff'});

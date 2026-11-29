@@ -290,6 +290,12 @@ fresh();go(18,23);Q.P.x=112;Q.P.y=80;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;Q.
  for(const k of ['chakram','knives','thunder','flame','frost','fan','lantern','pick','silk'])Q.S.items[k]=1;const all=Q.usable();Q.S.sel=all[0];K.KeyE=1;T(Q.TUNE.qbar.hold+2);Q.S.sel=all[0];
  K.ArrowRight=1;T(Q.TUNE.qbar.delay+Q.TUNE.qbar.repeat*4);K.ArrowRight=0;T(1);const at=all.indexOf(Q.S.sel);step(at>=4&&at<=6,'holding an arrow repeats quickly ('+at+' steps)');
  Q.S.sel=all[all.length-1];step(Q.qbWin(all)===all.length-Q.TUNE.qbar.slots,'the row scrolls to keep the last item in view');K.KeyE=0;T(2)}
+// three save slots: each keeps its own game; the title loads the one you pick; erase empties it
+fresh();for(let i=0;i<3;i++)Q.eraseSave(i);Q.G.slot=1;Q.S.gems=111;Q.save();Q.G.slot=2;Q.S.gems=222;Q.save();
+step(!Q.slotInfo(0)&&Q.loadSave(1).gems===111&&Q.loadSave(2).gems===222,'two slots keep their own games and the third stays empty');
+Q.G.mode='title';Q.G.t=100;Q.G.menu=0;Q.G.erase=null;press('ArrowDown');press('ArrowDown');step(Q.G.menu===2,'down moves through the slots');press('KeyJ');T(2);step(Q.G.slot===2&&Q.S.gems===222&&Q.G.mode==='play','A on slot 3 loads slot 3');
+Q.G.mode='title';Q.G.t=100;Q.G.menu=1;press('KeyK');step(Q.G.erase===1,'the item button asks to erase a slot');press('KeyJ');step(!Q.slotInfo(1)&&Q.G.erase==null,'A erases it');
+Q.G.menu=0;press('KeyJ');T(2);step(Q.G.slot===0&&(Q.G.mode==='scene'||Q.G.mode==='play'),'an empty slot starts a new game');for(let i=0;i<3;i++)Q.eraseSave(i);Q.G.slot=0;
 // a saved game loads where it left off
 fresh();Q.S.shards=[Q.HD0+1,Q.HD0+2];Q.S.gems=77;Q.S.swl=6;Q.save();Q.S=Object.assign(Q.newState(),Q.loadSave());Q.startLoaded();step(Q.S.shards.length===2&&Q.S.gems===77&&Q.S.swl===6&&Q.G.mode==='play','a saved game loads where it left off');
 return {checks:n,bad};"""
@@ -352,6 +358,8 @@ golf('done',g=>{g.ph='done';g.t=50;g.made=1;g.strokes=1});
 golf('message',g=>{g.ph='aim';g.msg={s:'OUT OF BOUNDS! +1',c:'#fff',t:50}});
 for(const ph of ['x','y','miss'])golf('putt '+ph,g=>{g.lie={x:g.c.bk.x,y:g.c.bk.y+30};Q.startPutt();g.pt.ph=ph;g.pt.t=10;g.pt.res='SHORT! HITS THE CAGE'});
 shot('title',()=>{Q.G.mode='title';Q.G.t=200});
+shot('title three slots',()=>{worst();for(let i=0;i<3;i++){Q.G.slot=i;Q.S.time=360000+i;Q.save()}Q.G.slot=0;Q.G.mode='title';Q.G.t=200;Q.G.menu=1});
+shot('title erase prompt',()=>{worst();Q.G.slot=2;Q.save();Q.G.slot=0;Q.G.mode='title';Q.G.t=200;Q.G.menu=2;Q.G.erase=2});
 for(const nm in Q.SCENES)Q.SCENES[nm].forEach((pg,i)=>shot('scene '+nm+' '+(i+1),()=>{worst();go(18,23);Q.playScene(nm);Q.G.scene.i=i;Q.G.scene.ch=999}));
 shot('win',()=>{worst();go(18,23);Q.S.time=359999;Q.G.mode='win';Q.G.winT=300});
 const bad=[];for(const r of res){for(const o of r.ov)bad.push(r.name+': "'+o+'" overlap');for(const o of r.off)bad.push(r.name+': "'+o+'" runs off screen')}
