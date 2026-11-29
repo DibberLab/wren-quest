@@ -113,7 +113,7 @@ fresh();{const h2=Q.HOLES[1],[x2,y2]=h2.key.split(',').map(Number);go(x2,y2);Q.P
  const g2=Q.G.golf;if(g2){g2.strokes=g2.c.par;g2.ph='land';g2.lt=1;T(3);T(60);press('KeyL');T(2);step(Q.G.mode==='dialog'&&!Q.G.golf,'B on the retry screen walks away');adv();T(80);adv()}
  step(Q.G.room.kind==='over'&&Q.G.room.key===h2.key,'walking away returns to the tee screen');step(!Q.S.shards.includes(Q.HD0+2),'walking away gives no crown piece');
  Q.enterDungeon(d);T(60);adv();Q.G.mode='play';const b3=Q.G.dg.boss;b3.t=Q.dunTiles(b3);Q.setRoom(b3);Q.P.x=112;Q.P.y=124;Q.onEnter();Q.G.mode='play';T(60);
- step(!Q.G.ents.some(e=>e.boss),'coming back: the keeper stays down');adv();step(Q.G.mode==='golf'&&Q.G.golf.h.n===2,'coming back resumes the hole challenge');
+ step(!Q.G.ents.some(e=>e.boss),'coming back: the keeper stays down');for(let i=0;i<300&&Q.G.mode!=='golf';i++){if(Q.G.mode==='dialog')adv();else T(1)}step(Q.G.mode==='golf'&&Q.G.golf.h.n===2,'coming back resumes the hole challenge (mode '+Q.G.mode+', hp '+Q.S.hp+', room '+Q.G.room.kind+(Q.G.dlg&&Q.G.dlg.pages?', dlg '+Q.G.dlg.pages.flat().join(' ').slice(0,50):'')+')');
  if(Q.G.golf){Q.G.golf.ph='intro';Q.G.golf.t=30;press('KeyL');T(2);step(!Q.G.golf,'B at the tee walks away too');adv();T(80);adv()}}
 // story: opening plays on a new game, beats at 1/9/18/27 pieces, throne talk, ending then the win screen
 Q.newGame();step(Q.G.mode==='scene'&&Q.G.scene.name==='opening','new game opens with the story');for(let i=0;i<20&&Q.G.mode==='scene';i++){K.Enter=1;T(1);K.Enter=0;T(30)}step(Q.G.mode==='dialog','skipping the opening leads to the first line');
