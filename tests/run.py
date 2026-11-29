@@ -107,21 +107,21 @@ Q.G.golf=null;Q.G.mode='play';step(!Q.shopStock({type:'proshop'},0).some(o=>/^di
 fresh();{const h2=Q.HOLES[1],[x2,y2]=h2.key.split(',').map(Number);go(x2,y2);Q.P.x=112;Q.P.y=120;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;Q.G.banner=null;
  if(Q.G.basket){Q.G.strokes=2;Q.basketMade();waitDun()}const d=Q.G.dn,bb=Q.G.dg.boss;bb.t=Q.dunTiles(bb);Q.setRoom(bb);Q.P.x=112;Q.P.y=124;Q.onEnter();Q.G.mode='play';T(200);
  const bs=Q.G.ents.find(e=>e.boss);if(bs){bs.inv=0;Q.hitEnemy(bs,99999,bs.x,bs.y);T(140);adv()}step(Q.G.mode==='golf','hole 2 challenge starts');
- const g2=Q.G.golf;g2.strokes=g2.c.par;g2.ph='land';g2.lt=1;T(3);T(60);press('KeyL');T(2);step(Q.G.mode==='dialog'&&!Q.G.golf,'B on the retry screen walks away');adv();T(80);adv();
+ const g2=Q.G.golf;if(g2){g2.strokes=g2.c.par;g2.ph='land';g2.lt=1;T(3);T(60);press('KeyL');T(2);step(Q.G.mode==='dialog'&&!Q.G.golf,'B on the retry screen walks away');adv();T(80);adv()}
  step(Q.G.room.kind==='over'&&Q.G.room.key===h2.key,'walking away returns to the basket screen');step(!Q.S.shards.includes(Q.HD0+2),'walking away gives no crown piece');
  Q.enterDungeon(d);T(60);adv();Q.G.mode='play';const b3=Q.G.dg.boss;b3.t=Q.dunTiles(b3);Q.setRoom(b3);Q.P.x=112;Q.P.y=124;Q.onEnter();Q.G.mode='play';T(60);
  step(!Q.G.ents.some(e=>e.boss),'coming back: the keeper stays down');adv();step(Q.G.mode==='golf'&&Q.G.golf.h.n===2,'coming back resumes the hole challenge');
- Q.G.golf.ph='intro';Q.G.golf.t=30;press('KeyL');T(2);step(!Q.G.golf,'B at the tee walks away too');adv();T(80);adv()}
+ if(Q.G.golf){Q.G.golf.ph='intro';Q.G.golf.t=30;press('KeyL');T(2);step(!Q.G.golf,'B at the tee walks away too');adv();T(80);adv()}}
 // story: opening plays on a new game, beats at 1/9/18/27 pieces, throne talk, ending then the win screen
 Q.newGame();step(Q.G.mode==='scene'&&Q.G.scene.name==='opening','new game opens with the story');for(let i=0;i<20&&Q.G.mode==='scene';i++){K.Enter=1;T(1);K.Enter=0;T(30)}step(Q.G.mode==='dialog','skipping the opening leads to the first line');
 // one-minute opening: putter in hand, first sink on hole 1 opens a practice hole (no heart cost), then the groundskeeper
 Q.newGame();Q.G.scene=null;Q.G.mode='play';Q.G.dlg=null;step(Q.S.items.disc_putt===1&&Q.S.sel==='disc_putt'&&!Q.S.items.sword,'a new game starts with the putter in hand');
 Q.P.x=112;Q.P.y=120;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;Q.G.banner=null;step(!!Q.G.basket,'the first basket is on the start screen');
 if(Q.G.basket){Q.G.strokes=1;Q.basketMade();for(let i=0;i<200&&Q.G.mode!=='golf';i++)T(1)}step(Q.G.mode==='golf'&&Q.G.golf.tut&&Q.G.room.kind==='over','sinking it opens the practice hole, not the dungeon');
-{const g=Q.G.golf,mh=Q.S.maxHp;for(let k=0;k<3;k++){g.strokes=3;Q.golfAfter();step(g.ph==='retry','practice over par replays');Q.golfReset()}step(Q.S.maxHp===mh,'missing practice three times costs no heart');
+if(Q.G.golf){const g=Q.G.golf,mh=Q.S.maxHp;for(let k=0;k<3;k++){g.strokes=3;Q.golfAfter();step(g.ph==='retry','practice over par replays');Q.golfReset()}step(Q.S.maxHp===mh,'missing practice three times costs no heart');
  g.made=1;g.strokes=2;g.ph='done';g.t=120;K.KeyJ=1;T(1);K.KeyJ=0;T(2);step(Q.G.mode==='dialog'&&Q.S.beats.includes('practice'),'finishing practice calls Wren to the groundskeeper')}
 Q.G.mode='play';Q.G.dlg=null;Q.setRoom(Q.genScreen(18,23));Q.P.x=112;Q.P.y=120;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;Q.G.banner=null;if(Q.G.basket){Q.G.strokes=1;Q.basketMade();T(200)}step(Q.G.mode!=='golf'&&Q.G.room.kind==='over','no sword yet: a second sink does not drop into the dungeon');
-Q.newGame();Q.G.scene=null;Q.G.mode='play';Q.G.dlg=null;Q.startGolf(0,1);T(3);Q.G.golf.ph='retry';Q.G.golf.t=60;K.KeyL=1;T(1);K.KeyL=0;T(2);step(Q.G.mode!=='golf'&&Q.S.beats.includes('practice'),'B skips the practice hole');
+Q.newGame();Q.G.scene=null;Q.G.mode='play';Q.G.dlg=null;Q.startGolf(0,1);T(3);if(step(!!Q.G.golf,'the practice hole opens again'+' (mode '+Q.G.mode+')')){Q.G.golf.ph='retry';Q.G.golf.t=60;K.KeyL=1;T(1);K.KeyL=0;T(2);step(Q.G.mode!=='golf'&&Q.S.beats.includes('practice'),'B skips the practice hole')}
 fresh();go(18,23);for(const [n,b] of [[1,'first'],[9,'nine'],[18,'eighteen'],[27,'all']]){Q.S.shards=[];for(let i=1;i<=n;i++)Q.S.shards.push(Q.HD0+i);Q.storyBeat();T(2);step(Q.G.mode==='scene'&&Q.G.scene.name===b,'story beat at '+n+' pieces');for(let i=0;i<20&&Q.G.mode==='scene';i++){K.Enter=1;T(1);K.Enter=0;T(30)}adv();Q.G.mode='play'}
 Q.storyBeat();T(2);step(Q.G.mode==='play','each beat plays once');
 fresh();Q.S.shards=[];Q.enterDungeon(Q.NDUN);T(60);Q.G.mode='play';const tb=Q.G.dg.boss;tb.t=Q.dunTiles(tb);Q.setRoom(tb);Q.P.x=112;Q.P.y=124;Q.onEnter();Q.G.mode='play';T(3);step(Q.G.mode==='scene'&&Q.G.scene.name==='throne','the King speaks before the final fight');
@@ -156,8 +156,8 @@ fresh();go(18,23);Q.openAdmin();step(Q.G.mode!=='admin','admin menu needs ?admin
 // biome courses: hole 1 is a short straight par 3; each course takes its biome's name and hazard
 {const h1=Q.HOLES[0],c1=Q.golfCourse(h1);step(h1.par===3&&!c1.mid&&!c1.water.length&&c1.bk.x===128&&c1.wind.s<=0.02,'hole 1 is a straight par 3 with no water and little wind');
  const seen=new Set();for(const h of Q.HOLES)seen.add(Q.holeBiome(h));step(seen.size>=8,'holes span '+seen.size+' biome courses');
- const v=Q.HOLES.find(h=>Q.holeBiome(h)==='volcano');fresh();go(18,23);Q.startGolf(v.n);T(3);const g=Q.G.golf;g.ph='aim';const w=g.c.water[0];
- if(w){g.disc={x:w.x+w.w/2,y:w.y+w.h/2,gd:Q.gDisc()};Q.golfEnd('stop');step(g.msg&&/LAVA/.test(g.msg.s),'volcano hazards are lava')}
+ const v=Q.HOLES.find(h=>Q.holeBiome(h)==='volcano');fresh();go(18,23);Q.startGolf(v.n);T(3);const g=Q.G.golf;if(step(!!g,'the volcano challenge opens'+' (mode '+Q.G.mode+')')){g.ph='aim';const w=g.c.water[0];
+ if(w){g.disc={x:w.x+w.w/2,y:w.y+w.h/2,gd:Q.gDisc()};Q.golfEnd('stop');step(g.msg&&/LAVA/.test(g.msg.s),'volcano hazards are lava')}}
  Q.G.golf=null;Q.G.mode='play'}
 // a keeper per hole: 27 different bosses (the Bog Hydra included); each new pattern fires and hands back to moving
 {const names=Q.HOLES.map(h=>Q.DUN[Q.HD0+h.n].boss.n);step(new Set(names).size===27,'27 holes have 27 different bosses');step(names.includes('BOG HYDRA'),'the Bog Hydra has a hole');
@@ -206,21 +206,21 @@ fresh();go(18,23);Q.openAdmin();step(Q.G.mode!=='admin','admin menu needs ?admin
  if(g&&g.match){g.t=40;press('KeyJ');for(let i=0;i<600&&g.ph==='rival';i++)T(1);step(g.match.ks>=1&&g.ph==='aim','Kestrel tees off first, then it is Wren\'s turn');
   const m=g.match;m.kin=1;m.ks=4;g.strokes=2;Q.golfIn();for(let i=0;i<120&&g.ph!=='mres';i++)T(1);step(g.ph==='mres'&&m.res==='win','a lower total wins the match');
   const d0=Q.discStat('disc_drive').max;g.t=60;press('KeyJ');step(Q.S.upg.drive&&Q.discStat('disc_drive').max===d0+30&&Q.S.rival.won.includes(0)&&!Q.S.rival.pend.includes(0),'the win upgrades the Driver by 30 ft');adv()}
- Q.G.mode='play';Q.G.dlg=null;Q.startMatch(1);const g2=Q.G.golf;g2.ph='aim';g2.match.kin=1;g2.match.ks=2;g2.strokes=3;Q.S.rival.pend=[1];Q.golfIn();for(let i=0;i<120&&g2.ph!=='mres';i++)T(1);
- step(g2.match.res==='lose','a higher total loses');g2.t=60;press('KeyL');adv();step(!Q.G.golf&&Q.S.rival.pend.includes(1)&&!Q.S.upg.wind,'B leaves the rematch for later, with no prize');
+ Q.G.mode='play';Q.G.dlg=null;Q.startMatch(1);const g2=Q.G.golf;if(step(!!(g2&&g2.match),'the hole 18 match opens'+' (mode '+Q.G.mode+')')){g2.ph='aim';g2.match.kin=1;g2.match.ks=2;g2.strokes=3;Q.S.rival.pend=[1];Q.golfIn();for(let i=0;i<120&&g2.ph!=='mres';i++)T(1);
+ step(g2.match.res==='lose','a higher total loses');g2.t=60;press('KeyL');adv();step(!Q.G.golf&&Q.S.rival.pend.includes(1)&&!Q.S.upg.wind,'B leaves the rematch for later, with no prize')}
  {const h=Q.HOLES[17],[x,y]=h.key.split(',').map(Number);go(x,y);Q.P.x=112;Q.P.y=120;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;step(Q.G.npcs.some(o=>o.rivalMatch===2),'Kestrel waits by the hole 18 basket for the rematch')}
- Q.G.mode='play';Q.startMatch(1);const g3=Q.G.golf;g3.ph='aim';g3.match.kin=1;g3.match.ks=3;g3.strokes=3;Q.golfIn();for(let i=0;i<120&&g3.ph!=='mres';i++)T(1);step(g3.match.res==='tie','an equal total is a tie');
+ Q.G.mode='play';Q.startMatch(1);const g3=Q.G.golf;if(step(!!(g3&&g3.match),'the hole 18 rematch opens'+' (mode '+Q.G.mode+')')){g3.ph='aim';g3.match.kin=1;g3.match.ks=3;g3.strokes=3;Q.golfIn();for(let i=0;i<120&&g3.ph!=='mres';i++)T(1);step(g3.match.res==='tie','an equal total is a tie');
  g3.t=60;press('KeyJ');step(Q.G.golf&&Q.G.golf.match&&Q.G.golf.match.ks===0&&Q.G.golf.strokes===0,'A replays a tie straight away');
- const g4=Q.G.golf;g4.ph='aim';g4.match.kin=0;g4.strokes=g4.c.par+3;g4.disc={x:g4.lie.x,y:g4.lie.y};Q.golfAfter();for(let i=0;i<600&&g4.ph!=='mres';i++)T(1);step(g4.ph==='mres'&&g4.match.res==='lose','par + 3 without holing out gives the match away');
+ const g4=Q.G.golf;if(g4&&g4.match){g4.ph='aim';g4.match.kin=0;g4.strokes=g4.c.par+3;g4.disc={x:g4.lie.x,y:g4.lie.y};Q.golfAfter();for(let i=0;i<600&&g4.ph!=='mres';i++)T(1);step(g4.ph==='mres'&&g4.match.res==='lose','par + 3 without holing out gives the match away')}}
  Q.G.golf=null;Q.G.mode='play'}
 // medals and records: best score per hole, medals, replays from a won basket (no hearts at stake), all-birdie card bonus
 {fresh();const h=Q.HOLES[3];Q.S.bk={};step(Q.recordScore(h,h.par)==='new'&&Q.medalOf(h)==='bronze','par is a bronze medal');
  step(Q.recordScore(h,h.par+1)===''&&Q.S.bk[h.key].s===h.par,'a worse score never replaces the best');step(Q.recordScore(h,h.par-1)==='best'&&Q.medalOf(h)==='silver','a birdie lifts it to silver');
  Q.recordScore(h,h.par-2);step(Q.medalOf(h)==='gold','an eagle is gold');const h2=Q.HOLES[1];Q.recordScore(h2,1);step(Q.medalOf(h2)==='gold','an ace is gold');
  fresh();go(18,23);Q.S.bk={};Q.S.shards=[Q.HD0+4];Q.recordScore(h,h.par);const mh=Q.S.maxHp;Q.startReplay(4);const g=Q.G.golf;step(g&&g.replay&&!g.admin,'a won hole can be replayed');
- g.ph='aim';for(let k=0;k<3;k++){g.strokes=g.c.par;Q.golfAfter();step(g.ph==='retry','over par on a replay asks to go again');Q.golfReset()}step(Q.S.maxHp===mh,'missing a replay three times costs no heart');
- g.strokes=g.c.par-1;g.made=1;g.ph='done';g.t=120;press('KeyJ');step(!Q.G.golf&&Q.S.bk[h.key].s===h.par-1&&Q.G.banner&&/SILVER/.test(Q.G.banner.s),'a better replay sets the best and shows the new medal');
- Q.startReplay(4);Q.G.golf.ph='retry';Q.G.golf.t=60;press('KeyL');step(!Q.G.golf&&Q.G.mode==='play','B leaves a replay');
+ if(g){g.ph='aim';for(let k=0;k<3;k++){g.strokes=g.c.par;Q.golfAfter();step(g.ph==='retry','over par on a replay asks to go again');Q.golfReset()}step(Q.S.maxHp===mh,'missing a replay three times costs no heart');
+ g.strokes=g.c.par-1;g.made=1;g.ph='done';g.t=120;press('KeyJ');step(!Q.G.golf&&Q.S.bk[h.key].s===h.par-1&&Q.G.banner&&/SILVER/.test(Q.G.banner.s),'a better replay sets the best and shows the new medal')}
+ Q.startReplay(4);if(step(!!Q.G.golf,'the replay opens again'+' (mode '+Q.G.mode+')')){Q.G.golf.ph='retry';Q.G.golf.t=60;press('KeyL');step(!Q.G.golf&&Q.G.mode==='play','B leaves a replay')}
  fresh();Q.S.bk={};Q.S.cardGold=[];Q.G.heartQ=null;for(const hh of Q.HOLES.slice(0,8))Q.recordScore(hh,hh.par-1);step(!Q.G.heartQ,'eight birdies are not a full card');Q.recordScore(Q.HOLES[8],Q.HOLES[8].par-1);
  step(Q.G.heartQ&&Q.S.cardGold.includes(1),'birdie or better on all nine holes of card 1 earns a heart container');Q.G.heartQ=null;Q.recordScore(Q.HOLES[0],1);step(!Q.G.heartQ,'the card bonus is paid once');
  fresh();Q.S.bk={};const h4=Q.HOLES[3],[x4,y4]=h4.key.split(',').map(Number);Q.S.shards=[Q.HD0+4];Q.recordScore(h4,h4.par);go(x4,y4);Q.P.x=112;Q.P.y=120;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;Q.G.banner=null;Q.G.npcs=[];
