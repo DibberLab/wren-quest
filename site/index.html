@@ -130,6 +130,8 @@ const TUNE={
   qbar:{hold:12,slots:14,delay:10,repeat:3},
   // Tee boxes: from which hole each kind of ring guards the tee (thorns need the Flame Rod, hole 3; the crystal seal the Crystal disc, hole 6; obsidian the Inferno, hole 14)
   tee:{emberFrom:4,crystalFrom:10,obsidianFrom:19},
+  // course weather: chance base + perHole x hole number (hole 1 always clear); rain and snow cut range to `range`; gusts swing the wind by +-gust
+  weather:{base:0.15,perHole:0.025,range:0.92,gust:0.7,kinds:{meadow:['rain','gusts'],forest:['rain','fog'],swamp:['fog','rain'],lake:['rain','gusts'],mountain:['gusts','fog'],desert:['gusts'],snow:['snow','gusts'],grave:['fog'],volcano:['gusts']}},
   golf:{foot:{speed:0.024,speedPerHole:0.012,zone:0.3,zoneMin:0.14,shrink:0.006,over:1.15,offBalance:0.85}, // stance: foot speed (faster on later holes), green zone width (narrower later), off-balance power
         maxThrow:210,puttFt:30,par3Reach:1.33,par4Reach:2.09,powerSpeed:0.03,releaseSpeed:0.06,releaseAim:0.28,releaseCurve:0.35,
         puttZone:0.22,puttZonePerFt:0.0055,puttZoneMin:0.05,puttSpeed:0.02,puttSpeedPerFt:0.0008,failsPerHeart:3,heartsPerHole:1,
@@ -1310,7 +1312,8 @@ function golfCourse(h){const r=rng(SEED+h.n*7717),th=holeCourse(h),easy=h.n===1,
   else if(r()<(th.lay==='two'?1:0.7)){let y=Math.round(L*(0.42+r()*0.16));const hh=16+Math.round(r()*10);if(mid&&y<mid.y+28&&y+hh>mid.y-28)y=Math.round(mid.y+30);water.push({x:0,y,w:256,h:hh})}else if(r()<0.5){const x=r()<0.5?8:190,y=Math.round(L*0.3+r()*L*0.3);water.push({x,y,w:58,h:40})}
   if(th.lay==='two'&&!easy&&water.length){const y=Math.round(L*0.22),x=r()<0.5?8:190;if(!(mid&&Math.abs(mid.y-y)<50))water.push({x,y,w:58,h:34})}
   const a=r()*6.28,ws=easy?0.02:(0.03+r()*0.12)*Math.min(1,0.4+h.n/27)*th.wind;
-  return{L,tee,bk,mid,path,trees,water,wind:{x:Math.cos(a)*ws,y:Math.sin(a)*ws,s:ws,a},par}}
+  const wr=rng(SEED+h.n*9311),W=TUNE.weather,kinds=W.kinds[th===COURSES.meadow?'meadow':holeBiome(h)]||[],wx=easy||!kinds.length||wr()>=W.base+h.n*W.perHole?'clear':kinds[Math.floor(wr()*kinds.length)];
+  return{L,tee,bk,mid,path,trees,water,wind:{x:Math.cos(a)*ws,y:Math.sin(a)*ws,s:ws,a},par,weather:wx,rangeK:wx==='rain'||wx==='snow'?W.range:1,gust:wx==='gusts'?W.gust:0,gph:wr()*6.28}}
 function tutCourse(){const L=170,tee={x:128,y:L-26},bk={x:128,y:36};return{L,tee,bk,mid:null,path:[tee,bk],trees:[{x:60,y:90,r:8},{x:196,y:70,r:8},{x:40,y:40,r:7},{x:214,y:120,r:7}],water:[],wind:{x:0,y:0,s:0,a:0},par:3}}
 function startGolf(hn,tut){const h=tut?{n:0,par:3,key:null,nm:'PRACTICE'}:HOLES[(hn||DUN[G.dn].hole)-1],c=tut?tutCourse():golfCourse(h);G.shake=0;G.golf={admin:!!hn,tut:!!tut,h,c,lie:{x:c.tee.x,y:c.tee.y},prev:{x:c.tee.x,y:c.tee.y},strokes:0,tries:1,fails:0,ph:'intro',t:0,shape:1,pw:0,pd:1,rel:-1,rd:1,disc:null,msg:null,trail:[],held:0};golfHome();G.mode='golf';play('title')}
 function golfReset(){const g=G.golf,c=g.c;g.lie={x:c.tee.x,y:c.tee.y};g.prev={x:c.tee.x,y:c.tee.y};g.strokes=0;g.made=0;g.failed=0;g.heartLost=0;g.disc=null;g.trail=[];g.pt=null;g.tries++;g.ph='aim';g.t=0;golfHome();golfMsg('TRY '+g.tries+'  -  PAR '+g.h.par,'#ffe060',90)}
@@ -1319,8 +1322,10 @@ function golfDist(){const g=G.golf;return Math.hypot(g.c.bk.x-g.lie.x,g.c.bk.y-g
 function golfBag(){const b=GDISCS.filter(k=>S.items[k]);return b.length?b:['disc_putt']}
 // a disc's golf flight after Goose-match upgrades (S.upg): Driver +30 ft, Midrange/Crystal half wind
 function discStat(k){const b=TUNE.golf.discs[k],u=S&&S.upg||{};if(!b)return b;const o=Object.assign({},b);if(u.drive&&k==='disc_drive')o.max+=TUNE.rival.driveFt;if(u.wind&&(k==='disc_mid'||k==='disc_crystal'))o.wind*=0.5;return o}
-function gDisc(){const g=G.golf;return discStat(g.bag[g.di])}
-function golfPick(){const g=G.golf,need=golfDist()-PUTT_FT*0.5;let best=g.bag.length-1,bm=1e9;g.bag.forEach((k,i)=>{const m=discStat(k).max;if(m>=need&&m<bm){bm=m;best=i}});if(bm===1e9){let mx=0;g.bag.forEach((k,i)=>{if(discStat(k).max>mx){mx=discStat(k).max;best=i}})}g.di=best}
+function gDisc(){const g=G.golf,o=discStat(g.bag[g.di]);if(g.c.rangeK&&g.c.rangeK!==1)o.max=Math.round(o.max*g.c.rangeK);return o}
+// gusts: the wind rises and falls during a flight (same for the test bot)
+function gustK(c,t){return c.gust?1+c.gust*Math.sin(t*0.09+c.gph):1}
+function golfPick(){const g=G.golf,need=golfDist()-PUTT_FT*0.5,rk=g.c.rangeK||1;let best=g.bag.length-1,bm=1e9;g.bag.forEach((k,i)=>{const m=discStat(k).max*rk;if(m>=need&&m<bm){bm=m;best=i}});if(bm===1e9){let mx=0;g.bag.forEach((k,i)=>{if(discStat(k).max>mx){mx=discStat(k).max;best=i}})}g.di=best}
 function golfHome(){const g=G.golf,c=g.c;if(!g.bag)g.bag=golfBag();golfPick();const GM=gDisc().max;let tx=c.bk.x,ty=c.bk.y;if(c.mid&&g.lie.y>c.mid.y+20&&golfDist()>GM*0.9&&Math.hypot(c.mid.x-g.lie.x,c.mid.y-g.lie.y)>60){tx=c.mid.x;ty=c.mid.y}const d=Math.hypot(tx-g.lie.x,ty-g.lie.y)||1,k=Math.min(1,GM/d);g.mk={x:g.lie.x+(tx-g.lie.x)*k,y:g.lie.y+(ty-g.lie.y)*k};g.pv=null}
 function golfPath(x,y,a,D,cv,wind){const v0=Math.sqrt(2*0.05*Math.max(1,D));let v=v0;const pts=[];while(v>0){const sp=v/v0;a+=cv*0.022*(0.25+(1-sp)*1.2);x+=Math.cos(a)*v+(wind?wind.x:0);y+=Math.sin(a)*v+(wind?wind.y:0);v-=0.05;pts.push(x,y)}return{x,y,pts}}
 function golfAim(){const g=G.golf,gd=gDisc(),cv=SHAPES[g.shape][1]*gd.cv+(gd.turn||0),T=Math.hypot(g.mk.x-g.lie.x,g.mk.y-g.lie.y),base=Math.atan2(g.mk.y-g.lie.y,g.mk.x-g.lie.x);let a=base,D=T;
@@ -1354,7 +1359,7 @@ function golfThrow(){const g=G.golf,s=golfAim(),clean=Math.abs(g.rel)<0.12;
   g.disc={x:g.lie.x,y:g.lie.y,a,v:v0,v0,cv,t:0,T:v0/0.05,zm:Math.min(18,6+12*D/GOLF_MAX),z:0,hitB:0,gd:gDisc()};g.ph='fly';g.trail=[];sfx('chak');
   golfMsg(clean?'CLEAN RELEASE!':g.rel<0?'PULLED LEFT':'PUSHED RIGHT',clean?'#7fffd4':'#ffb060',50);
   P.dir=Math.abs(Math.cos(a))>Math.abs(Math.sin(a))?(Math.cos(a)>0?1:3):(Math.sin(a)>0?2:0)}
-function golfFly(){const g=G.golf,c=g.c,d=g.disc;const sp=d.v/d.v0;d.a+=d.cv*0.022*(0.25+(1-sp)*1.2);const wk=d.gd?d.gd.wind:1;d.x+=Math.cos(d.a)*d.v+c.wind.x*wk;d.y+=Math.sin(d.a)*d.v+c.wind.y*wk;d.v-=0.05;d.t++;d.z=d.zm*Math.sin(Math.PI*Math.min(1,d.t/d.T));
+function golfFly(){const g=G.golf,c=g.c,d=g.disc;const sp=d.v/d.v0;d.a+=d.cv*0.022*(0.25+(1-sp)*1.2);const wk=(d.gd?d.gd.wind:1)*gustK(c,d.t);d.x+=Math.cos(d.a)*d.v+c.wind.x*wk;d.y+=Math.sin(d.a)*d.v+c.wind.y*wk;d.v-=0.05;d.t++;d.z=d.zm*Math.sin(Math.PI*Math.min(1,d.t/d.T));
   if(d.t%3===0)g.trail.push({x:d.x,y:d.y-d.z,t:30});for(const q of g.trail)q.t--;g.trail=g.trail.filter(q=>q.t>0);
   const bd=Math.hypot(d.x-c.bk.x,d.y-c.bk.y);
   if(bd<7&&d.z<10){if(sp<0.85){golfEnd('in');return}if(!d.hitB){d.hitB=1;d.v*=0.3;d.a+=Math.PI*(0.7+R()*0.6);sfx('chains');golfMsg('CHAINS... SPIT OUT!','#ffe060',60)}}
@@ -1435,6 +1440,13 @@ function drawObstacle(kind,x,y,r){px(ctx,'rgba(0,0,0,0.25)',x-r,y+2,r*2,4);
   case'tomb':px(ctx,'#1a1420',x-6,y-13,12,15);px(ctx,'#7a7486',x-5,y-12,10,13);px(ctx,'#9a94a6',x-5,y-12,10,2);px(ctx,'#4a4456',x-1,y-9,2,6);px(ctx,'#4a4456',x-3,y-7,6,2);break;
   default:px(ctx,'#5a3a1a',x-1,y-2,3,5);disc(ctx,'#14301a',x,y-6,r+1);disc(ctx,'#2f6a2a',x,y-6,r);disc(ctx,'#4a8a3a',x-2,y-8,Math.max(2,r-4))}}
 
+const WEATHER_NM={rain:'RAIN: DISCS FLY 8% SHORT',snow:'SNOW: DISCS FLY 8% SHORT',fog:'FOG: THE BASKET HIDES',gusts:'GUSTS: WIND RISES AND FALLS'};
+function drawWeather(g,z,Y){const c=g.c,w=c.weather;if(!w||w==='clear')return;const t=G.t;
+  if(w==='fog'){const sx=PW/2+(g.lie.x-128)*z,sy=PH/2+(Y(g.lie.y)-g.cy)*z,gr=ctx.createRadialGradient(sx,sy,70*z,sx,sy,130*z);gr.addColorStop(0,'rgba(200,205,215,0)');gr.addColorStop(1,'rgba(200,205,215,0.93)');ctx.fillStyle=gr;ctx.fillRect(0,0,PW,PH);
+    for(let i=0;i<5;i++){const x=((t*0.3+i*61)%(PW+60))-30,y=20+i*31;px(ctx,'rgba(230,232,240,0.12)',Math.round(x),y,50,8)}}
+  else if(w==='rain'){ctx.fillStyle='rgba(160,190,255,0.55)';for(let i=0;i<40;i++){const x=(h2(i,3,9)*PW+t*1.5)%PW,y=(h2(i,7,9)*PH+t*5)%PH;ctx.fillRect(Math.round(x),Math.round(y),1,4)}px(ctx,'rgba(40,60,90,0.12)',0,0,PW,PH)}
+  else if(w==='snow'){for(let i=0;i<34;i++){const x=(h2(i,3,8)*PW+Math.sin(t*0.03+i)*6+t*0.4)%PW,y=(h2(i,5,8)*PH+t*0.8)%PH;px(ctx,'#ffffff',Math.round(x),Math.round(y),i%3?1:2,i%3?1:2)}}
+  else if(w==='gusts'){const k=gustK(c,t),a=c.wind.a;ctx.strokeStyle='rgba(230,220,190,'+(0.15+0.25*Math.max(0,k-1))+')';ctx.lineWidth=1;for(let i=0;i<8;i++){const x=(h2(i,2,7)*PW+t*Math.cos(a)*2*k+PW*4)%PW,y=(h2(i,4,7)*PH+t*Math.sin(a)*2*k+PH*4)%PH;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+Math.cos(a)*10,y+Math.sin(a)*10);ctx.stroke()}}}
 function drawGolf(){const g=G.golf,c=g.c;if(g.ph==='putt'&&g.pt){drawPutt();return}const z=g.z||1,cy=0,Y=v=>Math.round(v);
   const th=g.tut?COURSES.meadow:holeCourse(g.h);px(ctx,th.out,0,0,PW,PH);ctx.save();ctx.translate(PW/2,PH/2);ctx.scale(z,z);ctx.translate(-128,-Math.round(g.cy));
   px(ctx,th.rough,-40,-60,336,c.L+120);px(ctx,'rgba(0,0,0,0.12)',-40,-60,44,c.L+120);px(ctx,'rgba(0,0,0,0.12)',252,-60,44,c.L+120);for(let i=0;i<60;i++){const x=Math.floor(h2(i,g.h.n,1)*256),y=Math.floor(h2(g.h.n,i,2)*c.L);px(ctx,th.fleck,x,y,3,1)}
@@ -1453,7 +1465,7 @@ function drawGolf(){const g=G.golf,c=g.c;if(g.ph==='putt'&&g.pt){drawPutt();retu
   if(g.ph!=='intro'||g.t>70)ctx.drawImage(heroImg(P.dir,0),Math.round(g.lie.x)-8,Y(g.lie.y)-14);
   if(g.disc&&g.ph==='fly'){const d=g.disc;px(ctx,'rgba(0,0,0,0.3)',Math.round(d.x)-3,Y(d.y)+1,7,2);const sp=(d.t>>1)%2;px(ctx,'#1a1020',Math.round(d.x)-4,Y(d.y-d.z)-2,9,5);px(ctx,'#ff5a3a',Math.round(d.x)-3,Y(d.y-d.z)-1,7,3);px(ctx,'#ffffff',Math.round(d.x)+(sp?-2:1),Y(d.y-d.z)-1,2,1)}
   for(const p of G.parts)px(ctx,p.c,Math.round(p.x),Math.round(p.y),p.s,p.s);
-  ctx.restore();
+  ctx.restore();drawWeather(g,z,Y);
   px(ctx,'rgba(0,0,0,0.72)',0,0,PW,13);if(g.match)txt('YOU '+g.strokes+'  GOOSE '+g.match.ks,4,3,'#ff9a70');else txt('PAR '+g.h.par+' TRY '+g.tries,4,3,'#ffe060');if(!g.match)txt('THROW '+(g.strokes+(g.ph==='done'||g.ph==='retry'?0:1)),136,3,'#ffffff','center');
   const w=c.wind;txt('WIND',206,3,'#a0d0ff','right');const wx=226,wy=6,wl=3+Math.round(w.s*60);px(ctx,'#a0d0ff',wx-1,wy-1,3,3);for(let i=0;i<wl;i++)px(ctx,'#a0d0ff',Math.round(wx+Math.cos(w.a)*i),Math.round(wy+Math.sin(w.a)*i),1,1);txt(''+Math.round(w.s*60),252,3,'#a0d0ff','right');
   if(aiming){const by=PH-28;px(ctx,'rgba(0,0,0,0.72)',0,by-25,PW,53);{const gd=gDisc();txt('DISC: '+gd.nm,6,by-22,ITEMS[g.bag[g.di]].col);txt('MAX '+gd.max+' FT',250,by-22,'#a0d0ff','right')}
@@ -1466,7 +1478,8 @@ function drawGolf(){const g=G.golf,c=g.c;if(g.ph==='putt'&&g.pt){drawPutt();retu
   const big=(a,b,col,b2)=>{px(ctx,'rgba(0,0,0,0.7)',0,56,PW,b2?60:48);txt(a,128,62,col,'center',16);if(b)txt(b,128,84,'#ffffff','center');if(b2)txt(b2,128,98,'#a0d0ff','center')};
   if(g.ph==='intro'&&g.match)big('GOOSE VS WREN','HOLE '+g.h.n+'  PAR '+g.h.par,'#ff9a70','LOWEST SCORE WINS');
   else if(g.ph==='mres'){const m=g.match,w=m.res==='win';big(w?'YOU WIN!':m.res==='tie'?'A TIE!':'GOOSE WINS',(g.strokes>=99?'YOU GAVE UP':'YOU '+g.strokes)+'  -  GOOSE '+m.ks,w?'#7fffd4':'#ff9a70',g.t>50?(w?'A: CONTINUE':'A: REMATCH   B: LATER'):'')}
-  else if(g.ph==='intro')g.tut?big('PRACTICE HOLE','NOTHING TO LOSE HERE','#7fffd4'):big('HOLE '+g.h.n+'  PAR '+g.h.par,holeCourse(g.h).nm,'#ffe060',g.admin?'SINK IT IN PAR OR BETTER':g.replay?'REPLAY  BEST '+S.bk[g.h.key].s+'  B: LEAVE':'PAR OR BETTER  B: WALK AWAY');
+  if(g.ph==='intro'&&!g.tut&&c.weather&&c.weather!=='clear'){px(ctx,'rgba(0,0,0,0.7)',0,118,PW,14);txt(WEATHER_NM[c.weather],128,121,'#a0d0ff','center')}
+  if(g.ph==='intro'&&g.match){}else if(g.ph==='intro')g.tut?big('PRACTICE HOLE','NOTHING TO LOSE HERE','#7fffd4'):big('HOLE '+g.h.n+'  PAR '+g.h.par,holeCourse(g.h).nm,'#ffe060',g.admin?'SINK IT IN PAR OR BETTER':g.replay?'REPLAY  BEST '+S.bk[g.h.key].s+'  B: LEAVE':'PAR OR BETTER  B: WALK AWAY');
   if(g.ph==='retry'&&g.tut)big('OVER PAR','NO HARM DONE IN PRACTICE','#ff6040',g.t>50?'A: AGAIN   B: SKIP':'');
   else if(g.ph==='retry'&&g.replay)big('OVER PAR','NO HEARTS AT STAKE ON A REPLAY','#ff6040',g.t>50?'A: AGAIN   B: LEAVE':'');
   else if(g.ph==='retry'){const left=TUNE.golf.failsPerHeart-(g.fails%TUNE.golf.failsPerHeart);big('OVER PAR',g.heartLost===1?'YOU LOST A HEART CONTAINER!':g.heartLost===2?'3 MISSES, BUT YOUR HEART HOLDS':golfHeartsLeft(g)<=0?'NO MORE HEARTS AT STAKE HERE':left+' TR'+(left>1?'IES':'Y')+' LEFT, THEN A HEART','#ff6040',g.t>50?'A: PLAY IT AGAIN   B: '+(g.admin?'QUIT':'LEAVE'):'')}

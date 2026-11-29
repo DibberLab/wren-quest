@@ -61,15 +61,15 @@ return {checks:Q.WW*Q.WH+dl.length+Q.CAVS.length,bad};"""
 GOLF = PRE + r"""
 const bad=[],out=[];
 const aimFor=(lie,mk,cv)=>{const Tg=Math.hypot(mk.x-lie.x,mk.y-lie.y),base=Math.atan2(mk.y-lie.y,mk.x-lie.x);let a=base,D=Tg;for(let i=0;i<5;i++){const e=Q.golfPath(lie.x,lie.y,a,D,cv),ch=Math.hypot(e.x-lie.x,e.y-lie.y)||1;a-=Math.atan2(e.y-lie.y,e.x-lie.x)-base;D*=Tg/ch}return{a,D}};
-const fly=(c,lie,a,D,cv,gd)=>{const wk=gd.wind;const v0=Math.sqrt(2*0.05*Math.max(1,D));let x=lie.x,y=lie.y,v=v0,t=0;const Tt=v0/0.05,zm=Math.min(18,6+12*D/Q.GOLF_MAX);let hit=0;
-  while(v>0){const sp=v/v0;a+=cv*0.022*(0.25+(1-sp)*1.2);x+=Math.cos(a)*v+c.wind.x*wk;y+=Math.sin(a)*v+c.wind.y*wk;v-=0.05;t++;const z=zm*Math.sin(Math.PI*Math.min(1,t/Tt));
+const fly=(c,lie,a,D,cv,gd)=>{const wk0=gd.wind;const v0=Math.sqrt(2*0.05*Math.max(1,D));let x=lie.x,y=lie.y,v=v0,t=0;const Tt=v0/0.05,zm=Math.min(18,6+12*D/Q.GOLF_MAX);let hit=0;
+  while(v>0){const sp=v/v0;a+=cv*0.022*(0.25+(1-sp)*1.2);const wk=wk0*Q.gustK(c,t);x+=Math.cos(a)*v+c.wind.x*wk;y+=Math.sin(a)*v+c.wind.y*wk;v-=0.05;t++;const z=zm*Math.sin(Math.PI*Math.min(1,t/Tt));
     if(Math.hypot(x-c.bk.x,y-c.bk.y)<7&&z<10){if(sp<0.85)return{in:1};if(!hit){hit=1;v*=0.3;a+=Math.PI}}
     for(const tr of c.trees)if(z<13&&Math.hypot(x-tr.x,y-tr.y)<tr.r+2){const sx=x-Math.cos(a)*4,sy=y-Math.sin(a)*4;if(c.water.some(w=>sx>=w.x&&sx<=w.x+w.w&&sy>=w.y&&sy<=w.y+w.h))return{ob:1};return{x:sx,y:sy}}if(x<4||x>252||y<4||y>c.L-4)return{ob:1}}
   if(c.water.some(w=>x>=w.x&&x<=w.x+w.w&&y>=w.y&&y<=w.y+w.h))return{ob:1};return{x,y}};
 // the bot only carries the discs a player has by that hole (putter, plus each keeper's drop up to it)
 const bagFor=n=>['disc_putt'].concat(Object.entries(Q.TUNE.golf.discAt).filter(([k])=>+k<=n).map(([,d])=>d)).map(k=>Q.TUNE.golf.discs[k]);
 const choose=(c,lie,bag)=>{let best=null,bd=1e9;const dB=Math.hypot(c.bk.x-lie.x,c.bk.y-lie.y);
-  for(const gd of bag)for(let r=Math.min(gd.max,dB+10);r>=20;r-=Math.max(10,r*0.12))for(let da=-0.9;da<=0.9;da+=0.08){const ang=Math.atan2(c.bk.y-lie.y,c.bk.x-lie.x)+da,mk={x:lie.x+Math.cos(ang)*r,y:lie.y+Math.sin(ang)*r};
+  for(const gd of bag)for(let r=Math.min(gd.max*(c.rangeK||1),dB+10);r>=20;r-=Math.max(10,r*0.12))for(let da=-0.9;da<=0.9;da+=0.08){const ang=Math.atan2(c.bk.y-lie.y,c.bk.x-lie.x)+da,mk={x:lie.x+Math.cos(ang)*r,y:lie.y+Math.sin(ang)*r};
     for(const sh of [-0.75,0,0.75]){const cv=sh*gd.cv+(gd.turn||0),s=aimFor(lie,mk,cv),res=fly(c,lie,s.a,s.D,cv,gd);if(res.ob)continue;const d=res.in?-1:Math.hypot(c.bk.x-res.x,c.bk.y-res.y);if(d<bd){bd=d;best=res}}}return best};
 for(const h of Q.HOLES){if(h.par<3||h.par>4)bad.push('hole '+h.n+' is par '+h.par);const c=Q.golfCourse(h);let lie={x:c.tee.x,y:c.tee.y},st=0,done=0;
   while(st<h.par&&!done){if(Math.hypot(c.bk.x-lie.x,c.bk.y-lie.y)<=Q.PUTT_FT){st++;done=1;break}const r=choose(c,lie,bagFor(h.n));st++;if(!r){break}if(r.in){done=1;break}lie={x:r.x,y:r.y}}
@@ -310,6 +310,10 @@ fresh();go(18,23);Q.G.slicks=[];Q.gooAt(100,100,1);step(Q.G.slicks[0].r<=8,'a bi
   Q.G.picks.push({kind:'discdrop',dk:'disc_putt',x:60,y:120,perm:1,rt:9999});Q.G.discOut=1;for(let i=0;i<400&&Q.G.picks.some(p=>p.kind==='discdrop');i++)T(1);step(!Q.G.picks.some(p=>p.kind==='discdrop')&&!Q.G.discOut,'Lenny fetches a dropped disc');
   Q.talkTo(ln);step(Q.G.mode==='dialog'&&/hole 2/.test(Q.G.dlg.pages.flat().join(' '))&&/(north|south|east|west)/.test(Q.G.dlg.pages.flat().join(' ')),'talking to Lenny points to the next hole');adv();adv();Q.G.mode='play';Q.G.dlg=null}
  Q.startGolf(5);T(3);const g=Q.G.golf;if(g){g.ph='aim';g.msg=null;g.lennyAt=null;g.c.wind.s=0.05;T(2);step(g.msg&&/LENNY/.test(g.msg.s),'Lenny reads the wind at a new lie')}Q.G.golf=null;Q.G.mode='play';Q.S.lenny=0}
+// course weather: hole 1 is clear; later holes get their biome's weather; rain cuts range, gusts swing the wind
+{const ws=Q.HOLES.map(h=>Q.golfCourse(h).weather);step(ws[0]==='clear'&&ws.filter(w=>w!=='clear').length>=8,'hole 1 is clear and the course has weather ('+ws.filter(w=>w!=='clear').length+' holes)');
+ step(ws.slice(18).filter(w=>w!=='clear').length>ws.slice(0,9).filter(w=>w!=='clear').length,'the back nine has more weather than the front');
+ fresh();go(18,23);Q.S.items.disc_drive=1;Q.startGolf(27);T(3);const g=Q.G.golf;if(g){const m0=Q.discStat('disc_drive').max;g.di=g.bag.indexOf('disc_drive');g.c.rangeK=0.92;step(Q.gDisc().max===Math.round(m0*0.92),'rain cuts a disc\'s range');g.c.gust=0.7;g.c.gph=0;step(Q.gustK(g.c,17)>1.5&&Q.gustK(g.c,52)<0.5,'gusts swing the wind up and down')}Q.G.golf=null;Q.G.mode='play'}
 // three save slots: each keeps its own game; the title loads the one you pick; erase empties it
 fresh();for(let i=0;i<3;i++)Q.eraseSave(i);Q.G.slot=1;Q.S.gems=111;Q.save();Q.G.slot=2;Q.S.gems=222;Q.save();
 step(!Q.slotInfo(0)&&Q.loadSave(1).gems===111&&Q.loadSave(2).gems===222,'two slots keep their own games and the third stays empty');
@@ -370,7 +374,8 @@ shot('hud crown complete',()=>{worst();go(18,23);Q.S.shards=[];for(let i=1;i<=27
 shot('hud crown new piece',()=>{worst();go(18,23);Q.S.shards=[];for(let i=1;i<=12;i++)Q.S.shards.push(Q.HD0+i);Q.drawHUD();Q.S.shards.push(Q.HD0+20);Q.drawHUD()});
 golf('aim',g=>{g.ph='aim';g.t=200;g.mk={x:g.lie.x,y:g.lie.y-210};g.pv=null});
 golf('power',g=>{g.ph='power';g.pw=1.1});
-golf('lenny wind',g=>{g.ph='aim';g.msg={s:'LENNY: PUSHES RIGHT, AIM LEFT',c:'#a0d0ff',t:50}});golf('stance',g=>{g.ph='plant';g.ft=0.7});golf('foot fault msg',g=>{g.ph='plant';g.ft=0.7;g.msg={s:'GOOSE: FOOT FAULT! +1',c:'#fff',t:50}});prac('stance',g=>{g.ph='plant';g.ft=0.5});
+golf('lenny wind',g=>{g.ph='aim';g.msg={s:'LENNY: PUSHES RIGHT, AIM LEFT',c:'#a0d0ff',t:50}});for(const w of ['rain','snow','fog','gusts']){golf('weather intro '+w,g=>{g.c.weather=w;g.ph='intro';g.t=20});golf('weather aim '+w,g=>{g.c.weather=w;g.c.gust=w==='gusts'?0.7:0;g.ph='aim';g.t=200})}
+golf('stance',g=>{g.ph='plant';g.ft=0.7});golf('foot fault msg',g=>{g.ph='plant';g.ft=0.7;g.msg={s:'GOOSE: FOOT FAULT! +1',c:'#fff',t:50}});prac('stance',g=>{g.ph='plant';g.ft=0.5});
 golf('release',g=>{g.ph='rel';g.pw=1;g.rel=0.9});
 golf('retry heart lost',g=>{g.ph='retry';g.t=80;g.heartLost=1;g.failed=1});
 golf('retry',g=>{g.ph='retry';g.t=80;g.heartLost=0;g.fails=1;g.failed=1});
