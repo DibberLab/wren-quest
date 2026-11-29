@@ -291,6 +291,11 @@ fresh();go(18,23);Q.P.x=112;Q.P.y=80;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;Q.
  for(const k of ['chakram','knives','thunder','flame','frost','fan','lantern','pick','silk'])Q.S.items[k]=1;const all=Q.usable();Q.S.sel=all[0];K.KeyE=1;T(Q.TUNE.qbar.hold+2);Q.S.sel=all[0];
  K.ArrowRight=1;T(Q.TUNE.qbar.delay+Q.TUNE.qbar.repeat*4);K.ArrowRight=0;T(1);const at=all.indexOf(Q.S.sel);step(at>=4&&at<=6,'holding an arrow repeats quickly ('+at+' steps)');
  Q.S.sel=all[all.length-1];step(Q.qbWin(all)===all.length-Q.TUNE.qbar.slots,'the row scrolls to keep the last item in view');K.KeyE=0;T(2)}
+// dungeon foes climb with the hole number; goo is small; finished holes and caverns are marked
+step(Q.DUN[Q.HD0+1].lvl===1&&Q.DUN[Q.HD0+27].lvl===10&&Q.HOLES.every(h=>h.n===1||Q.DUN[Q.HD0+h.n].lvl>=Q.DUN[Q.HD0+h.n-1].lvl),'dungeon foe level climbs from 1 at hole 1 to 10 at hole 27');
+{fresh();const a=Q.makeEnemy('skeleton',0,0,Q.DUN[Q.HD0+1].lvl),b=Q.makeEnemy('skeleton',0,0,Q.DUN[Q.HD0+27].lvl);step(b.hp>a.hp*1.8&&b.tier===2&&a.tier===0,'a hole 27 skeleton is much tougher than a hole 1 one ('+a.hp+' vs '+b.hp+')')}
+fresh();go(18,23);Q.G.slicks=[];Q.gooAt(100,100,1);step(Q.G.slicks[0].r<=8,'a big goo slick is small now (r '+Q.G.slicks[0].r+')');
+{fresh();const h=Q.HOLES[0],d=Q.HD0+1;Q.S.shards=[d];Q.S.dun[d]={unl:[],keys:[],item:0,boss:1,hc:0,vis:[]};step(!Q.holeDone(1),'a won hole with treasure left is not done');Q.S.dun[d].item=1;Q.S.dun[d].hc=1;step(Q.holeDone(1),'won with its item and heart taken, the hole is done')}
 // three save slots: each keeps its own game; the title loads the one you pick; erase empties it
 fresh();for(let i=0;i<3;i++)Q.eraseSave(i);Q.G.slot=1;Q.S.gems=111;Q.save();Q.G.slot=2;Q.S.gems=222;Q.save();
 step(!Q.slotInfo(0)&&Q.loadSave(1).gems===111&&Q.loadSave(2).gems===222,'two slots keep their own games and the third stays empty');
@@ -316,6 +321,9 @@ shot('quick bar scrolled',()=>{worst();go(18,23);const o=Q.usable();Q.S.sel=o[o.
 shot('quick bar open last',()=>{worst();go(18,23);const o=Q.usable();Q.S.sel=o[o.length-1];Q.G.qb={rep:0};Q.G.mode='qbar'});
 shot('quick bar open first',()=>{worst();go(18,23);Q.S.sel=Q.usable()[0];Q.G.qb={rep:0};Q.G.mode='qbar'});
 shot('quick bar open potion',()=>{worst();go(18,23);Q.S.sel='p_stone';Q.G.qb={i:0,rep:0,t:0};Q.G.mode='qbar'});
+shot('tee box locked',()=>{worst();Q.S.shards=[];const h=Q.HOLES[4],[x,y]=h.key.split(',').map(Number);go(x,y);Q.P.x=112;Q.P.y=120;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;Q.G.ents=[];const e=Q.G.tee;Q.P.x=e.c*16+20;Q.P.y=e.w*16+20});
+shot('tee box won',()=>{worst();const h=Q.HOLES[4],[x,y]=h.key.split(',').map(Number);go(x,y);Q.P.x=112;Q.P.y=120;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;Q.G.ents=[];const e=Q.G.tee;Q.P.x=e.c*16+20;Q.P.y=e.w*16+20});
+shot('cavern cleared flag',()=>{worst();const k=Object.keys(Q.MOUTHAT)[0],[x,y]=k.split(',').map(Number),mo=Q.MOUTHAT[k];Q.S.cavr=[mo.cav];Q.S.opened.push('m:'+k);go(x,y);Q.G.ents=[];const m=Q.CAVS[mo.cav].mouths[mo.mi];Q.P.x=m.cell[0]*16;Q.P.y=m.cell[1]*16+20});
 shot('pause map',()=>{worst();go(18,23);Q.G.mode='pause';Q.G.ppage=1;Q.G.pcur=0});
 for(const c of [1,2,3])shot('scorecard '+c,()=>{worst();go(18,23);Q.openCard(c);T(60)});
 shot('admin menu',()=>{worst();go(18,23);Q.G.adm={i:26,col:1};Q.G.mode='admin'});
