@@ -45,6 +45,17 @@ const bad=[],WALK=Q.WALK;
 // tee boxes: every hole has one; holes 1-3 open, later ones ringed by the gate their number calls for; the tee is reachable once the ring opens
 for(const h of Q.HOLES){const [x,y]=h.key.split(',').map(Number),rm=Q.genScreen(x,y),e=rm.tee;if(!e){bad.push('hole '+h.n+' has no tee box');continue}const want=Q.TEE_GATE(h.n);if((e.gate||null)!==want)bad.push('hole '+h.n+' tee gate '+e.gate+', wanted '+want);
   const t2=rm.t.map(v=>v===Q.TH||v===Q.SG||v===Q.EY||v===Q.OS?0:v);if(!Q.reachFromExits(t2)[e.w*16+e.c])bad.push('hole '+h.n+' tee cannot be reached')}
+// curve rooms: every hole from 2 has one; some curved throw reaches the eye, no straight throw does
+{const out=[];
+ const sim=(t,x,y,vx,vy,cv,D)=>{let s={x,y,vx,vy,t:0};for(let i=0;i<D.t;i++){s.t++;const f=s.t/D.t;if(cv){const a=cv*Math.max(0,1-s.t/Q.TUNE.curve.frames),c=Math.cos(a),sn=Math.sin(a),nx=s.vx*c-s.vy*sn;s.vy=s.vx*sn+s.vy*c;s.vx=nx}
+   if(f>0.55){const a=-D.fade*0.25*((f-0.55)/0.45),c=Math.cos(a),sn=Math.sin(a),nx=s.vx*c-s.vy*sn;s.vy=s.vx*sn+s.vy*c;s.vx=nx}s.x+=s.vx;s.y+=s.vy;
+   if(Math.hypot(s.x-96,s.y-24)<9)return true;const c=Math.floor(s.x/16),w=Math.floor(s.y/16);if(c<0||c>15||w<0||w>10)return false;if(Q.blocksShot(t[w*16+c]))return false}return false};
+ for(let n=2;n<=27;n++){const dg=Q.genDungeon(Q.HD0+n),rm=dg.list.find(o=>o.curve);if(!rm){bad.push('hole '+n+' has no curve room');continue}Q.S.dun[Q.HD0+n]=Q.S.dun[Q.HD0+n]||{unl:[],keys:[],vis:[]};const t=Q.dunTiles(rm);
+   let curved=0,straight=0;const discs=['disc_putt'];for(const k of discs){const D=Q.ITEMS[k];
+   for(let w=1;w<10;w++)for(let c=1;c<15;c++){if(!Q.WALK.has(t[w*16+c]))continue;const x=c*16+8,y=w*16+8;
+     for(const [dx,dy] of [[0,-1],[1,0],[0,1],[-1,0],[1,1],[1,-1],[-1,1],[-1,-1]]){const l=Math.hypot(dx,dy);if(sim(t,x,y,dx/l*D.sp,dy/l*D.sp,0,D))straight++;
+       if(Math.abs(dx)+Math.abs(dy)===1)for(let cv=-1;cv<=1.001;cv+=0.1){if(Math.abs(cv)<0.05)continue;if(sim(t,x,y,dx*D.sp,dy*D.sp,cv*Q.TUNE.curve.turn,D))curved++}}}}
+   if(!curved)bad.push('hole '+n+' curve room cannot be solved');if(straight)bad.push('hole '+n+' curve room falls to a straight throw ('+straight+')')}}
 // overworld: every exit reaches every other (jumps over up to 3 water/lava/hurdle tiles; rune pillars count as open)
 for(let y=0;y<Q.WH;y++)for(let x=0;x<Q.WW;x++){const t=Q.genScreen(x,y).t.slice();for(let i=0;i<176;i++)if(t[i]===Q.RP)t[i]=0;
   const ok=v=>WALK.has(v)||v===4||v===5,J=new Set([Q.WA,Q.LV,Q.HU]);let s0=-1;for(let i=0;i<176&&s0<0;i++){const c=i%16,w=i>>4;if((c===0||c===15||w===0||w===10)&&ok(t[i]))s0=i}if(s0<0)continue;
@@ -380,6 +391,15 @@ fresh();go(18,23);Q.G.slicks=[];Q.gooAt(100,100,1);step(Q.G.slicks[0].r<=8,'a bi
  const sp=mk('split');Q.killEnemy(sp);step(Q.G.ents.filter(e=>!e.dead&&e.noCount).length===2,'a splitting elite leaves two small copies');
  Q.G.ents=[];const bl=mk('blink');bl.hp=99;const x0=bl.x,y0=bl.y;Q.hitEnemy(bl,1,bl.x,bl.y);step(Math.hypot(bl.x-x0,bl.y-y0)>40,'a blinking elite jumps away when hit');
  const plain=Q.makeEnemy('skeleton',0,0,5),tg=mk('tough');step(tg.hp===plain.hp*2,'a tough elite has double health');Q.G.ents=[];Q.exitDungeon&&0}
+// curve throws: hold the item button with a disc to aim, left/right bends it, letting go throws a curving disc; the eye opens a chest
+{fresh();go(18,23);Q.P.x=112;Q.P.y=100;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;Q.G.ents=[];Q.G.npcs=[];Q.G.smart=null;Q.S.sel='disc_putt';Q.P.dir=0;Q.P.icd=0;Q.G.discOut=0;Q.G.fade=null;Q.G.banner=null;Q.P.inv=0;Q.P.kbx=Q.P.kby=0;Q.P.kb=0;Q.G.hitstop=0;Q.G.dn=0;for(const k of ['bossDie','sceneQ','heartQ','replayQ','rivalQ','golfWait','tutEnter','holeEnter','cardPending'])Q.G[k]=null;
+ K.KeyK=1;T(Q.TUNE.curve.hold+2);step(Q.P.daim&&Q.P.daim.t>=Q.TUNE.curve.hold,'holding the item button with a disc starts aiming');const x0=Q.P.x;K.ArrowRight=1;T(10);K.ArrowRight=0;
+ step(Q.P.daim&&Q.P.daim.c>0.3&&Q.P.x===x0,'right bends the throw while Wren stays planted');step(Q.curvePath().length>5,'a dotted arc shows the path');K.KeyK=0;T(1);
+ const sh=Q.G.shots.find(s=>s.kind==='disc');step(sh&&sh.cv>0&&sh.vy<0&&sh.vx>=0&&sh.vx<0.6,'letting go throws the disc up with a right curve');T(30);step(sh&&sh.vx>0.5,'and it bends right as it flies');
+ for(let i=0;i<120&&Q.G.discOut;i++)T(1);Q.G.discOut=0;Q.G.shots=[];Q.P.icd=0;press('KeyK');T(2);const s2=Q.G.shots.find(s=>s.kind==='disc');step(s2&&!s2.cv,'a tap still throws straight');
+ Q.G.shots=[];Q.G.discOut=0;Q.enterDungeon(Q.HD0+5);T(60);adv();Q.G.mode='play';const dg=Q.G.dg,rm=dg.list.find(o=>o.curve);if(step(!!rm,'hole 5 has a curve room')){rm.t=Q.dunTiles(rm);Q.setRoom(rm);Q.P.x=112;Q.P.y=124;Q.onEnter();Q.G.mode='play';
+  step(!!Q.G.curveEye,'the curve room has its eye');Q.G.shots.push({kind:'disc',cv:0,x:90,y:30,vx:1,vy:0,r:4,from:'p',t:0,maxT:48,fade:0,dmg:1,hit:new Set(),life:999,z:0});T(3);
+  step(!Q.G.curveEye&&Q.S.dun[Q.HD0+5].cps===1&&Q.G.picks.some(p=>p.content==='cpuz'),'a disc in the eye opens it and a chest appears')}Q.G.shots=[];Q.G.discOut=0}
 // three save slots: each keeps its own game; the title loads the one you pick; erase empties it
 fresh();for(let i=0;i<3;i++)Q.eraseSave(i);Q.G.slot=1;Q.S.gems=111;Q.save();Q.G.slot=2;Q.S.gems=222;Q.save();
 step(!Q.slotInfo(0)&&Q.loadSave(1).gems===111&&Q.loadSave(2).gems===222,'two slots keep their own games and the third stays empty');
@@ -406,6 +426,8 @@ shot('quick bar open last',()=>{worst();go(18,23);const o=Q.usable();Q.S.sel=o[o
 shot('lenny cameo',()=>{worst();Q.S.lenny=1;Q.S.lennyOff=1;go(18,23);Q.G.floats=[];Q.lennyCameo('LENNY: HOLE 27 IS NORTH-WEST');Q.G.floats.push({x:128,y:40,s:'LENNY: NEEDS FLAME ROD, HOLE 3',t:170,c:'#a0d0ff'})});
 shot('smart tool icon',()=>{worst();go(18,23);Q.P.x=112;Q.P.y=40;Q.G.ents=[];Q.S.items.pick=1;Q.S.sel='bow';Q.P.dir=0;Q.setTile(7,1,Q.RK);Q.updSmart()});
 shot('elite foes',()=>{worst();go(18,23);Q.G.ents=[];['tough','split','blink'].forEach((k,i)=>{const e=Q.makeEnemy('skeleton',60+i*50,60,5);e.spawn=0;e.elite=k;Q.G.ents.push(e)});Q.S.seen={}});
+shot('curve aim',()=>{worst();go(18,23);Q.G.ents=[];Q.S.sel='disc_putt';Q.P.x=112;Q.P.y=100;Q.P.daim={t:99,c:-0.65,dir:0}});
+shot('curve aim edge',()=>{worst();go(18,23);Q.G.ents=[];Q.S.sel='disc_putt';Q.P.x=228;Q.P.y=20;Q.P.daim={t:99,c:1,dir:3}});
 shot('quick bar caddie bell',()=>{worst();Q.S.items.bell=1;go(18,23);Q.S.sel='bell';Q.G.qb={rep:0};Q.G.mode='qbar'});
 shot('quick bar open first',()=>{worst();go(18,23);Q.S.sel=Q.usable()[0];Q.G.qb={rep:0};Q.G.mode='qbar'});
 shot('quick bar open potion',()=>{worst();go(18,23);Q.S.sel='p_stone';Q.G.qb={i:0,rep:0,t:0};Q.G.mode='qbar'});

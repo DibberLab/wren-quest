@@ -136,6 +136,8 @@ const TUNE={
   // Night Round (New Game+): keepers and champions get bossHp x round more hp, dungeon foes foeLvl x round more levels
   night:{bossHp:0.5,foeLvl:4},
   shroom:{magnet:96,frostR:22},                // Magnet Cap pull radius; Frost Cap freeze radius (px)
+  // curve throws: hold the item button this many frames to aim; left/right moves the bend by step a frame; turn = rad/frame at full bend, fading to 0 over frames
+  curve:{hold:12,step:0.05,turn:0.11,frames:32},
   smart:{on:1,reach:4,foeClear:64},           // ...and it stands down when a foe is this close (px), so fights use the selected item                        // smart tool: on/off, and how many tiles ahead a ranged target (thorns, obsidian, crystal eye) counts
   lenny:{trail:26,cameo:200,critWind:0.08},  // trail px; frames he stays when he jogs in while put away; while away he still calls out wind this strong (and weather at the tee)                             // how far behind Wren Lenny walks (px), so A in front of Wren doesn't talk to him
   // holes keep growing: from hole 5 each hole adds grow3/grow4 x the best disc's reach; par 4s get likelier along the course
@@ -915,7 +917,8 @@ function genDungeon(d){
   if(DUN[d].hole){const r2=rng(SEED+d*1013+77),bn=holeBiome(HOLES[DUN[d].hole-1]);
     let pc=list.filter(o=>!o.start&&!o.boss&&!o.key&&!o.item&&!o.loot);if(!pc.length)pc=list.filter(o=>!o.start&&!o.boss&&!o.key&&!o.item);
     if(pc.length){const o=pc[Math.floor(r2()*pc.length)];o.puz=HOLE_PUZ[bn]||'plates';o.tpl=0;o.en=[];o.shut=0;o.turrets=0;if(o.puz==='crystals'){const seq=[0,1,2,3];for(let i=3;i>0;i--){const j=Math.floor(r2()*(i+1));[seq[i],seq[j]]=[seq[j],seq[i]]}o.seq=seq;const pos=['3,2','12,2','12,8','3,8'];o.cs={};pos.forEach((k,i)=>o.cs[k]=i)}}
-    list.forEach(o=>{o.fl=Math.floor(r2()*4);if(o.start||o.boss||o.puz)return;const q=r2();if(q<TUNE.traps.spikes*(0.5+sz/14))o.trap='spikes';else if(q<(TUNE.traps.spikes+TUNE.traps.crumble)*(0.5+sz/14))o.trap='crumble'})}
+    if(DUN[d].hole>=2){const cc=list.filter(o=>!o.start&&!o.boss&&!o.key&&!o.item&&!o.puz&&!o.doors[0]);if(cc.length){const o=cc[Math.floor(r2()*cc.length)];o.curve=1;o.tpl=0;o.en=[];o.shut=0;o.turrets=0}}
+    list.forEach(o=>{o.fl=Math.floor(r2()*4);if(o.start||o.boss||o.puz||o.curve)return;const q=r2();if(q<TUNE.traps.spikes*(0.5+sz/14))o.trap='spikes';else if(q<(TUNE.traps.spikes+TUNE.traps.crumble)*(0.5+sz/14))o.trap='crumble'})}
   return{d,rooms,list,start:st,boss};
 }
 function edgeKey(o,dd){const a=o.x+','+o.y,b=(o.x+DIRS[dd][0])+','+(o.y+DIRS[dd][1]);return a<b?a+'|'+b:b+'|'+a}
@@ -933,6 +936,7 @@ function dunTiles(o){const D=DUN[o.d],ds=S.dun[o.d],t=new Uint8Array(176).fill(D
   if(o.boss&&ds.boss)t[87]=ST;
   if(o.trap&&!(o.boss&&ds.boss)){for(let w=2;w<9;w++)for(let c=2;c<14;c++){if(c===7||c===8||w===5||t[w*16+c]!==DF)continue;if(o.trap==='spikes'&&(w===3||w===7)&&c%2===0)t[w*16+c]=SPK;if(o.trap==='crumble'&&(w===3||w===4||w===6||w===7)&&(c<=5||c>=10)&&((c+w)%3!==0))t[w*16+c]=CF}}
   if(o.puz&&!(DUN[o.d].hole?ds.hps:ds.solved)){const S_=(c,w,v)=>t[w*16+c]=v;if(o.puz==='block'){S_(4,3,PB);S_(11,7,PL)}else if(o.puz==='crystals'){S_(3,2,CS);S_(12,2,CS);S_(12,8,CS);S_(3,8,CS)}else if(o.puz==='braziers'){for(const [c,w] of BZPOS)S_(c,w,BZ)}else if(o.puz==='silence'){S_(5,2,BL);S_(10,2,BL)}else if(o.puz==='plates'){for(const [c,w] of PLPOS)S_(c,w,PL)}}
+  if(o.curve){for(let w=1;w<=2;w++){t[w*16+4]=BL;for(let c=5;c<=14;c++)t[w*16+c]=PT}for(let c=4;c<=10;c++)t[3*16+c]=BL}  // the eye's pocket is pit floor: nowhere to stand in line with it
   return t}
 const BZPOS=[[3,2],[12,2],[3,8],[12,8],[5,3],[10,7]],PLPOS=[[3,2],[12,2],[3,8],[12,8]];
 // the puzzle each hole dungeon gets, by its biome
@@ -1251,7 +1255,7 @@ function eraseSave(i){try{localStorage.removeItem(skey(i))}catch(e){}}
 function slotInfo(i){const s=loadSave(i);if(!s)return null;const t=Math.floor(s.time||0),pc=(s.shards||[]).length;return{pc,hearts:(s.maxHp||6)/2,time:Math.floor(t/3600)+':'+String(Math.floor(t/60)%60).padStart(2,'0'),won:!!s.won,ng:s.ng||0}}
 
 // ================= ROOMS =================
-function setRoom(room){G.slicks=[];G.crk={};G.replayQ=0;G.capHint=0;G.gateHint=0;G.holeEnter=null;G.tutEnter=0;G.golfWait=0;G.trail=[];G.tee=null;G.discOut=0;G.glowT=0;G.duelPending=0;G.puz=null;G.room=room;G.bg=buildBg(room);G.ents=[];G.shots=[];G.picks=[];G.bombs=[];G.parts=[];G.floats=[];G.npcs=[];G.arena=null;G.pendingShut=0;G.pendingArena=0;G.needClear=0;G.shutOn=0;G.bossPending=0;G.bossDie=null}
+function setRoom(room){G.slicks=[];G.crk={};G.replayQ=0;G.capHint=0;G.gateHint=0;G.holeEnter=null;G.tutEnter=0;G.golfWait=0;G.trail=[];G.tee=null;G.discOut=0;G.glowT=0;G.duelPending=0;G.puz=null;P.daim=null;G.room=room;G.bg=buildBg(room);G.ents=[];G.shots=[];G.picks=[];G.bombs=[];G.parts=[];G.floats=[];G.npcs=[];G.arena=null;G.pendingShut=0;G.pendingArena=0;G.needClear=0;G.shutOn=0;G.bossPending=0;G.bossDie=null}
 function reachCells(){const sc=clamp(Math.floor((P.x+8)/16),0,15),sw=clamp(Math.floor((P.y+11)/16),0,10),seen=new Set([sw*16+sc]),q=[[sc,sw]],out=[];
   while(q.length){const [c,w]=q.shift();if(c>=1&&c<=14&&w>=1&&w<=9&&EWALK.has(G.room.t[w*16+c]))out.push([c,w]);for(const d of DIRS){const nc=c+d[0],nw=w+d[1];if(nc<0||nc>15||nw<0||nw>10)continue;const k=nw*16+nc;if(seen.has(k)||!WALK.has(G.room.t[k]))continue;seen.add(k);q.push([nc,nw])}}return out}
 function spawnList(types,n,lvl){const far=reachCells().filter(([c,w])=>c>=2&&c<=13&&w>=2&&w<=8&&Math.hypot(c*16-P.x,w*16-P.y)>76);for(let i=0;i<n&&far.length;i++){const [c,w]=far.splice(ri(far.length),1)[0];G.ents.push(eliteMaybe(makeEnemy(pick(types),c*16,w*16,lvl)))}}
@@ -1275,7 +1279,7 @@ function onEnter(){const rm=G.room;unstick();lennyEnter();
     placeExtras(rm);
     const bell=S.relics.silence?0.11:0.05;if(!rm.arena&&!rm.dn&&rm.lvl>=1&&swordLv()&&!NPCAT[rm.key]&&G.t-(G.lastDuelT||-1e9)>2400&&R()<bell){const pool=['duelist','witch','brute'];if(rm.lvl>=4||R()<0.2)pool.push('shadow');G.duelPending=pick(pool)}
     save()}
-  else if(rm.kind==='dun'){const ds=S.dun[rm.d],rk=rm.x+','+rm.y;if(!ds.vis.includes(rk))ds.vis.push(rk);G.puz=null;if(rm.puz)initPuzzle(rm);
+  else if(rm.kind==='dun'){const ds=S.dun[rm.d],rk=rm.x+','+rm.y;if(!ds.vis.includes(rk))ds.vis.push(rk);G.puz=null;G.curveEye=null;if(rm.puz)initPuzzle(rm);if(rm.curve)initCurve(rm);
     if(rm.boss){if(!ds.boss&&ds.bossDown&&DUN[rm.d].hole){G.golfWait=50;play(null)}else if(!ds.boss){G.pendingShut=1;G.bossPending=80;play(null);if(rm.d===NDUN&&!(S.beats||[]).includes('throne')){(S.beats=S.beats||[]).push('throne');G.sceneQ='throne'}}else{play('dun');bossLoot(rm)}}
     else{play('dun');if(!rm.cleared&&rm.en.length){spawnList(rm.en,Math.max(1,Math.ceil(rm.en.length*Math.min(1,TUNE.spawn.dungeon+(DUN[rm.d].hole?(DUN[rm.d].hole-1)*TUNE.spawn.dungeonPerHole:0)))),dlvlS(rm.d));G.needClear=1;if(rm.shut)G.pendingShut=1}else{rm.cleared=1;roomRewards(rm,false)}
       if(rm.turrets){for(const c of [1,14]){const tt=makeEnemy('turret',c*16,16,rm.d);tt.spawn=0;tt.ox=1;tt.oy=1;tt.w=14;tt.h=14;G.ents.push(tt)}}}}
@@ -2004,10 +2008,24 @@ function updSmart(){G.smart=null;if(G.mode!=='play'||G.duel||P.z>0||!TUNE.smart.
   for(let i=1;i<=far;i++){const sx=P.x+8+d[0]*(i===1?14:i*16),sy=P.y+11+d[1]*(i===1?14:i*16),c=Math.floor(sx/16),w=Math.floor(sy/16);if(c<0||c>15||w<0||w>10)break;const v=G.room.t[w*16+c];
     const k=smartFor(v,c,w),ranged=v===TH||v===OS||v===EY;if(k&&(i===1||ranged)){if(k!==S.sel)G.smart={k,c,w};return}if(!WALK.has(v)&&!ranged)break}}
 function drawSmart(){const m=G.smart;if(!m)return;const bob=Math.round(Math.sin(G.t*0.15)*1.5),X=m.c*16,Y=m.w*16-17+bob;px(ctx,'#0a0610',X-1,Y-1,18,18);px(ctx,'#ffffff',X-1,Y-1,18,1);px(ctx,'#ffffff',X-1,Y+16,18,1);px(ctx,'#ffffff',X-1,Y-1,1,18);px(ctx,'#ffffff',X+16,Y-1,1,18);drawIcon(m.k,X,Y,1)}
+// ================= CURVE THROWS =================
+// Tap the item button with a disc: a straight throw. Hold it (TUNE.curve.hold frames): Wren plants, a dotted arc shows,
+// left/right (relative to facing) bend it, letting go throws along it. The bend fades as the disc flies (TUNE.curve).
+function curveAim(p){const A=p.daim,C=TUNE.curve;if(IN.i){A.t++;if(A.t<C.hold)return false;if(A.t===C.hold)sfx('sel');const d=DIRS[A.dir],side=d[0]*IN.y-d[1]*IN.x;A.c=clamp(A.c+side*C.step,-1,1);p.dir=A.dir;return true}
+  const t=A.t,c=A.c;p.daim=null;if(t<C.hold){useItem();return false}G.curveThrow={c,dir:A.dir};useItem();G.curveThrow=null;return true}
+function curvePath(){const A=P.daim,D=ITEMS[S.sel];if(!A||!D)return[];const d=DIRS[A.dir],pts=[];let x=P.x+8,y=P.y+10,vx=d[0]*D.sp,vy=d[1]*D.sp;const cv=A.c*TUNE.curve.turn;
+  for(let t=1;t<=Math.min(D.t,70);t++){const a=cv*Math.max(0,1-t/TUNE.curve.frames),co=Math.cos(a),sn=Math.sin(a),nx=vx*co-vy*sn;vy=vx*sn+vy*co;vx=nx;x+=vx;y+=vy;if(blocksShot(tileAt(x,y)))break;if(t%3===0)pts.push([x,y])}return pts}
+function drawCurveAim(){const A=P.daim;if(!A||A.t<TUNE.curve.hold)return;const pts=curvePath();pts.forEach(([x,y],i)=>px(ctx,i%2?'#ffe060':'#ffffff',Math.round(x)-1,Math.round(y)-1,2,2));
+  ctxt(A.c===0?'STRAIGHT':(A.c>0?'CURVE RIGHT ':'CURVE LEFT ')+Math.round(Math.abs(A.c)*100)+'%',P.x+8,P.y-12,'#ffe060')}
+// the curve room: an eye in a pocket that no straight throw reaches; a disc that bends into it opens a chest
+function initCurve(rm){const ds=S.dun[rm.d];G.npcs.push({sign:1,solid:1,x:24,y:136,text:'The eye looks only sideways. Hold your throw and bend it around the stone.'});
+  if(ds.cps){if(!ds.cpc)G.picks.push({kind:'chest',x:57,y:72,w:14,h:12,perm:1,content:'cpuz'});return}G.curveEye={x:96,y:24}}
+function curveSolve(){const ds=S.dun[G.dn];G.curveEye=null;ds.cps=1;sfx('secret');G.shake=4;G.floats.push({x:96,y:44,s:'THE EYE OPENS!',t:90,c:'#ffe060'});puff(96,24,'#ffe060',16,1.6);G.picks.push({kind:'chest',x:57,y:72,w:14,h:12,perm:1,content:'cpuz'});save()}
+function drawCurveEye(){const e=G.curveEye;if(!e)return;const b=(Math.sin(G.t*0.1)+1)/2;px(ctx,'#1a1020',e.x-7,e.y-5,14,10);px(ctx,'#f0e8d0',e.x-6,e.y-4,12,8);px(ctx,'#3080d0',e.x-3,e.y-3,6,6);px(ctx,'#0a0610',e.x-1,e.y-2,2,4);ctx.globalAlpha=0.3+b*0.4;px(ctx,'#ffe060',e.x-8,e.y-6,16,1);px(ctx,'#ffe060',e.x-8,e.y+5,16,1);ctx.globalAlpha=1}
 function useItem(kk){const k=kk||S.sel;if(!k)return;const d=DIRS[P.dir],x=P.x+8,y=P.y+10;
   if(CONS[k]){if((S.inv[k]||0)<=0){cycleItem(1);return}if(k==='s_return'&&(G.duel||G.bossDie)){sfx('tink');return}S.inv[k]--;useCons(k);P.icd=24;if(S.inv[k]<=0){cycleItem(1);if(S.sel===k)S.sel=usable()[0]||null}save();return}
-  if(k.startsWith('disc_')){const D=ITEMS[k];if(G.discOut){sfx('tink');G.floats.push({x:P.x+8,y:P.y-4,s:'DISC IS OUT',t:40,c:'#ffe060'});return}let vx=IN.x,vy=IN.y;if(!vx&&!vy){vx=d[0];vy=d[1]}const l=Math.hypot(vx,vy);
-    G.shots.push({kind:'disc',bounce:D.bounce||0,dk:k,x,y,ox:x,oy:y,vx:vx/l*D.sp,vy:vy/l*D.sp,r:4,from:'p',t:0,maxT:D.t,fade:D.fade,dmg:D.dmg*(G.bf.iron>0?2:1),pierce:D.pierce||0,glow:D.glow,hit:new Set(),life:999,z:0,col:D.col});G.discOut=1;sfx('chak');P.icd=14;return}
+  if(k.startsWith('disc_')){const D=ITEMS[k];if(G.discOut){sfx('tink');G.floats.push({x:P.x+8,y:P.y-4,s:'DISC IS OUT',t:40,c:'#ffe060'});return}let vx=IN.x,vy=IN.y;if(!vx&&!vy){vx=d[0];vy=d[1]}const ct=G.curveThrow;if(ct){vx=DIRS[ct.dir][0];vy=DIRS[ct.dir][1]}const l=Math.hypot(vx,vy);
+    G.shots.push({cv:ct?ct.c*TUNE.curve.turn:0,kind:'disc',bounce:D.bounce||0,dk:k,x,y,ox:x,oy:y,vx:vx/l*D.sp,vy:vy/l*D.sp,r:4,from:'p',t:0,maxT:D.t,fade:D.fade,dmg:D.dmg*(G.bf.iron>0?2:1),pierce:D.pierce||0,glow:D.glow,hit:new Set(),life:999,z:0,col:D.col});G.discOut=1;sfx('chak');P.icd=14;return}
   if(k==='pick'){if(P.atk>0)return;if(!stOk()){stTired();return}stSpend(TUNE.stamina.pick);P.wep='pick';P.atk=14;P.swing++;P.atkHeld=0;sfx('sword');P.icd=18;return}
   if(k==='silk'){if(G.duel){sfx('tink');return}if(G.room.kind==='cav'){const m=CAVS[G.room.cv].mouths[0];sfx('chak');fadeTo(()=>{G.lastArea=null;enterOver(m.sx,m.sy,m.px,m.py);P.dir=2});return}if(G.room.kind==='dun'){sfx('chak');exitDungeon();return}sfx('tink');G.floats.push({x:P.x+8,y:P.y-4,s:'NOTHING TO CLIMB',t:40,c:'#e0d0b0'});return}
   if(k==='boomerang'){if(G.shots.some(s=>s.kind==='brang'))return;let vx=IN.x,vy=IN.y;if(!vx&&!vy){vx=d[0];vy=d[1]}const l=Math.hypot(vx,vy);G.shots.push({kind:'brang',x,y,vx:vx/l*4.4,vy:vy/l*4.4,r:5,from:'p',t:0,ret:0,hit:new Set(),dmg:1+(swordLv()>2?1:0),life:999});sfx('chak');P.icd=10;return}
@@ -2054,7 +2072,9 @@ function updPlayer(){const p=P;stTick();updGoo();
   if(p.z===0){const tl=tileAt(p.x+8,p.y+11);if(tl!==null&&EWALK.has(tl)&&![[p.x+3,p.y+6],[p.x+12,p.y+6],[p.x+3,p.y+15],[p.x+12,p.y+15]].some(q=>tileAt(q[0],q[1])===CF))p.safe=[p.x,p.y]}
   // safety net: wedged inside anything solid for a third of a second, step out to the nearest clear spot
   if(p.z===0&&p.kbT<=0&&p.roll<=0&&(G.room.kind==='dun'||G.room.kind==='over'||G.room.kind==='cav')&&!freeP(p.x,p.y)){p.stuckT=(p.stuckT||0)+1;if(p.stuckT>20){p.stuckT=0;toClear()}}else p.stuckT=0;
-  if(p.inv>0)p.inv--;if(p.rollCd>0)p.rollCd--;if(p.icd>0)p.icd--;if(IN.pi)p.ibuf=10;else if(p.ibuf>0)p.ibuf--;
+  if(p.inv>0)p.inv--;if(p.rollCd>0)p.rollCd--;if(p.icd>0)p.icd--;
+  if(IN.pi&&S.sel&&S.sel.startsWith('disc_')&&!G.smart&&!G.discOut&&p.icd===0&&G.mode==='play'){p.daim={t:0,c:0,dir:p.dir}}else if(IN.pi)p.ibuf=10;else if(p.ibuf>0)p.ibuf--;
+  if(p.daim&&curveAim(p))return;
   if(p.kbT>0){p.kbT--;moveP(p.kbx,p.kby);checkEdge();return}
   if(p.roll>0){p.roll--;const sp=p.roll>4?(S.items.boots?3.6:3):1.5;moveP(p.rvx*sp,p.rvy*sp);if(G.t%2===0)part(p.x+8,p.y+15,'#d8c8b0',(R()-0.5),-0.3,12,2,0);if(!checkEdge())checkTriggers();return}
   if(p.spin>0){p.spin--;spinHits();return}
@@ -2091,7 +2111,8 @@ function shieldBlocks(s){const lv=S.items.shield||0;if(!lv||P.atk>0||P.spin>0||P
   sfx('tink');G.floats.push({x:s.x,y:s.y-6,s:'BLOCK',t:24,c:'#c0e0ff'});if(lv>=2){s.from='p';s.vx*=-1.4;s.vy*=-1.4;s.dmg=2;s.life=120}else s.dead=1;return true}
 const sbox=s=>({x:s.x-s.r,y:s.y-s.r,w:s.r*2,h:s.r*2});
 function updShots(){for(const s of G.shots){if(s.dead)continue;
-  if(s.kind==='disc'){s.t++;const f=s.t/s.maxT;if(f>0.55){const a=-s.fade*0.25*((f-0.55)/0.45),c=Math.cos(a),sn=Math.sin(a),vx=s.vx*c-s.vy*sn,vy=s.vx*sn+s.vy*c;s.vx=vx;s.vy=vy}
+  if(s.kind==='disc'){s.t++;const f=s.t/s.maxT;if(s.cv){const a=s.cv*Math.max(0,1-s.t/TUNE.curve.frames),c=Math.cos(a),sn=Math.sin(a),vx=s.vx*c-s.vy*sn,vy=s.vx*sn+s.vy*c;s.vx=vx;s.vy=vy}
+    if(G.curveEye&&Math.hypot(s.x-G.curveEye.x,s.y-G.curveEye.y)<9)curveSolve();if(f>0.55){const a=-s.fade*0.25*((f-0.55)/0.45),c=Math.cos(a),sn=Math.sin(a),vx=s.vx*c-s.vy*sn,vy=s.vx*sn+s.vy*c;s.vx=vx;s.vy=vy}
     s.x+=s.vx;s.y+=s.vy;s.z=Math.sin(Math.PI*Math.min(1,f))*9;if(s.glow&&G.t%2===0)part(s.x,s.y-s.z,pick(['#ff7a2f','#ffd040']),(R()-0.5)*0.4,(R()-0.5)*0.4,14,2,0);if(s.t%10===0)sfx('chak');
     const tl=tileAt(s.x,s.y);if(G.room.kind==='over'&&gateHit(s,tl)){s.x-=s.vx;s.y-=s.vy;s.dead=1;sfx('tink');discLand(s);continue}if(s.glow&&tl===BU){setTile(Math.floor(s.x/16),Math.floor(s.y/16),GR);puff(s.x,s.y,'#ff7a2f',8,1.2)}
     else if((tl===null||blocksShot(tl))&&s.bounce>0){s.x-=s.vx;s.y-=s.vy;const bx=tileAt(s.x+s.vx,s.y),by=tileAt(s.x,s.y+s.vy),hx=bx===null||blocksShot(bx),hy=by===null||blocksShot(by);if(hx)s.vx*=-1;if(hy)s.vy*=-1;if(!hx&&!hy){s.vx*=-1;s.vy*=-1}s.bounce--;s.t=Math.max(0,s.t-12);sfx('tink');puff(s.x,s.y,'#a0f0ff',5,1)}
@@ -2157,6 +2178,7 @@ function cavReward(pk){const c=pk.content;if(!S.cavr.includes(pk.cav))S.cavr.pus
   else if(c==='elix3'){S.inv.p_elixir=Math.min(9,(S.inv.p_elixir||0)+3);giveItem('p_elixir','THREE ELIXIRS, sealed in wax!')}
   else{ITEMS[c].give();giveItem(c,ITEMS[c].msg)}save()}
 function openChest(pk){if(pk.cav!==undefined){sfx('door');puff(pk.x+7,pk.y+6,'#ffe060',12,1.6);cavReward(pk);return}sfx('door');const c=pk.content;
+  if(c==='cpuz'){const ds=S.dun[G.dn];ds.cpc=1;puff(pk.x+7,pk.y+6,'#ffe060',12,1.6);S.gems=Math.min(999,S.gems+30);const pt=pick(['p_heal','p_power','p_stone','p_vigor']);S.inv[pt]=Math.min(9,(S.inv[pt]||0)+1);giveItem('gems','The curve chest holds 30 GEMS and a '+CONS[pt].n+'!');save();return}
   if(c==='hpuz'){const ds=S.dun[G.dn];ds.hpc=1;puff(pk.x+7,pk.y+6,'#ffe060',12,1.6);if(DUN[G.dn].hole>14){giveItem('heart','The puzzle chest holds a HEART PIECE!');heartPiece()}else{S.gems=Math.min(999,S.gems+50);giveItem('gems','The puzzle chest holds 50 GEMS!')}save();return}if(c==='jump'){if(!S.opened.includes('j:'+pk.jk))S.opened.push('j:'+pk.jk);puff(pk.x+7,pk.y+6,'#ffe060',12,1.6);const g=pk.wide?40:20;S.gems=Math.min(999,S.gems+g);if(pk.wide){giveItem('gems','A daring leap! '+g+' GEMS and a HEART PIECE.');heartPiece()}else giveItem('gems','Nice jump! You found '+g+' GEMS.');save();return}if(pk.cid!==undefined&&!S.caves.includes(pk.cid))S.caves.push(pk.cid);
   puff(pk.x+7,pk.y+6,'#ffe060',12,1.6);
   if(c==='heartc'){S.maxHp=Math.min(32,S.maxHp+2);S.hp=S.maxHp;giveItem('heartc','HEART CONTAINER! Your life grows by one heart.')}
@@ -2489,7 +2511,7 @@ function lmTalk(id){const L=LMS[id];S.lm=S.lm||[];const first=!S.lm.includes(id)
   say(head+lore)}
 
 function drawWorld(){ctx.drawImage(G.bg,0,0);animTiles();drawTraps();drawPuzzle();if(G.room.kind==='cave')drawCaveDecor();
-  drawGoo();if(G.room.lm)drawLandmark(LMS[G.room.lm.id],G.room.lm);drawTee();drawCavFlag();G.npcs.forEach(drawNpc);drawSmart();G.picks.forEach(drawPick);
+  drawGoo();if(G.room.lm)drawLandmark(LMS[G.room.lm.id],G.room.lm);drawTee();drawCavFlag();drawCurveEye();G.npcs.forEach(drawNpc);drawSmart();drawCurveAim();G.picks.forEach(drawPick);
   for(const b of G.bombs){ctx.drawImage(BOMBI,Math.round(b.x),Math.round(b.y));if(b.t<25&&(b.t>>1)%2)px(ctx,'rgba(255,80,40,0.6)',Math.round(b.x),Math.round(b.y),8,8)}
   G.ents.slice().sort((a,b)=>a.y-b.y).forEach(drawEnemy);
   if(S.q.cat===2){const tp=G.trail.length>=24?G.trail[G.trail.length-24]:[P.x-12,P.y+4];ctx.drawImage(gs('cat',NPCM.mittens.pal,'cat',tp[0]>P.x?'f':''),Math.round(tp[0]),Math.round(tp[1])+2)}
