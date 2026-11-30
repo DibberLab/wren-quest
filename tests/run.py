@@ -371,7 +371,7 @@ fresh();go(18,23);Q.G.slicks=[];Q.gooAt(100,100,1);step(Q.G.slicks[0].r<=8,'a bi
  at('giant');step(Q.G.bf.giant>0,'a Giant Cap acts the moment it is picked up');
  const e=Q.makeEnemy('skeleton',Q.P.x+30,Q.P.y,1);e.spawn=0;Q.G.ents=[e];const hp0=Q.S.hp,ehp=e.hp;at('boom');step(Q.S.hp===hp0&&(e.dead||e.hp<ehp),'a Boom Cap blasts around Wren without hurting him');
  const e2=Q.makeEnemy('skeleton',Q.P.x+60,Q.P.y,1);e2.spawn=0;Q.G.ents=[e2];at('frost');step(Q.G.bf.frostAura>0&&!e2.frozen,'a Frost Cap gives an aura, not a room freeze');Q.G.hitstop=0;e2.x=Q.P.x+10;e2.y=Q.P.y;T(2);step(e2.frozen>0,'a foe that comes close freezes');
- Q.G.ents=[];Q.G.picks=[{kind:'gem',x:Q.P.x+70,y:Q.P.y,z:0,vz:0,t:600}];at('magnet');const g0=Q.G.picks[0].x;T(10);step(Q.G.picks.length===0||Q.G.picks[0].x<g0,'a Magnet Cap pulls loot in');
+ Q.G.ents=[];at('spring');Q.P.z=0;Q.P.vz=0;press('Space');let top=0;for(let i=0;i<60;i++){T(1);top=Math.max(top,Q.P.z)}step(top>40,'a Spring Cap jumps higher ('+Math.round(top)+')');
  Q.G.bf={};Q.P.st=50;Q.S.inv.p_vigor=1;Q.useCons('p_vigor');const hpv=Q.S.hp;Q.stSpend(30);step(Q.P.st>=99&&Q.G.bf.vigor>0,'a Vigor Potion gives endless stamina');
  Q.G.bf={};Q.S.hp=1;Q.S.inv.p_elixir=1;Q.S.relics.feather=0;Q.P.inv=0;Q.hurtPlayer(4,Q.P.x,Q.P.y);step(Q.S.hp===Q.S.maxHp&&Q.S.inv.p_elixir===0&&Q.G.mode==='play','an Elixir in the pack saves Wren once when he falls')}
 // holes follow a route: each tee a short walk from the last; hole 27 keeps the Winter Queen; sealed ruins are warp shrines
