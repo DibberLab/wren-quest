@@ -403,11 +403,17 @@ fresh();go(18,23);Q.G.slicks=[];Q.gooAt(100,100,1);step(Q.G.slicks[0].r<=8,'a bi
 // golf keepers (9, 18, 27): guarded against everything until a curved disc dazes them; a straight disc is blocked
 {fresh();Q.enterDungeon(Q.HD0+9);T(60);adv();Q.G.mode='play';const b=Q.G.dg.boss;b.t=Q.dunTiles(b);Q.setRoom(b);Q.P.x=112;Q.P.y=124;Q.onEnter();Q.G.mode='play';T(200);adv();Q.G.mode='play';
  const k=Q.G.ents.find(e=>e.boss);if(step(k&&k.gk,'the hole 9 keeper is a golf keeper')){const hp=k.hp;k.inv=0;Q.hitEnemy(k,9,k.x,k.y);step(k.hp===hp,'the sword clangs off its guard');
-  const disc=cv=>({kind:'disc',cv,x:k.x+16,y:k.y+40,vx:0,vy:-3,r:4,from:'p',t:0,maxT:40,fade:0,dmg:1,hit:new Set(),life:999,z:0});
+  const disc=cv=>({kind:'disc',cv,x:k.x+16,y:k.y+18,vx:0,vy:-3,r:4,from:'p',t:0,maxT:40,fade:0,dmg:1,hit:new Set(),life:999,z:0});
   k.inv=0;Q.G.shots.push(disc(0));T(4);step(!(k.daze>0)&&k.hp===hp,'a straight disc is blocked');Q.G.shots=[];Q.G.discOut=0;
   k.inv=0;k.z=0;k.alpha=1;Q.G.shots.push(disc(Q.TUNE.curve.turn*0.6));T(4);step(k.daze>0,'a curved disc dazes it');const px=k.x;T(30);step(k.x===px,'a dazed keeper stands still');
   k.inv=0;Q.hitEnemy(k,4,k.x,k.y);step(k.hp===hp-4*Q.TUNE.gk.dmg,'a dazed keeper takes extra sword damage');k.daze=1;Q.G.hitstop=0;T(3);k.inv=0;const h2=k.hp;Q.hitEnemy(k,4,k.x,k.y);step(k.hp===h2,'the guard comes back')}
  Q.G.shots=[];Q.G.discOut=0;fresh();Q.enterDungeon(Q.HD0+8);T(60);adv();Q.G.mode='play';const b8=Q.G.dg.boss;b8.t=Q.dunTiles(b8);Q.setRoom(b8);Q.P.x=112;Q.P.y=124;Q.onEnter();Q.G.mode='play';T(200);adv();const k8=Q.G.ents.find(e=>e.boss);step(k8&&!k8.gk,'other keepers fight as before')}
+// Wren answers at each story beat; the King's glass shadow waits by tee 12 (and 21) once, speaks, and shatters
+{for(const b of ['first','nine','eighteen','all'])step(Q.SCENES[b].some(p=>p[1]==='WREN'),'Wren speaks in the '+b+' beat');
+ fresh();Q.S.shards=[];for(let i=1;i<=11;i++)Q.S.shards.push(Q.HD0+i);const h=Q.HOLES[11],[x,y]=h.key.split(',').map(Number);go(x,y);Q.P.x=8;Q.P.y=150;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;Q.G.banner=null;
+ const k=Q.G.npcs.find(n=>n.kingGlass===12);if(step(!!k,'the King\'s glass shadow waits by tee 12')){Q.P.x=k.x+10;Q.P.y=k.y+10;T(2);step(Q.G.mode==='dialog'&&Q.S.kingSeen.includes(12),'coming close, he speaks');adv();T(2);step(!Q.G.npcs.some(n=>n.kingGlass),'then he shatters')}
+ go(x,y);Q.onEnter();Q.G.mode='play';Q.G.dlg=null;step(!Q.G.npcs.some(n=>n.kingGlass),'he only comes once');
+ Q.S.shards.push(Q.HD0+12);const h3=Q.HOLES[12],[x3,y3]=h3.key.split(',').map(Number);go(x3,y3);Q.onEnter();Q.G.mode='play';Q.G.dlg=null;step(!Q.G.npcs.some(n=>n.kingGlass),'not by other tees')}
 // three save slots: each keeps its own game; the title loads the one you pick; erase empties it
 fresh();for(let i=0;i<3;i++)Q.eraseSave(i);Q.G.slot=1;Q.S.gems=111;Q.save();Q.G.slot=2;Q.S.gems=222;Q.save();
 step(!Q.slotInfo(0)&&Q.loadSave(1).gems===111&&Q.loadSave(2).gems===222,'two slots keep their own games and the third stays empty');
@@ -435,6 +441,7 @@ shot('lenny cameo',()=>{worst();Q.S.lenny=1;Q.S.lennyOff=1;go(18,23);Q.G.floats=
 shot('smart tool icon',()=>{worst();go(18,23);Q.P.x=112;Q.P.y=40;Q.G.ents=[];Q.S.items.pick=1;Q.S.sel='bow';Q.P.dir=0;Q.setTile(7,1,Q.RK);Q.updSmart()});
 shot('elite foes',()=>{worst();go(18,23);Q.G.ents=[];['tough','split','blink'].forEach((k,i)=>{const e=Q.makeEnemy('skeleton',60+i*50,60,5);e.spawn=0;e.elite=k;Q.G.ents.push(e)});Q.S.seen={}});
 shot('golf keeper guard',()=>{worst();Q.enterDungeon(Q.HD0+9);T(60);Q.G.mode='play';Q.G.dlg=null;const b=Q.G.dg.boss;b.t=Q.dunTiles(b);Q.setRoom(b);Q.P.x=112;Q.P.y=124;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;Q.G.bossPending=1;Q.G.pendingShut=0;T(2);Q.G.mode='play';Q.G.dlg=null});
+shot('king glass talk',()=>{worst();Q.S.shards=[];for(let i=1;i<=20;i++)Q.S.shards.push(Q.HD0+i);const h=Q.HOLES[20],[x,y]=h.key.split(',').map(Number);go(x,y);Q.P.x=8;Q.P.y=150;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;const k=Q.G.npcs.find(n=>n.kingGlass);if(k){Q.P.x=k.x+10;Q.P.y=k.y+10;T(2);for(let i=0;i<200;i++)T(1)}});
 shot('curve aim',()=>{worst();go(18,23);Q.G.ents=[];Q.S.sel='disc_putt';Q.P.x=112;Q.P.y=100;Q.P.daim={t:99,c:-0.65,dir:0}});
 shot('curve aim edge',()=>{worst();go(18,23);Q.G.ents=[];Q.S.sel='disc_putt';Q.P.x=228;Q.P.y=20;Q.P.daim={t:99,c:1,dir:3}});
 shot('quick bar caddie bell',()=>{worst();Q.S.items.bell=1;go(18,23);Q.S.sel='bell';Q.G.qb={rep:0};Q.G.mode='qbar'});
