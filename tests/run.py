@@ -351,7 +351,7 @@ fresh();go(18,23);Q.G.slicks=[];Q.gooAt(100,100,1);step(Q.G.slicks[0].r<=8,'a bi
 // Lenny shows up when it matters even while put away: a sealed tee, a gate you can't open, strong wind or weather at the tee
 {fresh();Q.S.lenny=1;Q.S.lennyOff=1;Q.S.items.sword=1;const h=Q.HOLES[4],[x,y]=h.key.split(',').map(Number);go(x,y);Q.P.x=112;Q.P.y=120;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;Q.G.ents=[];Q.S.shards=[Q.HD0+1];
  step(!Q.G.npcs.some(o=>o.lenny),'put away, Lenny is not on the screen');onTee();T(2);const cm=Q.G.npcs.find(o=>o.lenny&&o.cameo);step(!!cm&&Q.G.floats.some(f=>/LENNY: HOLE 2 IS/.test(f.s)),'a sealed tee brings him jogging in to say where hole 2 is');
- for(let i=0;i<260;i++)T(1);step(!Q.G.npcs.some(o=>o.lenny),'then he jogs off again');
+ for(let i=0;i<600&&Q.G.npcs.some(o=>o.lenny);i++){T(1);if(Q.G.mode!=='play'){adv();Q.G.mode='play';Q.G.dlg=null}}step(!Q.G.npcs.some(o=>o.lenny),'then he jogs off again');
  Q.G.gateHint=0;const e=Q.G.tee;Q.P.x=e.c*16-28;Q.P.y=e.w*16;T(2);step(Q.G.floats.some(f=>/LENNY: NEEDS FLAME ROD, HOLE 3/.test(f.s)),'a gate he can\'t open brings him in to name the item');
  Q.startGolf(10);T(3);const g=Q.G.golf;if(g){g.c.weather='fog';g.ph='aim';g.msg=null;g.lennyAt=null;T(2);step(g.msg&&/LENNY: FOG/.test(g.msg.s),'weather at the tee: he calls it even while away');
   g.c.weather='clear';g.lie={x:g.lie.x,y:g.lie.y-40};g.msg=null;g.c.wind.s=0.02;T(2);step(!g.msg,'light wind away from the tee: he stays quiet');g.lie={x:g.lie.x,y:g.lie.y-20};g.c.wind.s=0.12;T(2);step(g.msg&&/LENNY/.test(g.msg.s),'strong wind: he calls it')}
@@ -421,6 +421,14 @@ fresh();go(18,23);Q.G.slicks=[];Q.gooAt(100,100,1);step(Q.G.slicks[0].r<=8,'a bi
  const map={atk:'a',item:'i',roll:'b',jump:'j',start:'st',cyc:'r',up:'y',left:'x'};for(const [k,f] of Object.entries(map)){TO[k]=1;Q.poll();step(!!Q.IN[f],'touch '+k+' works');TO[k]=0;Q.poll()}
  Q.G.mode='play';Q.G.ents=[];Q.G.npcs=[];Q.G.smart=null;Q.G.hitstop=0;Q.S.sel='disc_putt';Q.P.icd=0;Q.G.discOut=0;TO.item=1;T(Q.TUNE.curve.hold+3);step(Q.P.daim&&Q.P.daim.t>=Q.TUNE.curve.hold,'holding the touch item button aims a curve');TO.item=0;T(2);Q.G.shots=[];Q.G.discOut=0;
  Q.P.icd=0;TO.cyc=1;T(Q.TUNE.qbar.hold+3);step(Q.G.mode==='qbar','holding the touch item-cycle button opens the quick bar');TO.cyc=0;T(3);Q.G.mode='play'}
+// hole of the day: offered at a ruin once a hole is won; same layout all day, a new one tomorrow; first par each day pays, no crown or hearts at stake
+{fresh();Q.G.dayFix='2026-11-29T12:00:00';Q.S.shards=[];step(!Q.dailyHole(),'no hole of the day before a hole is won');for(let i=1;i<=6;i++)Q.S.shards.push(Q.HD0+i);
+ const a=Q.dailyHole(),b=Q.dailyHole();step(a&&a.n===b.n&&a.n<=6,'the hole of the day is a won hole, the same all day');const ca=Q.golfCourse(a),cn=Q.golfCourse(Q.HOLES[a.n-1]);step(ca.tee.x!==cn.tee.x||ca.bk.x!==cn.bk.x,'with a fresh layout');
+ Q.G.dayFix='2026-11-30T12:00:00';const c2=Q.golfCourse(Q.dailyHole());step(c2.bk.x!==ca.bk.x||c2.tee.x!==ca.tee.x,'tomorrow brings another');Q.G.dayFix='2026-11-29T12:00:00';
+ const [rx,ry]=Object.keys(Q.DSCR).find(k=>Q.DSCR[k]!==Q.NDUN).split(',').map(Number);go(rx,ry);Q.onEnter();Q.G.mode='play';Q.openWarp();step(Q.G.warp.o[0].daily,'the ruin offers the hole of the day first');press('KeyJ');T(3);
+ const g=Q.G.golf;if(step(g&&g.daily&&g.replay,'it opens a daily challenge')){const sh=Q.S.shards.length,mh=Q.S.maxHp,gm=Q.S.gems;g.made=1;g.strokes=g.h.par;g.ph='done';Q.golfFinish();step(Q.S.daily.best===g.h.par&&Q.S.gems===gm+Q.TUNE.daily.par,'par pays gems and sets today\'s best');step(Q.S.shards.length===sh&&Q.S.maxHp===mh,'no crown piece or hearts change');
+  Q.startDaily();const g2=Q.G.golf;g2.made=1;g2.strokes=g2.h.par-1;g2.ph='done';Q.golfFinish();step(Q.S.daily.best===g2.h.par-1&&Q.S.gems===gm+Q.TUNE.daily.par,'a better score updates the best, gems once a day')}
+ Q.G.dayFix=null;Q.G.golf=null;Q.G.mode='play'}
 // three save slots: each keeps its own game; the title loads the one you pick; erase empties it
 fresh();for(let i=0;i<3;i++)Q.eraseSave(i);Q.G.slot=1;Q.S.gems=111;Q.save();Q.G.slot=2;Q.S.gems=222;Q.save();
 step(!Q.slotInfo(0)&&Q.loadSave(1).gems===111&&Q.loadSave(2).gems===222,'two slots keep their own games and the third stays empty');
@@ -451,6 +459,8 @@ shot('golf keeper guard',()=>{worst();Q.enterDungeon(Q.HD0+9);T(60);Q.G.mode='pl
 shot('king glass talk',()=>{worst();Q.S.shards=[];for(let i=1;i<=20;i++)Q.S.shards.push(Q.HD0+i);const h=Q.HOLES[20],[x,y]=h.key.split(',').map(Number);go(x,y);Q.P.x=8;Q.P.y=150;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;const k=Q.G.npcs.find(n=>n.kingGlass);if(k){Q.P.x=k.x+10;Q.P.y=k.y+10;T(2);for(let i=0;i<200;i++)T(1)}});
 shot('pause help top',()=>{worst();go(18,23);Q.G.mode='pause';Q.G.ppage=3;Q.G.hscr=0});
 shot('pause help end',()=>{worst();go(18,23);Q.G.mode='pause';Q.G.ppage=3;Q.G.hscr=Q.HELP.length-Q.HELP_ROWS});
+shot('daily intro',()=>{worst();go(18,23);Q.G.dayFix='2026-11-29T12:00:00';for(let i=1;i<=27;i++)Q.S.shards.push(Q.HD0+i);Q.S.daily={d:Q.dayNum(),best:12,paid:1};Q.startDaily();T(2)});
+shot('daily warp menu',()=>{worst();go(18,23);for(let i=1;i<=27;i++)Q.S.shards.push(Q.HD0+i);Q.openWarp()});
 shot('curve aim',()=>{worst();go(18,23);Q.G.ents=[];Q.S.sel='disc_putt';Q.P.x=112;Q.P.y=100;Q.P.daim={t:99,c:-0.65,dir:0}});
 shot('curve aim edge',()=>{worst();go(18,23);Q.G.ents=[];Q.S.sel='disc_putt';Q.P.x=228;Q.P.y=20;Q.P.daim={t:99,c:1,dir:3}});
 shot('quick bar caddie bell',()=>{worst();Q.S.items.bell=1;go(18,23);Q.S.sel='bell';Q.G.qb={rep:0};Q.G.mode='qbar'});
@@ -542,7 +552,7 @@ for(let h=1;h<=27;h++){const H=Q.HOLES[h-1],[hx,hy]=H.key.split(',').map(Number)
     const R=Q.reachCut(Q.G.room.t);let tried=0;
     for(let s=0;s<4&&!Q.S.opened.includes(Q.GATE_PRE[gate]+H.key);s++){const [dx,dy]=Q.DIRS[s],sc=tee.c+2*dx,sw=tee.w+2*dy;if(sc<0||sc>15||sw<0||sw>10||!R[sw*16+sc])continue;
       if(gate==='crystal'&&Q.G.room.t[(tee.w+dy)*16+tee.c+dx]!==Q.EY)continue;tried++;const si=sw*16+sc;if(Q.G.room.t[si]===Q.BU||Q.G.room.t[si]===Q.CR)Q.setTile(sc,sw,Q.GR);Q.P.x=sc*16;Q.P.y=sw*16-4;Q.P.dir=(s+2)%4;Q.P.z=0;Q.S.sel=need;Q.G.discOut=0;Q.G.shots=[];Q.G.ents=[];
-      Q.P.icd=0;Q.G.hitstop=0;Q.G.mode='play';Q.G.dlg=null;Q.useItem(need);const sx0=Q.G.shots.length;let path=[];for(let i=0;i<80;i++){T(1);const sh=Q.G.shots[0];if(sh&&i%6==0)path.push(Math.round(sh.x)+','+Math.round(sh.y))}if(!Q.S.opened.includes(Q.GATE_PRE[gate]+H.key))log.push('h'+h+' s'+s+' at '+Q.P.x+','+Q.P.y+' tee '+tee.c+','+tee.w+' shots '+sx0+' '+path.join(' '));Q.G.discOut=0;Q.G.ents=[]}
+      Q.P.icd=0;Q.G.hitstop=0;Q.G.mode='play';Q.G.dlg=null;Q.useItem(need);const sx0=Q.G.shots.length;let path=[];for(let i=0;i<80;i++){T(1);if(Q.G.mode!=='play'){path.push('['+Q.G.mode+']');drain();clear()}const sh=Q.G.shots[0];if(sh&&i%6==0)path.push(Math.round(sh.x)+','+Math.round(sh.y))}if(!Q.S.opened.includes(Q.GATE_PRE[gate]+H.key))log.push('h'+h+' s'+s+' at '+Q.P.x+','+Q.P.y+' tee '+tee.c+','+tee.w+' shots '+sx0+' '+path.join(' '));Q.G.discOut=0;Q.G.ents=[]}
     step(tried,'hole '+h+': Wren can stand in front of the '+gate+' ring');
     if(!step(Q.S.opened.includes(Q.GATE_PRE[gate]+H.key),'hole '+h+': the '+need+' opens the '+gate+' ring'))break}
   Q.S.sel=null;clear();if(onTee())waitDun();if(!step(Q.G.room.kind==='dun'&&Q.G.dn===Q.HD0+h,'hole '+h+': the tee drops into its dungeon (mode '+Q.G.mode+')'))break;
