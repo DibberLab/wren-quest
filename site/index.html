@@ -134,6 +134,7 @@ const TUNE={
   weather:{base:0.15,perHole:0.025,range:0.92,gust:0.7,kinds:{meadow:['rain','gusts'],forest:['rain','fog'],swamp:['fog','rain'],lake:['rain','gusts'],mountain:['gusts','fog'],desert:['gusts'],snow:['snow','gusts'],grave:['fog'],volcano:['gusts']}},
   // Night Round (New Game+): keepers and champions get bossHp x round more hp, dungeon foes foeLvl x round more levels
   night:{bossHp:0.5,foeLvl:4},
+  shroom:{magnet:96,frostR:22},                // Magnet Cap pull radius; Frost Cap freeze radius (px)
   smart:{on:1,reach:4,foeClear:64},           // ...and it stands down when a foe is this close (px), so fights use the selected item                        // smart tool: on/off, and how many tiles ahead a ranged target (thorns, obsidian, crystal eye) counts
   lenny:{trail:26,cameo:200,critWind:0.08},  // trail px; frames he stays when he jogs in while put away; while away he still calls out wind this strong (and weather at the tee)                             // how far behind Wren Lenny walks (px), so A in front of Wren doesn't talk to him
   golf:{foot:{speed:0.024,speedPerHole:0.012,zone:0.3,zoneMin:0.14,shrink:0.006,over:1.15,offBalance:0.85}, // stance: foot speed (faster on later holes), green zone width (narrower later), off-balance power
@@ -367,7 +368,7 @@ function relicIcon(k,x,y){switch(k){
   case'feather':for(let i=0;i<10;i++){px(ctx,'#1a1020',x+3+i,y+12-i,3,3);px(ctx,i<5?'#ff5020':'#ffb040',x+4+i,y+12-i,2,2)}px(ctx,'#ffe060',x+12,y+2,2,2);break;
   case'hourglass':px(ctx,'#8a5a2a',x+3,y+1,10,2);px(ctx,'#8a5a2a',x+3,y+13,10,2);for(let i=0;i<5;i++){px(ctx,'#c0e0ff',x+4+i,y+3+i,8-i*2,1);px(ctx,'#e0c060',x+4+i,y+12-i,8-i*2,1)}break;
   case'whistle':px(ctx,'#1a1020',x+1,y+5,14,7);px(ctx,'#a0e0ff',x+2,y+6,12,5);px(ctx,'#1a1020',x+10,y+7,2,2);px(ctx,'#ffffff',x+3,y+6,6,1);break}}
-function drawIcon(k,x,y,nc){if(!k)return;if(k.startsWith('m_')){drawShroom(k.slice(2),x,y,2);if(!nc)txt(''+(S.bag[k.slice(2)]||0),x+16,y+9,'#ffffff','right');return}
+function drawIcon(k,x,y,nc){if(!k)return;
   if(CONS[k]){const c=CONS[k].c;if(k[0]==='p'){px(ctx,'#1a1020',x+5,y+1,6,4);px(ctx,'#c0a080',x+6,y+1,4,2);px(ctx,'#1a1020',x+2,y+4,12,11);px(ctx,'#d0e8f0',x+3,y+5,10,9);px(ctx,c,x+3,y+8,10,6);px(ctx,'#ffffff',x+4,y+6,2,2)}
     else{px(ctx,'#1a1020',x+1,y+3,14,10);px(ctx,'#f0e0b0',x+2,y+4,12,8);px(ctx,'#c0a070',x+1,y+3,3,10);px(ctx,'#c0a070',x+12,y+3,3,10);px(ctx,'#806040',x+5,y+6,6,1);px(ctx,'#806040',x+5,y+8,5,1);disc(ctx,c,x+8,y+11,2)}
     if(!nc)txt(''+(S.inv[k]||0),x+16,y+9,'#ffffff','right');return}if(RELM[k]){relicIcon(k,x,y);return}switch(k){
@@ -870,11 +871,11 @@ const CHAMPS={
 const SHROOMS={
  red:{n:'RED CAP',d:'Heals 3 hearts',cap:'#e03030',dot:'#ffffff',w:22},
  swift:{n:'SWIFT CAP',d:'Run fast for 20s',cap:'#3070ff',dot:'#a0e0ff',w:10},
- iron:{n:'IRON CAP',d:'Double damage 20s',cap:'#8a8a9a',dot:'#ff8030',w:10},
- giant:{n:'GIANT CAP',d:'Grow huge for 15s',bag:1,cap:'#9040c0',dot:'#ffe060',w:6},
+ magnet:{n:'MAGNET CAP',d:'Loot flies to you for 30s',cap:'#8a8a9a',dot:'#ff8030',w:10},
+ giant:{n:'GIANT CAP',d:'Grow huge for 15s',cap:'#9040c0',dot:'#ffe060',w:6},
  bubble:{n:'BUBBLE CAP',d:'Bubble blocks 3 hits',cap:'#40c0a0',dot:'#ffffff',w:8},
- boom:{n:'BOOM CAP',d:'Huge explosion',bag:1,cap:'#303040',dot:'#ff4020',w:6},
- frost:{n:'FROST CAP',d:'Freezes the room',bag:1,cap:'#80e0ff',dot:'#ffffff',w:6},
+ boom:{n:'BOOM CAP',d:'A huge blast around you that cannot hurt you',cap:'#303040',dot:'#ff4020',w:6},
+ frost:{n:'FROST CAP',d:'Icy aura 20s: foes that come close freeze',cap:'#80e0ff',dot:'#ffffff',w:6},
  gold:{n:'GOLD CAP',d:'Gems, right now',cap:'#f0c040',dot:'#fff8c0',w:12},
  spore:{n:'SPORE PUFF',d:'Stuns every foe',cap:'#e0d040',dot:'#806010',w:8},
  ghost:{n:'GHOST CAP',d:'Untouchable 10s',cap:'#e8e8f8',dot:'#a0a0c0',w:6},
@@ -1156,7 +1157,7 @@ function folkTalk(n){const nm=n.name.toUpperCase()+': ';n.tk++;
     else if(r<0.6){S.hp=Math.min(S.maxHp,S.hp+4);m='You look tired. Have some soup. (Healed 2 hearts.)';sfx('heart')}
     else if(r<0.8){S.bombs=Math.min(bombMax(),S.bombs+3);m='Three bombs. Please do not ask where I got them.'}
     else if(r<0.93){const k=pick(CONSK);S.inv[k]=Math.min(9,(S.inv[k]||0)+1);m='Take this '+CONS[k].n+'. I never use it.'}
-    else{const k=pick(['giant','boom','frost']);S.bag[k]=Math.min(9,(S.bag[k]||0)+1);m='A rare '+SHROOMS[k].n+'! Keep it in your pouch for a bad day.'}
+    else{S.inv.p_elixir=Math.min(9,(S.inv.p_elixir||0)+1);m='An ELIXIR. Keep it in your pack. It has saved me twice.'}
     sfx('gem');say(nm+m);save();break}
   case'thief':say(nm+'Oh, what a lovely purse you have, friend! May I see?',()=>folkSteal(n));break;
   case'bandit':folkBandit(n);break;
@@ -1183,14 +1184,14 @@ function updParts(){for(const p of G.parts){p.x+=p.vx;p.y+=p.vy;p.vy+=p.g;p.vx*=
 let S=null;
 const G={bolts:[],reveal:0,bf:{},kseq:[],trail:[],mode:'title',t:0,menu:0,ents:[],shots:[],picks:[],bombs:[],parts:[],floats:[],npcs:[],shake:0,hitstop:0,combo:0,comboT:0,tem:[],room:null,bg:null};
 const P={st:100,stCd:0,winded:0,running:0,z:0,vz:0,safe:[112,100],x:112,y:100,dir:2,inv:0,roll:0,rollCd:0,icd:0,atk:0,swing:0,atkHeld:0,charge:0,spin:0,kbT:0,anim:0,moving:0};
-const INV=['disc_putt','disc_mid','disc_drive','disc_glow','disc_crystal','chakram','boomerang','bombs','bow','knives','thunder','flame','frost','fan','lantern','axe','hammer','spear','whistle','pick','silk','bell','p_heal','p_vigor','p_power','p_stone','s_fire','s_ice','s_storm','s_return','s_sight','m_giant','m_boom','m_frost','p_elixir'];
+const INV=['disc_putt','disc_mid','disc_drive','disc_glow','disc_crystal','chakram','boomerang','bombs','bow','knives','thunder','flame','frost','fan','lantern','axe','hammer','spear','whistle','pick','silk','bell','p_heal','p_vigor','p_power','p_stone','s_fire','s_ice','s_return','s_sight','p_elixir'];
 const USABLE=INV;
-const CONS={p_heal:{n:'HEALTH POTION',d:'Restores all hearts',c:'#ff3040',price:40},p_vigor:{n:'VIGOR POTION',d:'Heals 3 hearts, then keeps healing',c:'#40e060',price:50},p_power:{n:'POWER POTION',d:'Double damage for 40 seconds',c:'#ff9020',price:60},p_stone:{n:'STONE POTION',d:'Half damage and no knockback for 40 seconds',c:'#a0a0b0',price:60},
- s_fire:{n:'FIRE SCROLL',d:'Burns every foe on the screen',c:'#ff5020',price:70},s_ice:{n:'ICE SCROLL',d:'Freezes every foe for 8 seconds',c:'#80e0ff',price:60},s_storm:{n:'STORM SCROLL',d:'Lightning strikes every foe',c:'#ffe040',price:80},s_return:{n:'RETURN SCROLL',d:'Warps you home to Emberglen',c:'#ffffff',price:30},p_elixir:{n:'ELIXIR',d:'Full hearts plus speed and power for 30 seconds',c:'#ff60ff',price:120},s_sight:{n:'SIGHT SCROLL',d:'Reveals secrets for 2 minutes and cracks hidden walls here',c:'#c060ff',price:50}};
+const CONS={p_heal:{n:'HEALTH POTION',d:'Restores all hearts',c:'#ff3040',price:40},p_vigor:{n:'VIGOR POTION',d:'Endless stamina for 30 seconds',c:'#40e060',price:50},p_power:{n:'POWER POTION',d:'Double damage for 40 seconds',c:'#ff9020',price:60},p_stone:{n:'STONE POTION',d:'Half damage and no knockback for 40 seconds',c:'#a0a0b0',price:60},
+ s_fire:{n:'FIRE SCROLL',d:'Burns every foe on the screen',c:'#ff5020',price:70},s_ice:{n:'ICE SCROLL',d:'Freezes every foe for 8 seconds',c:'#80e0ff',price:60},s_return:{n:'RETURN SCROLL',d:'Warps you home to Emberglen',c:'#ffffff',price:30},p_elixir:{n:'ELIXIR',d:'Full hearts and stamina. Carry one and it saves you once if you fall',c:'#ff60ff',price:120},s_sight:{n:'SIGHT SCROLL',d:'Reveals secrets for 2 minutes and cracks hidden walls here',c:'#c060ff',price:50}};
 const CONSK=Object.keys(CONS);
-function owned(k){if(k.startsWith('m_'))return(S.bag[k.slice(2)]||0)>0;if(CONS[k])return(S.inv[k]||0)>0;return!!S.items[k]}
+function owned(k){if(CONS[k])return(S.inv[k]||0)>0;return!!S.items[k]}
 function usable(){return INV.filter(owned)}
-function itemInfo(k){if(k.startsWith('m_')){const m=SHROOMS[k.slice(2)];return[m.n,m.d]}if(CONS[k])return[CONS[k].n,CONS[k].d];const it=ITEMS[k];return it?[it.n,it.d||'']:['','']}
+function itemInfo(k){if(CONS[k])return[CONS[k].n,CONS[k].d];const it=ITEMS[k];return it?[it.n,it.d||'']:['','']}
 function addSecret(id){if(!S.secrets.includes(id)){S.secrets.push(id);G.floats.push({x:128,y:40,s:'SECRET FOUND! '+S.secrets.length+'/'+NSEC,t:120,c:'#ff80ff'});sfx('secret')}}
 const ITEMS={
  chakram:{n:'CHAKRAM',d:'Stuns foes, grabs loot',msg:'You got the CHAKRAM! It stuns enemies and fetches loot. Tap Q/E to switch items, or hold Q/E to see them all.',give(){S.items.chakram=1;S.sel='chakram'}},
@@ -1796,33 +1797,33 @@ function endDuel(){const D=G.duel;G.room.t=D.saved;G.bg=buildBg(G.room);G.npcs=D
 function useCons(k){const fl=(s,c)=>G.floats.push({x:P.x+8,y:P.y-8,s,t:70,c:c||'#ffe0b0'});
   switch(k){
   case'p_heal':S.hp=S.maxHp;sfx('heart');fl('FULL HEALTH','#ff6070');break;
-  case'p_vigor':P.st=stMax();P.winded=0;S.hp=Math.min(S.maxHp,S.hp+6);G.bf.vigor=1800;sfx('heart');fl('VIGOR!','#40e060');break;
+  case'p_vigor':P.st=stMax();P.winded=0;G.bf.vigor=1800;sfx('heart');fl('ENDLESS STAMINA!','#40e060');break;
   case'p_power':G.bf.iron=2400;sfx('charge');fl('POWER!','#ff9040');break;
   case'p_stone':G.bf.stone=2400;sfx('door');fl('STONE SKIN','#c0c0d0');break;
-    case'p_elixir':P.st=stMax();P.winded=0;S.hp=S.maxHp;G.bf.swift=1800;G.bf.iron=1800;sfx('secret');fl('ELIXIR!','#ff80ff');break;
+    case'p_elixir':P.st=stMax();P.winded=0;S.hp=S.maxHp;sfx('secret');fl('ELIXIR!','#ff80ff');break;
   case's_fire':G.flash=14;G.flashC=null;sfx('fire');sfx('boom');for(let i=0;i<60;i++)part(R()*PW,R()*PH,pick(['#ff5020','#ffb040','#ffe060']),(R()-0.5),-1-R(),30,3,0);
     for(const e of G.ents.slice())if(!e.dead&&!e.invuln)hitEnemy(e,e.boss||e.champ?3:4,ecx(e),ecy(e)-10);for(let i=0;i<176;i++)if(G.room.t[i]===BU)setTile(i%16,i>>4,GR);fl('INFERNO!','#ff7a2f');break;
   case's_ice':G.ents.forEach(e=>{if(!e.dead&&!e.invuln)e.frozen=e.boss||e.champ?90:480});G.flash=10;G.flashC='#a0e8ff';sfx('ice');fl('DEEP FREEZE','#a0e8ff');break;
-  case's_storm':for(const e of G.ents.slice())if(!e.dead&&!e.invuln&&!e.spawn){G.bolts.push({x:ecx(e),y:ecy(e),t:16});hitEnemy(e,3,ecx(e),ecy(e)-20);if(!e.dead&&!e.boss)e.stun=60}sfx('zap');G.flash=8;fl('STORM!','#ffe060');break;
   case's_return':fadeTo(()=>{G.lastArea=null;const rm=genScreen(START[0],START[1]);setRoom(rm);const f=findSafe(rm);P.x=f[0];P.y=f[1];P.dir=2;onEnter()});sfx('secret');break;
   case's_sight':G.bf.sight=7200;let op=0;for(let i=0;i<176;i++)if(G.room.t[i]===CR){setTile(i%16,i>>4,CV);if(G.room.key&&!S.opened.includes(G.room.key))S.opened.push(G.room.key);op=1}sfx('secret');fl(op?'A HIDDEN CAVE!':'YOUR EYES OPEN','#c060ff');break}}
 function eatShroom(t){const M=SHROOMS[t],b=G.bf,fl=(s,c)=>G.floats.push({x:P.x+8,y:P.y-8,s,t:70,c:c||'#ffe0b0'});sfx('heart');puff(P.x+8,P.y+8,M.cap==='rainbow'?'#ff80ff':M.cap,12,1.5);
   switch(t){
   case'red':S.hp=Math.min(S.maxHp,S.hp+6);fl('+3 HEARTS','#ff6070');break;
   case'swift':b.swift=1200;fl('SWIFT!','#80c0ff');break;
-  case'iron':b.iron=1200;fl('POWER UP!','#ff9040');break;
+  case'magnet':b.magnet=1800;fl('MAGNETIC!','#c0c0d0');break;
   case'giant':b.giant=900;fl('GIANT!','#c080ff');G.shake=8;sfx('roar');break;
   case'bubble':b.bubble=3;fl('BUBBLE x3','#7fffd4');break;
-  case'boom':{const d=DIRS[P.dir];G.bombs.push({x:P.x+4+d[0]*16,y:P.y+6+d[1]*16,t:60,big:1});fl('RUN!','#ff4020');break}
-  case'frost':G.ents.forEach(e=>{if(!e.dead&&!e.invuln)e.frozen=e.boss||e.champ?70:300});sfx('ice');G.flash=10;G.flashC='#a0e8ff';fl('FREEZE!','#a0e8ff');break;
+  case'boom':explode(P.x+8,P.y+10,1);fl('KABOOM!','#ff4020');break;
+  case'frost':b.frostAura=1200;sfx('ice');G.flash=6;G.flashC='#a0e8ff';fl('ICY AURA!','#a0e8ff');break;
   case'gold':{const g=5+ri(46);S.gems=Math.min(999,S.gems+g);sfx('gem');fl('+'+g+' GEMS','#ffe060');break}
   case'spore':G.ents.forEach(e=>{if(!e.dead&&!e.invuln&&!e.boss)e.stun=e.champ?90:240});for(let i=0;i<40;i++)part(R()*256,R()*176,'#e0d040',(R()-0.5),(R()-0.5),40,2,0);fl('SPORES!','#e0d040');break;
   case'ghost':b.ghost=600;fl('GHOSTLY...','#e0e0ff');break;
-  case'jester':{const r=pick(['red','swift','iron','giant','ghost','gold','tiny','flip','rainbow','nothing','spore']);
+  case'jester':{const r=pick(['red','swift','magnet','giant','ghost','gold','tiny','flip','rainbow','nothing','spore']);
     if(r==='tiny'){b.tiny=600;fl('TINY!','#ff80ff')}else if(r==='flip'){b.flip=420;fl('!DNUORA DENRUT','#ff80ff')}else if(r==='rainbow'){b.rainbow=600;fl('WHOA...','#ff80ff')}else if(r==='nothing'){fl('Nothing. You feel judged.','#ff80ff')}else{eatShroom(r)}break}}}
-function collectShroom(pk){const t=pk.mt,M=SHROOMS[t];const first=!S.seen[t];S.seen[t]=1;
-  if(M.bag){S.bag[t]=Math.min(9,(S.bag[t]||0)+1);sfx('key');G.floats.push({x:pk.x+4,y:pk.y-6,s:'+'+M.n,t:60,c:'#ffffff'});if(!S.sel)S.sel='m_'+t;if(first)say('You found a '+M.n+'! '+M.d+'. It went into your pouch. Switch to it with Q/E and use it like an item.')}
-  else{if(first)say('A '+M.n+'! '+M.d+'.');eatShroom(t)}save()}
+// Magnet Cap pulls loose loot to Wren; Frost Cap freezes foes that come close
+function shroomAuras(){const px0=P.x+8,py0=P.y+10;if(G.bf.magnet>0)for(const pk of G.picks){if(pk.dead||pk.carry||pk.kind==='discdrop')continue;const dx=px0-(pk.x+4),dy=py0-(pk.y+4),d=Math.hypot(dx,dy);if(d<TUNE.shroom.magnet&&d>2){pk.x+=dx/d*2;pk.y+=dy/d*2}}
+  if(G.bf.frostAura>0){for(const e of G.ents)if(!e.dead&&!e.invuln&&!e.frozen&&Math.hypot(ecx(e)-px0,ecy(e)-py0)<TUNE.shroom.frostR){e.frozen=e.boss||e.champ?50:180;puff(ecx(e),ecy(e),'#a0e8ff',6,1)}if(G.t%8===0)part(px0+(R()-0.5)*20,py0+(R()-0.5)*16,'#e0f8ff',0,-0.3,20,1,0)}}
+function collectShroom(pk){const t=pk.mt,M=SHROOMS[t];const first=!S.seen[t];S.seen[t]=1;if(first)say('A '+M.n+'! '+M.d+'.');eatShroom(t);save()}
 // ---- warp ----
 function openWarp(){const o=[{n:'EMBERGLEN (START)',x:START[0],y:START[1]}];for(const h of HOLES){if(!S.visited.includes(h.key))continue;const [x,y]=h.key.split(',').map(Number);o.push({n:'HOLE '+h.n+(S.shards.includes(HD0+h.n)?' *':''),x,y})}{const k=CEN[NDUN][1]+','+CEN[NDUN][2];if(S.visited.includes(k))o.push({n:DUN[NDUN].n.toUpperCase(),x:CEN[NDUN][1],y:CEN[NDUN][2],d:NDUN})}G.warp={o,i:0};G.mode='warp';sfx('secret')}
 function updWarp(){const w=G.warp;if(IN.pu)w.i=(w.i+w.o.length-1)%w.o.length;if(IN.pd)w.i=(w.i+1)%w.o.length;if(IN.pu||IN.pd)sfx('sel');if(IN.pb||IN.pst){G.mode='play';return}
@@ -1985,7 +1986,6 @@ function updSmart(){G.smart=null;if(G.mode!=='play'||G.duel||P.z>0||!TUNE.smart.
     const k=smartFor(v,c,w),ranged=v===TH||v===OS||v===EY;if(k&&(i===1||ranged)){if(k!==S.sel)G.smart={k,c,w};return}if(!WALK.has(v)&&!ranged)break}}
 function drawSmart(){const m=G.smart;if(!m)return;const bob=Math.round(Math.sin(G.t*0.15)*1.5),X=m.c*16,Y=m.w*16-17+bob;px(ctx,'#0a0610',X-1,Y-1,18,18);px(ctx,'#ffffff',X-1,Y-1,18,1);px(ctx,'#ffffff',X-1,Y+16,18,1);px(ctx,'#ffffff',X-1,Y-1,1,18);px(ctx,'#ffffff',X+16,Y-1,1,18);drawIcon(m.k,X,Y,1)}
 function useItem(kk){const k=kk||S.sel;if(!k)return;const d=DIRS[P.dir],x=P.x+8,y=P.y+10;
-  if(k.startsWith('m_')){const t=k.slice(2);if((S.bag[t]||0)<=0){cycleItem(1);return}S.bag[t]--;eatShroom(t);P.icd=20;if(S.bag[t]<=0){cycleItem(1);if(S.sel===k)S.sel=usable()[0]||null}save();return}
   if(CONS[k]){if((S.inv[k]||0)<=0){cycleItem(1);return}if(k==='s_return'&&(G.duel||G.bossDie)){sfx('tink');return}S.inv[k]--;useCons(k);P.icd=24;if(S.inv[k]<=0){cycleItem(1);if(S.sel===k)S.sel=usable()[0]||null}save();return}
   if(k.startsWith('disc_')){const D=ITEMS[k];if(G.discOut){sfx('tink');G.floats.push({x:P.x+8,y:P.y-4,s:'DISC IS OUT',t:40,c:'#ffe060'});return}let vx=IN.x,vy=IN.y;if(!vx&&!vy){vx=d[0];vy=d[1]}const l=Math.hypot(vx,vy);
     G.shots.push({kind:'disc',bounce:D.bounce||0,dk:k,x,y,ox:x,oy:y,vx:vx/l*D.sp,vy:vy/l*D.sp,r:4,from:'p',t:0,maxT:D.t,fade:D.fade,dmg:D.dmg*(G.bf.iron>0?2:1),pierce:D.pierce||0,glow:D.glow,hit:new Set(),life:999,z:0,col:D.col});G.discOut=1;sfx('chak');P.icd=14;return}
@@ -2011,7 +2011,7 @@ function useItem(kk){const k=kk||S.sel;if(!k)return;const d=DIRS[P.dir],x=P.x+8,
 const stMax=()=>100;
 function stOk(){return!P.winded&&P.st>0}
 function stTired(){if(G.t-(G.tiredT||-99)>40){G.tiredT=G.t;G.floats.push({x:P.x+8,y:P.y-6,s:'TOO TIRED',t:36,c:'#ffb060'});sfx('tink')}}
-function stSpend(n){P.st-=n;P.stCd=36;if(P.st<=0){P.st=0;P.winded=1;P.stCd=50;P.running=0;G.floats.push({x:P.x+8,y:P.y-6,s:'WINDED!',t:50,c:'#ff8060'})}}
+function stSpend(n){if(G.bf.vigor>0)return;P.st-=n;P.stCd=36;if(P.st<=0){P.st=0;P.winded=1;P.stCd=50;P.running=0;G.floats.push({x:P.x+8,y:P.y-6,s:'WINDED!',t:50,c:'#ff8060'})}}
 function stTick(){const mx=stMax();if(!(P.st>=0))P.st=mx;if(P.st>mx)P.st=mx;if(P.stCd>0)P.stCd--;else if(P.st<mx)P.st=Math.min(mx,P.st+(P.winded?TUNE.stamina.regenWinded:TUNE.stamina.regen));if(P.winded){if(P.st>=mx*0.4)P.winded=0;else if(G.t%14===0)part(P.x+12,P.y+2,'#a0d0ff',0.3,-0.6,16,2,0.05)}}
 // ---- goo: sticky white slicks left by Marebears ----
 function gooAt(x,y,big){if(!G.slicks)G.slicks=[];if(G.slicks.length>=30)G.slicks.shift();const r=big?TUNE.goo.big:TUNE.goo.small,b=[];for(let i=0;i<(big?5:2);i++)b.push([(R()-0.5)*r*1.4,(R()-0.5)*r*0.7,2+R()*(big?3:2)]);G.slicks.push({x,y,r,t:big?1500:700,m:big?1500:700,b,bub:[],big});if(big){for(let i=0;i<14;i++)part(x,y-4,pick(['#f4f2e4','#e8e4c8','#d8d4a0']),(R()-0.5)*3,-1-R()*2,26,2,0.15);sfx('land')}}
@@ -2059,7 +2059,8 @@ function land(){P.airRun=0;sfx('land');for(let i=0;i<5;i++)part(P.x+8,P.y+15,'#d
 function hurtPlayer(d,fx,fy){if(P.inv>0||P.roll>0||G.mode!=='play'||G.bossDie||G.bf.ghost>0)return;if(G.duel&&G.duel.phase!=='fight')return;if(G.bf.bubble>0){G.bf.bubble--;P.inv=40;sfx('tink');G.floats.push({x:P.x+8,y:P.y-4,s:'POP',t:30,c:'#7fffd4'});return}
   G.hurtT=G.t;G.fightHurt=(G.fightHurt||0)+1;if(S&&S.swx)S.swx=Math.max(0,S.swx-SW.xp.hurt);if(S.items.aegis)d=Math.max(1,Math.ceil(d/2));if(S.items.oremail)d=Math.max(1,d-1);if(G.bf.stone>0)d=Math.max(1,Math.ceil(d/2));S.hp-=d;P.inv=90;sfx('hurt');G.shake=Math.max(G.shake,6);G.combo=0;
   const a=Math.atan2(P.y+11-fy,P.x+8-fx);P.kbx=Math.cos(a)*2.5;P.kby=Math.sin(a)*2.5;P.kbT=7;P.atk=0;P.spin=0;P.charge=0;P.atkHeld=0;if(G.bf.giant>0||G.bf.stone>0){P.kbT=0}
-  if(S.hp<=0){if(G.duel){S.hp=2;G.duel.phase='lost';G.duel.t=0;play(null);sfx('hurt');return}if(S.relics.feather&&!S.featherUsed){S.featherUsed=1;S.hp=Math.max(2,Math.floor(S.maxHp/4)*2);P.inv=150;puff(P.x+8,P.y+8,'#ff9a40',24,2.5);puff(P.x+8,P.y+8,'#ffe060',16,1.5);G.floats.push({x:P.x+8,y:P.y-8,s:'REBORN!',t:90,c:'#ffb040'});sfx('secret');save();return}S.hp=0;die()}}
+  if(S.hp<=0){if(G.duel){S.hp=2;G.duel.phase='lost';G.duel.t=0;play(null);sfx('hurt');return}if(S.relics.feather&&!S.featherUsed){S.featherUsed=1;S.hp=Math.max(2,Math.floor(S.maxHp/4)*2);P.inv=150;puff(P.x+8,P.y+8,'#ff9a40',24,2.5);puff(P.x+8,P.y+8,'#ffe060',16,1.5);G.floats.push({x:P.x+8,y:P.y-8,s:'REBORN!',t:90,c:'#ffb040'});sfx('secret');save();return}
+    if((S.inv.p_elixir||0)>0){S.inv.p_elixir--;S.hp=S.maxHp;P.st=stMax();P.winded=0;P.inv=150;puff(P.x+8,P.y+8,'#ff80ff',24,2.5);G.floats.push({x:P.x+8,y:P.y-8,s:'THE ELIXIR SAVES YOU!',t:100,c:'#ff80ff'});sfx('secret');if(S.sel==='p_elixir'&&!S.inv.p_elixir)S.sel=usable()[0]||null;save();return}S.hp=0;die()}}
 function die(){G.mode='dying';G.dieT=100;play(null);jingle('over_',null);S.deaths++}
 function respawn(){S.hp=S.maxHp;P.inv=90;P.st=100;P.winded=0;P.kbT=0;G.bf={};
   if(G.room.kind==='dun'){G.dg=(G.dn>=20&&G.dn<HD0?genSide:genDungeon)(G.dn);const st=G.dg.start;st.t=dunTiles(st);setRoom(st);P.x=112;P.y=124;P.dir=0;onEnter()}
@@ -2133,7 +2134,7 @@ function collect(pk){const d=G.dn;
 function cavReward(pk){const c=pk.content;if(!S.cavr.includes(pk.cav))S.cavr.push(pk.cav);rareGive(TUNE.golf.rareCav[pk.cav]);
   if(c==='heartc'){S.maxHp=Math.min(32,S.maxHp+2);S.hp=S.maxHp;giveItem('heartc','HEART CONTAINER! Your life grows by one heart.')}
   else if(c==='geode'){S.gems=Math.min(999,S.gems+150);giveItem('geode','A GEODE packed with gems! +150 GEMS')}
-  else if(c==='stash'){S.bag.giant=Math.min(9,(S.bag.giant||0)+2);S.bag.boom=Math.min(9,(S.bag.boom||0)+2);S.bag.frost=Math.min(9,(S.bag.frost||0)+1);giveItem('stash','A STASH of rare mushrooms! Giant, Boom and Red Caps.')}
+  else if(c==='stash'){S.inv.p_heal=Math.min(9,(S.inv.p_heal||0)+2);S.inv.p_power=Math.min(9,(S.inv.p_power||0)+1);giveItem('stash','A STASH! Two Health Potions and a Power Potion.')}
   else if(c==='elix3'){S.inv.p_elixir=Math.min(9,(S.inv.p_elixir||0)+3);giveItem('p_elixir','THREE ELIXIRS, sealed in wax!')}
   else{ITEMS[c].give();giveItem(c,ITEMS[c].msg)}save()}
 function openChest(pk){if(pk.cav!==undefined){sfx('door');puff(pk.x+7,pk.y+6,'#ffe060',12,1.6);cavReward(pk);return}sfx('door');const c=pk.content;
@@ -2227,7 +2228,7 @@ function drawQBar(){px(ctx,'#000',0,QB,W,H-QB);if(!S)return;const own=usable(),o
   if(si>=0){const tx=x0+(si-o)*sw-1;G.qbX=G.qbX==null||Math.abs(G.qbX-tx)>sw*3?tx:G.qbX+(tx-G.qbX)*0.5;const cx=Math.round(G.qbX),c=open?'#ffd060':'#ff7a2f';
     px(ctx,c,cx,y-1,18,1);px(ctx,c,cx,y+16,18,1);px(ctx,c,cx,y-1,1,18);px(ctx,c,cx+17,y-1,1,18)}
   if(!open)return;px(ctx,'rgba(8,4,14,0.35)',0,HUD,PW,PH);
-  const [nm,ds]=itemInfo(S.sel),cnt=S.sel.startsWith('m_')?S.bag[S.sel.slice(2)]:CONS[S.sel]?S.inv[S.sel]:0,lines=wrapT(ds,24).slice(0,3),hint='ARROWS PICK  LET GO: EQUIP',
+  const [nm,ds]=itemInfo(S.sel),cnt=CONS[S.sel]?S.inv[S.sel]:0,lines=wrapT(ds,24).slice(0,3),hint='ARROWS PICK  LET GO: EQUIP',
     head=nm+(cnt?' x'+cnt:''),bw=Math.max(head.length,hint.length,...lines.map(l=>l.length))*8+12,bh=30+lines.length*10,bx=clamp(x0+(si-o)*sw+8-bw/2,2,W-2-bw),by=QB-4-bh;
   px(ctx,'#ff7a2f',bx,by,bw,bh);px(ctx,'#140c1c',bx+1,by+1,bw-2,bh-2);txt(head,bx+6,by+5,'#ffe0b0');
   lines.forEach((l,i)=>txt(l,bx+6,by+16+i*10,'#a99db2'));txt(hint,bx+6,by+bh-12,'#7fffd4')}
@@ -2253,7 +2254,7 @@ function updatePlay(){updTraps();
   S.time+=1/60;
   for(const k in G.bf)if(k!=='bubble'&&G.bf[k]>0)G.bf[k]--;if(G.flash>0)G.flash--;
   updPuzzle();if(G.glowT>0)G.glowT--;if(G.cardPending&&--G.cardPending.t<=0&&G.mode==='play'){openCard(G.cardPending.n);G.cardPending=null;return}
-  if(G.bf.vigor>0&&G.t%120===0&&S.hp<S.maxHp)S.hp++;if(G.reveal>0)G.reveal--;for(const b of G.bolts)b.t--;G.bolts=G.bolts.filter(b=>b.t>0);
+if(G.reveal>0)G.reveal--;shroomAuras();for(const b of G.bolts)b.t--;G.bolts=G.bolts.filter(b=>b.t>0);
   if(G.heartQ&&G.mode==='play'){const m=G.heartQ;G.heartQ=null;giveHeart(m);return}
   if(G.replayQ&&!G.sceneQ&&!G.heartQ&&!G.rivalQ&&G.mode==='play'){const n=G.replayQ;G.replayQ=0;replayOffer(n);return}
   if(G.rivalQ&&!G.sceneQ&&!G.heartQ&&G.mode==='play'){const i=G.rivalQ-1;G.rivalQ=0;rivalOffer(i);return}
@@ -2545,7 +2546,7 @@ function drawDuelHUD(){const D=G.duel,ch=G.ents.find(e=>e.champ);px(ctx,'rgba(0,
   if(D.phase==='ready'){if(D.t<50)big(D.dojo!==undefined?'DOJO DUEL':D.type==='marebear'?(S.mareHearts>0?'WIN YOUR HEART BACK!':'A MAREBEAR IS SMITTEN!'):'A CHAMPION APPEARS!'.slice(0,Math.floor(D.t/2)),'#ff6040');else if(D.t<90)big(CHAMPS[D.type].n,'#ffe0b0');else big('FIGHT!','#ffe060')}
   if(D.phase==='ko')big('K.O.!','#ffe060');if(D.phase==='lost')big(D.lovelost?'SMITTEN...':'DEFEATED...',D.lovelost?'#ff80c0':'#ff4040');
   if(D.type==='marebear'){const l=Math.round(D.love||0);px(ctx,'rgba(0,0,0,0.7)',96,16,64,9);txt('LOVE',99,17,'#ff80c0');px(ctx,'#000',122,18,35,5);px(ctx,'#3a1028',123,19,33,3);px(ctx,l>70&&(G.t>>3)%2?'#ffffff':'#ff5aa0',123,19,Math.round(33*l/100),3)}}
-function drawBuffs(){if(G.room&&(G.mode==='play'||G.mode==='hold')){const mx=stMax();if(P.st<mx-0.5){const w=14,f=Math.round(w*P.st/mx),x=Math.round(P.x+1),y=Math.round(P.y-6-(P.z||0));px(ctx,'#000',x-1,y-1,w+2,4);px(ctx,P.winded?((G.t>>3)%2?'#ff5040':'#a03020'):P.st>100?'#f4f4ec':'#60d860',x,y,f,2)}}if(S.relics.echo&&S.echoLeft>0){relicIcon('echo',3,PH-44);txt(''+S.echoLeft,20,PH-40,'#7fffd4')}let i=0;for(const [k,c,m] of [['swift','#3070ff',1200],['iron','#ff8030',1200],['giant','#9040c0',900],['ghost','#e8e8f8',600],['tiny','#ff80ff',600],['flip','#ff80ff',420],['rainbow','#ff80ff',600],['chill','#80d0ff',150],['sticky','#e8e4c8',30]]){const v=G.bf[k];if(v>0){const y=PH-8-i*6;px(ctx,'#000',4,y,34,4);px(ctx,c,5,y+1,Math.round(32*v/m),2);i++}}}
+function drawBuffs(){if(G.room&&(G.mode==='play'||G.mode==='hold')){const mx=stMax();if(P.st<mx-0.5){const w=14,f=Math.round(w*P.st/mx),x=Math.round(P.x+1),y=Math.round(P.y-6-(P.z||0));px(ctx,'#000',x-1,y-1,w+2,4);px(ctx,P.winded?((G.t>>3)%2?'#ff5040':'#a03020'):P.st>100?'#f4f4ec':'#60d860',x,y,f,2)}}if(S.relics.echo&&S.echoLeft>0){relicIcon('echo',3,PH-44);txt(''+S.echoLeft,20,PH-40,'#7fffd4')}let i=0;for(const [k,c,m] of [['swift','#3070ff',1200],['iron','#ff8030',2400],['magnet','#c0c0d0',1800],['frostAura','#a0e8ff',1200],['vigor','#40e060',1800],['giant','#9040c0',900],['ghost','#e8e8f8',600],['tiny','#ff80ff',600],['flip','#ff80ff',420],['rainbow','#ff80ff',600],['chill','#80d0ff',150],['sticky','#e8e4c8',30]]){const v=G.bf[k];if(v>0){const y=PH-8-i*6;px(ctx,'#000',4,y,34,4);px(ctx,c,5,y+1,Math.round(32*v/m),2);i++}}}
 function drawWarp(){const w=G.warp;px(ctx,'rgba(8,10,24,0.94)',20,10,216,156);txt('WIND WHISTLE: WARP TO',128,18,'#a0e0ff','center');const st=Math.max(0,Math.min(w.i-5,w.o.length-11));w.o.slice(st,st+11).forEach((o,j)=>{const i=st+j;txt(o.n,40,36+j*11,i===w.i?'#ffffff':'#7a8aaa');if(i===w.i)txt('>',28,36+j*11,'#7fffd4')})}
 function drawDialog(){const d=G.dlg,top=P.y>80,by=top?6:PH-64;px(ctx,'#000',6,by,244,58);ctx.strokeStyle='#ff7a2f';ctx.lineWidth=2;ctx.strokeRect(7,by+1,242,56);
   const lines=d.pages[d.pi];let n=Math.floor(d.ch);for(let i=0;i<lines.length;i++){const s=lines[i].slice(0,Math.max(0,n));n-=lines[i].length;txt(s,14,by+8+i*12,'#ffffff')}

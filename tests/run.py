@@ -354,6 +354,15 @@ fresh();go(18,23);Q.G.slicks=[];Q.gooAt(100,100,1);step(Q.G.slicks[0].r<=8,'a bi
  Q.S.items.pick=0;Q.S.items.bombs=1;Q.S.bombs=3;Q.setTile(c,w,Q.CR);T(2);step(Q.G.smart&&Q.G.smart.k==='bombs','no Pick-Shovel: a cracked wall picks bombs');Q.S.bombs=0;T(2);step(!Q.G.smart,'with no bombs left, nothing is suggested');
  Q.S.items.flame=1;Q.setTile(c,w,Q.GR);Q.setTile(c,w-2,Q.TH);T(2);step(Q.G.smart&&Q.G.smart.k==='flame','thorns a few tiles ahead pick the Flame Rod');
  Q.S.sel='flame';T(2);step(!Q.G.smart,'no hint when the right tool is already selected');Q.setTile(c,w-2,Q.GR);Q.S.sel='bow'}
+// consumables: every mushroom acts on pickup; each potion, scroll and mushroom does its own job
+{step(Object.values(Q.SHROOMS).every(m=>!m.bag)&&!Q.INV.some(k=>k.startsWith('m_')),'no mushroom goes in a pouch');step(!Q.CONS.s_storm&&!Q.SHROOMS.iron,'the Storm Scroll and Iron Cap are gone (they doubled Fire/Spore and Power)');
+ fresh();go(18,23);Q.P.x=112;Q.P.y=100;Q.G.ents=[];Q.G.mode='play';Q.G.dlg=null;const at=t=>{Q.collectShroom({mt:t,x:Q.P.x,y:Q.P.y});Q.G.mode='play';Q.G.dlg=null};
+ at('giant');step(Q.G.bf.giant>0,'a Giant Cap acts the moment it is picked up');
+ const e=Q.makeEnemy('skeleton',Q.P.x+30,Q.P.y,1);e.spawn=0;Q.G.ents=[e];const hp0=Q.S.hp,ehp=e.hp;at('boom');step(Q.S.hp===hp0&&(e.dead||e.hp<ehp),'a Boom Cap blasts around Wren without hurting him');
+ const e2=Q.makeEnemy('skeleton',Q.P.x+60,Q.P.y,1);e2.spawn=0;Q.G.ents=[e2];at('frost');step(Q.G.bf.frostAura>0&&!e2.frozen,'a Frost Cap gives an aura, not a room freeze');Q.G.hitstop=0;e2.x=Q.P.x+10;e2.y=Q.P.y;T(2);step(e2.frozen>0,'a foe that comes close freezes');
+ Q.G.ents=[];Q.G.picks=[{kind:'gem',x:Q.P.x+70,y:Q.P.y,z:0,vz:0,t:600}];at('magnet');const g0=Q.G.picks[0].x;T(10);step(Q.G.picks.length===0||Q.G.picks[0].x<g0,'a Magnet Cap pulls loot in');
+ Q.G.bf={};Q.P.st=50;Q.S.inv.p_vigor=1;Q.useCons('p_vigor');const hpv=Q.S.hp;Q.stSpend(30);step(Q.P.st>=99&&Q.G.bf.vigor>0,'a Vigor Potion gives endless stamina');
+ Q.G.bf={};Q.S.hp=1;Q.S.inv.p_elixir=1;Q.S.relics.feather=0;Q.P.inv=0;Q.hurtPlayer(4,Q.P.x,Q.P.y);step(Q.S.hp===Q.S.maxHp&&Q.S.inv.p_elixir===0&&Q.G.mode==='play','an Elixir in the pack saves Wren once when he falls')}
 // three save slots: each keeps its own game; the title loads the one you pick; erase empties it
 fresh();for(let i=0;i<3;i++)Q.eraseSave(i);Q.G.slot=1;Q.S.gems=111;Q.save();Q.G.slot=2;Q.S.gems=222;Q.save();
 step(!Q.slotInfo(0)&&Q.loadSave(1).gems===111&&Q.loadSave(2).gems===222,'two slots keep their own games and the third stays empty');
@@ -368,7 +377,7 @@ return {checks:n,bad};"""
 LAYOUT = PRE + r"""
 const res=[];const shot=(name,setup)=>{try{fresh();setup();Q.G.floats=[];Q.G.banner=null;const t0=Q.G.t,ov=new Set(),off=new Set();let n=0;for(let k=0;k<48;k+=4){Q.G.t=t0+k;const L=window.__frameText();n=Math.max(n,L.length);window.__overlaps(L).forEach(x=>ov.add(x+' @t+'+k));window.__offscreen(L).forEach(x=>off.add(x+' @t+'+k))}Q.G.t=t0;res.push({name,n,ov:[...ov],off:[...off]})}catch(e){res.push({name,n:0,ov:['THREW '+e.message],off:[]})}};
 const worst=()=>{const S=Q.S;S.maxHp=32;S.hp=31;S.gems=999;S.bombs=99;S.swl=30;S.swx=0;S.hpc=3;S.deaths=123;S.secrets=['a','b','c','d','e','f','g','h','i','j','k','l','m','n','o'];S.shards=[];for(let n=1;n<=27;n++)S.shards.push(Q.HD0+n);
-  for(const k in Q.ITEMS)S.items[k]=1;for(const k of Q.CONSK)S.inv[k]=9;for(const k of ['giant','boom','frost'])S.bag[k]=9;for(const hh of Q.HOLES)S.bk[hh.key]={s:hh.par+3,o:hh.n};S.aces=12;S.putts=99};
+  for(const k in Q.ITEMS)S.items[k]=1;for(const k of Q.CONSK)S.inv[k]=9;for(const hh of Q.HOLES)S.bk[hh.key]={s:hh.par+3,o:hh.n};S.aces=12;S.putts=99};
 for(const [x,y] of [[18,23],[0,0],[35,23],[35,0]])shot('overworld HUD '+x+','+y,()=>{worst();go(x,y)});
 shot('hole 27 dungeon HUD',()=>{worst();Q.enterDungeon(Q.HD0+27);T(60);Q.G.mode='play'});
 shot('throne HUD',()=>{worst();Q.enterDungeon(Q.NDUN);T(60);Q.G.mode='play'});
