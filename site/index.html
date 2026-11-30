@@ -137,7 +137,8 @@ const TUNE={
   shroom:{magnet:96,frostR:22},                // Magnet Cap pull radius; Frost Cap freeze radius (px)
   smart:{on:1,reach:4,foeClear:64},           // ...and it stands down when a foe is this close (px), so fights use the selected item                        // smart tool: on/off, and how many tiles ahead a ranged target (thorns, obsidian, crystal eye) counts
   lenny:{trail:26,cameo:200,critWind:0.08},  // trail px; frames he stays when he jogs in while put away; while away he still calls out wind this strong (and weather at the tee)                             // how far behind Wren Lenny walks (px), so A in front of Wren doesn't talk to him
-  golf:{foot:{speed:0.024,speedPerHole:0.012,zone:0.3,zoneMin:0.14,shrink:0.006,over:1.15,offBalance:0.85}, // stance: foot speed (faster on later holes), green zone width (narrower later), off-balance power
+  // holes keep growing: from hole 5 each hole adds grow3/grow4 x the best disc's reach; par 4s get likelier along the course
+  golf:{grow3:0.011,grow4:0.014,par4Base:0.12,par4PerHole:0.012,foot:{speed:0.024,speedPerHole:0.012,zone:0.3,zoneMin:0.14,shrink:0.006,over:1.15,offBalance:0.85}, // stance: foot speed (faster on later holes), green zone width (narrower later), off-balance power
         maxThrow:210,puttFt:30,par3Reach:1.33,par4Reach:2.09,powerSpeed:0.03,releaseSpeed:0.06,releaseAim:0.28,releaseCurve:0.35,
         puttZone:0.22,puttZonePerFt:0.0055,puttZoneMin:0.05,puttSpeed:0.02,puttSpeedPerFt:0.0008,failsPerHeart:3,heartsPerHole:1,
         // max = longest throw in ft, cv = how much the shape bends, wind = wind drift, turn = extra right turn, ric = glances off trees
@@ -526,7 +527,7 @@ const NHOLE=27,HOLES=[],HOLEOF={};
   while(left.length){const l=tour.at(-1);let bi=0;for(let i=1;i<left.length;i++)if(md(l,left[i])<md(l,left[bi]))bi=i;tour.push(left.splice(bi,1)[0])}tour.push(end);
   for(let pass=0,imp=1;imp&&pass<60;pass++){imp=0;for(let i=1;i<tour.length-2;i++)for(let j=i+1;j<tour.length-1;j++){const a=tour[i-1],b=tour.at(i),c=tour.at(j),d=tour.at(j+1);
     const before=md(a,b)+md(c,d),after=md(a,c)+md(b,d);if(after<before-0.01){const seg=tour.slice(i,j+1).reverse();tour.splice(i,seg.length,...seg);imp=1}}}
-  tour.forEach((p,i)=>{const k=p[0]+','+p[1],q=h2(p[0],p[1],27),h={key:k,n:i+1,par:i===0?3:q<0.28?4:3,nm:CEN[regMap[p[1]][p[0]]][3],kp:kq[bio(p)].shift()};HOLES.push(h);HOLEOF[k]=h})})();
+  tour.forEach((p,i)=>{const k=p[0]+','+p[1],q=h2(p[0],p[1],27),h={key:k,n:i+1,par:i===0?3:q<TUNE.golf.par4Base+(i+1)*TUNE.golf.par4PerHole?4:3,nm:CEN[regMap[p[1]][p[0]]][3],kp:kq[bio(p)].shift()};HOLES.push(h);HOLEOF[k]=h})})();
 const BASKETS=new Set(HOLES.map(h=>h.key));
 const ARENA=new Set();for(let y=0;y<WH;y++)for(let x=0;x<WW;x++){const k=x+','+y;if(k!==START.join(',')&&!DSCR[k]&&!CAVES[k]&&!BASKETS.has(k)&&regMap[y][x]!==0&&h2(x,y,99)<0.12)ARENA.add(k)}
 const CAVN=['Burrow Hollow','Glimmerdeep','Rootcellar Run','Mole Warren','Echo Grotto','Crystal Vein','Spider Gallery','Sunken Mine','Wisplight Caverns','Gemfall Hollow','Deepdark Passage',"Old King's Mine",'Fungal Depths','Magma Tubes','Frozen Underway','Bonepit Tunnels','The Long Dark'];
@@ -1327,7 +1328,7 @@ function holeBiome(h){if(!h||!h.key)return'meadow';if(!h.bn){const [x,y]=h.key.s
 function holeCourse(h){return COURSES[holeBiome(h)]}
 // Holes are sized to the longest disc a player can have by then (1.33x it for par 3, 2.09x for par 4: 340/500 ft with the Midrange).
 function holeReach(n){let m=TUNE.golf.discs.disc_putt.max;for(const k in TUNE.golf.discAt)if(+k<=n)m=Math.max(m,TUNE.golf.discs[TUNE.golf.discAt[k]].max);return m}
-function golfCourse(h){const r=rng(SEED+h.n*7717),th=holeCourse(h),easy=h.n===1,par=h.par,L=Math.round(62+(par===3?TUNE.golf.par3Reach:TUNE.golf.par4Reach)*holeReach(h.n)),tee={x:128+(r()-0.5)*60,y:L-26},bk={x:easy?128:52+r()*152,y:36},mid=par>=4?{x:r()<0.5?40+r()*30:186+r()*30,y:L*0.52}:null;
+function golfCourse(h){const r=rng(SEED+h.n*7717),th=holeCourse(h),easy=h.n===1,par=h.par,L=Math.round(62+((par===3?TUNE.golf.par3Reach:TUNE.golf.par4Reach)+Math.max(0,h.n-4)*(par===3?TUNE.golf.grow3:TUNE.golf.grow4))*holeReach(h.n)),tee={x:128+(r()-0.5)*60,y:L-26},bk={x:easy?128:52+r()*152,y:36},mid=par>=4?{x:r()<0.5?40+r()*30:186+r()*30,y:L*0.52}:null;
   const path=mid?[tee,mid,bk]:[tee,bk],sd=(p,a,b)=>{const dx=b.x-a.x,dy=b.y-a.y,l=dx*dx+dy*dy,t=clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/l,0,1);return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy)};
   const near=(x,y,m)=>{for(let i=0;i<path.length-1;i++)if(sd({x,y},path[i],path[i+1])<m)return true;return false};
   const trees=[];let g=0;const nt=Math.round(L/15*(0.55+0.45*h.n/27)*(easy?0.45:th.dens));while(trees.length<nt&&g++<600){const x=10+r()*236,y=18+r()*(L-36);if(near(x,y,24)||Math.hypot(x-tee.x,y-tee.y)<30||Math.hypot(x-bk.x,y-bk.y)<30||trees.some(t=>Math.hypot(t.x-x,t.y-y)<17))continue;trees.push({x,y,r:6+r()*3})}
