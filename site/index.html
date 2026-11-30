@@ -792,20 +792,24 @@ function reachFromExits(t,one){const W=i=>WALK.has(t[i]),seen=new Uint8Array(176
 const TEE_GATE=n=>n>=TUNE.tee.obsidianFrom?'obsidian':n>=TUNE.tee.crystalFrom?'crystal':n>=TUNE.tee.emberFrom?'ember':null;
 const GATE_PRE={ember:'e:',crystal:'c:',obsidian:'o:'};
 const reachCut=(t,one)=>reachFromExits(t.map(v=>v===BU||v===CR?GR:v),one);  // bushes and cracked rock can be cleared, so count them as open
+// the crystal eye goes on a side of the ring Wren can stand in front of (top first), so a straight throw wakes it
+function eyeSide(t,c,w,reach){for(const [dx,dy] of DIRS){const oc=c+2*dx,ow=w+2*dy;if(oc<1||oc>14||ow<1||ow>9||!reach[ow*16+oc])continue;t[(w+dy)*16+c+dx]=EY;return true}return false}
 function teeFit(t,key,n){const gate=TEE_GATE(n),seen=reachCut(t),one=reachCut(t,1),cand=[];for(let w=2;w<=8;w++)for(let c=2;c<=13;c++)cand.push([c,w]);
   for(let i=cand.length-1;i>0;i--){const j=Math.floor(h2(i,n,8181+i)*(i+1));[cand[i],cand[j]]=[cand[j],cand[i]]}
   const open=gate&&S&&S.opened&&S.opened.includes(GATE_PRE[gate]+key);
   for(const [c,w] of cand){let ok=true;for(let dw=-1;dw<=1&&ok;dw++)for(let dc=-1;dc<=1;dc++){const i=(w+dw)*16+c+dc;if(!(t[i]===GR||t[i]===FL)||!seen[i]){ok=false;break}}if(!ok)continue;
     if(!gate||open){t[w*16+c]=TE;return{c,w,gate}}
-    const old=t.slice(),gt=gate==='ember'?TH:gate==='crystal'?SG:OS;for(let dw=-1;dw<=1;dw++)for(let dc=-1;dc<=1;dc++)if(dw||dc)t[(w+dw)*16+c+dc]=gt;if(gate==='crystal')t[(w-1)*16+c]=EY;t[w*16+c]=TE;
+    const old=t.slice(),gt=gate==='ember'?TH:gate==='crystal'?SG:OS;for(let dw=-1;dw<=1;dw++)for(let dc=-1;dc<=1;dc++)if(dw||dc)t[(w+dw)*16+c+dc]=gt;t[w*16+c]=TE;
     const after=reachCut(t,1);let keep=true;for(let i=0;i<176&&keep;i++){const ic=i%16,iw=i>>4;if(Math.abs(ic-c)<=1&&Math.abs(iw-w)<=1)continue;if(one[i]&&!after[i])keep=false}
+    if(keep&&gate==='crystal')keep=eyeSide(t,c,w,after);
     if(keep)return{c,w,gate};t.set(old)}
   // no clear 3x3: clear one (only bushes, rock and walls become grass, which never cuts a path), then try the ring there
   const CLR=new Set([GR,FL,BU,CR,RK,WL]);for(const [c,w] of cand){let ok=true;for(let dw=-1;dw<=1&&ok;dw++)for(let dc=-1;dc<=1;dc++)if(!CLR.has(t[(w+dw)*16+c+dc])){ok=false;break}if(!ok)continue;
     const old=t.slice();for(let dw=-1;dw<=1;dw++)for(let dc=-1;dc<=1;dc++)t[(w+dw)*16+c+dc]=GR;const base=reachCut(t,1);if(!base[w*16+c]){t.set(old);continue}
     if(!gate||open){t[w*16+c]=TE;return{c,w,gate}}
-    const gt=gate==='ember'?TH:gate==='crystal'?SG:OS;for(let dw=-1;dw<=1;dw++)for(let dc=-1;dc<=1;dc++)if(dw||dc)t[(w+dw)*16+c+dc]=gt;if(gate==='crystal')t[(w-1)*16+c]=EY;t[w*16+c]=TE;
+    const gt=gate==='ember'?TH:gate==='crystal'?SG:OS;for(let dw=-1;dw<=1;dw++)for(let dc=-1;dc<=1;dc++)if(dw||dc)t[(w+dw)*16+c+dc]=gt;t[w*16+c]=TE;
     const after=reachCut(t,1);let keep=true;for(let i=0;i<176&&keep;i++){const ic=i%16,iw=i>>4;if(Math.abs(ic-c)<=1&&Math.abs(iw-w)<=1)continue;if(base[i]&&!after[i])keep=false}
+    if(keep&&gate==='crystal')keep=eyeSide(t,c,w,after);
     if(keep)return{c,w,gate};t.set(old)}
   for(const [c,w] of cand)if(t[w*16+c]===GR&&seen[w*16+c]){t[w*16+c]=TE;return{c,w,gate:null}}return null}
 function teeOpen(n){return n<=1||S.shards.includes(HD0+n-1)}

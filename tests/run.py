@@ -496,7 +496,55 @@ let frames=0;for(let r=0;r<12;r++){places[r%3]();Q.G.mode='play';Q.G.dlg=null;fo
   if(['dialog','hold'].includes(Q.G.mode)&&f%30===0){Q.G.mode='play';Q.G.dlg=null}if(Q.G.mode==='gameover'||S.hp<=2){S.hp=40;Q.G.mode='play'}if(Q.G.mode==='golf'){Q.G.golf=null;Q.G.mode='play'}}}
 for(const k of keys)K[k]=0;return {checks:frames,bad:[]};"""
 
-SUITES = {'world': WORLD, 'golf': GOLF, 'flows': FLOWS, 'layout': LAYOUT, 'stress': STRESS}
+RUN = PRE + r"""
+// full run: a bot plays from a new game to the King's fall using only what the game hands out.
+// It stands where it would stand, uses the item each gate asks for, opens every chest in each dungeon, beats the keeper and makes par.
+const bad=[],ck=(c,m)=>{if(!c)bad.push(m)};let n=0;const step=(c,m)=>{n++;ck(c,m);return !!c};const log=[];
+const clear=()=>{Q.G.mode='play';Q.G.dlg=null;Q.G.banner=null;Q.G.fade=null;Q.G.hitstop=0;Q.G.ents=Q.G.ents.filter(e=>e.boss);Q.P.inv=0;Q.G.lastDuelT=1e12;Q.G.duelPending=0;for(const k of ['sceneQ','heartQ','replayQ','rivalQ','cardPending'])Q.G[k]=null};
+const drain=()=>{for(let i=0;i<60;i++){if(Q.G.mode==='scene'){K.Enter=1;T(1);K.Enter=0;T(2)}else if(['dialog','hold','fade'].includes(Q.G.mode))adv();else if(Q.G.sceneQ||Q.G.heartQ||Q.G.replayQ||Q.G.rivalQ)T(1);else break}};
+const NEED={ember:'flame',crystal:'disc_crystal',obsidian:'flame'};
+// opening: practice hole, then the groundskeeper's cave on the start screen
+Q.newGame();Q.G.scene=null;clear();Q.P.x=112;Q.P.y=120;Q.onEnter();clear();
+if(onTee())for(let i=0;i<200&&Q.G.mode!=='golf';i++)T(1);
+if(step(Q.G.golf&&Q.G.golf.tut,'the run starts with the practice hole')){const g=Q.G.golf;g.made=1;g.strokes=2;g.ph='done';g.t=120;K.KeyJ=1;T(1);K.KeyJ=0;T(2);drain()}
+{clear();Q.setRoom(Q.genScreen(Q.START[0],Q.START[1]));Q.onEnter();clear();Q.enterCave(7);for(let i=0;i<80&&Q.G.room.kind!=='cave';i++)T(1);drain();clear();Q.exitCave();for(let i=0;i<80&&Q.G.room.kind!=='over';i++)T(1);drain();clear()}
+step(Q.S.items.sword&&Q.S.items.bow&&Q.S.items.shield,'the groundskeeper hands over sword, shield and bow');
+for(let h=1;h<=27;h++){const H=Q.HOLES[h-1],[hx,hy]=H.key.split(',').map(Number);clear();Q.setRoom(Q.genScreen(hx,hy));Q.P.x=112;Q.P.y=120;Q.onEnter();clear();
+  const tee=Q.G.tee;if(!step(!!tee,'hole '+h+' has a tee'))break;const gate=tee.gate;
+  if(gate){const need=NEED[gate];if(!step(Q.S.items[need]&&(gate!=='obsidian'||Q.S.items.inferno),'hole '+h+' ('+gate+' gate): the '+(gate==='obsidian'?'inferno':need)+' was handed out by an earlier hole'))break;
+    // stand in front of the ring and use the item on it
+    // stand two tiles out from the middle of a side Wren can reach (the eye's side for crystal), face the ring, use the item
+    const R=Q.reachCut(Q.G.room.t);let tried=0;
+    for(let s=0;s<4&&!Q.S.opened.includes(Q.GATE_PRE[gate]+H.key);s++){const [dx,dy]=Q.DIRS[s],sc=tee.c+2*dx,sw=tee.w+2*dy;if(sc<0||sc>15||sw<0||sw>10||!R[sw*16+sc])continue;
+      if(gate==='crystal'&&Q.G.room.t[(tee.w+dy)*16+tee.c+dx]!==Q.EY)continue;tried++;const si=sw*16+sc;if(Q.G.room.t[si]===Q.BU||Q.G.room.t[si]===Q.CR)Q.setTile(sc,sw,Q.GR);Q.P.x=sc*16;Q.P.y=sw*16-4;Q.P.dir=(s+2)%4;Q.P.z=0;Q.S.sel=need;Q.G.discOut=0;Q.G.shots=[];Q.G.ents=[];
+      Q.P.icd=0;Q.G.hitstop=0;Q.G.mode='play';Q.G.dlg=null;Q.useItem(need);const sx0=Q.G.shots.length;let path=[];for(let i=0;i<80;i++){T(1);const sh=Q.G.shots[0];if(sh&&i%6==0)path.push(Math.round(sh.x)+','+Math.round(sh.y))}if(!Q.S.opened.includes(Q.GATE_PRE[gate]+H.key))log.push('h'+h+' s'+s+' at '+Q.P.x+','+Q.P.y+' tee '+tee.c+','+tee.w+' shots '+sx0+' '+path.join(' '));Q.G.discOut=0;Q.G.ents=[]}
+    step(tried,'hole '+h+': Wren can stand in front of the '+gate+' ring');
+    if(!step(Q.S.opened.includes(Q.GATE_PRE[gate]+H.key),'hole '+h+': the '+need+' opens the '+gate+' ring'))break}
+  Q.S.sel=null;clear();if(onTee())waitDun();if(!step(Q.G.room.kind==='dun'&&Q.G.dn===Q.HD0+h,'hole '+h+': the tee drops into its dungeon (mode '+Q.G.mode+')'))break;
+  const dg=Q.G.dg,d=Q.HD0+h;
+  // every room: open what is there (keys, the item, heart container, puzzle prizes once solved)
+  for(const o of dg.list){if(o.boss)continue;o.t=Q.dunTiles(o);Q.setRoom(o);Q.P.x=112;Q.P.y=124;Q.onEnter();clear();Q.G.ents=[];if(o.curve&&Q.G.curveEye)Q.curveSolve();if(o.puz){Q.S.dun[d].hps=1;Q.setRoom(o);Q.onEnter();clear()}
+    Q.roomRewards(o,0);for(const pk of Q.G.picks.filter(p=>p.kind==='chest')){Q.openChest(pk);pk.dead=1;drain();clear()}T(2)}
+  if(Q.DUN[d].item)step(Q.S.dun[d].item===1,'hole '+h+' gives the '+Q.DUN[d].item);
+  const b=dg.boss;b.t=Q.dunTiles(b);Q.setRoom(b);Q.P.x=112;Q.P.y=124;Q.onEnter();clear();T(200);const boss=Q.G.ents.find(e=>e.boss);if(!step(!!boss,'hole '+h+' keeper appears'))break;
+  boss.inv=0;Q.hitEnemy(boss,99999,boss.x,boss.y);for(let i=0;i<300&&Q.G.mode!=='golf';i++){T(1);if(['dialog','hold'].includes(Q.G.mode))adv()}
+  const g=Q.G.golf;if(!step(g&&g.c,'hole '+h+' challenge starts'))break;
+  const da=Q.TUNE.golf.discAt[h];if(da)step(Q.S.items[da],'hole '+h+' keeper drops the '+da);
+  // the bag in hand must reach: the longest disc owned covers the course in par strokes
+  {const mx=Math.max(...g.bag.map(k=>Q.discStat(k).max||0));step(mx*(H.par-1)+Q.PUTT_FT>=g.c.L*0.9,'hole '+h+': the discs handed out so far reach ('+mx+' ft x'+(H.par-1)+' vs '+g.c.L+')')}
+  g.lie={x:g.c.bk.x,y:g.c.bk.y+20};g.strokes=H.par-2;g.ph='land';g.lt=1;T(3);if(g.ph==='putt'){const p=g.pt;T(12);p.x=p.ox;press('KeyJ');T(7);p.y=p.oy;press('KeyJ');T(45)}
+  for(let i=0;i<600&&Q.G.mode==='golf';i++){T(1);if(i%30===0){K.KeyJ=1;T(1);K.KeyJ=0}}drain();
+  if(!step(Q.S.shards.includes(d),'hole '+h+' gives its crown piece'))break;
+  Q.exitDungeon();T(60);drain();clear();log.push(h)}
+step(Q.S.shards.length===27,'all 27 crown pieces ('+Q.S.shards.length+')');
+// the throne: its door opens with 27 pieces; the King falls; the ending plays
+{step(Q.pieces()>=Q.NSH,'the throne door is open');Q.enterDungeon(Q.NDUN);T(60);drain();clear();
+ const b=Q.G.dg.boss;b.t=Q.dunTiles(b);Q.setRoom(b);Q.P.x=112;Q.P.y=124;Q.onEnter();T(3);drain();clear();T(200);drain();clear();const k=Q.G.ents.find(e=>e.boss);
+ if(step(!!k,'the Obsidian King appears')){k.inv=0;for(let i=0;i<20&&!k.dead;i++){k.inv=0;Q.hitEnemy(k,99999,k.x,k.y);T(5)}for(let i=0;i<900&&!['win','scene'].includes(Q.G.mode);i++){T(1);if(['dialog','hold'].includes(Q.G.mode))adv()}
+  for(let i=0;i<40&&Q.G.mode==='scene';i++){K.Enter=1;T(1);K.Enter=0;T(30)}step(Q.G.mode==='win','beating the King wins the game (mode '+Q.G.mode+')')}}
+return {checks:n,bad,info:'holes played: '+log.filter(x=>typeof x==='number').length+(log.some(x=>typeof x!=='number')?' | '+log.filter(x=>typeof x!=='number').join(' | '):'')};"""
+
+SUITES = {'world': WORLD, 'golf': GOLF, 'flows': FLOWS, 'layout': LAYOUT, 'stress': STRESS, 'run': RUN}
 
 async def run(names):
     from playwright.async_api import async_playwright
