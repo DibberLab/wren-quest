@@ -371,6 +371,15 @@ fresh();go(18,23);Q.G.slicks=[];Q.gooAt(100,100,1);step(Q.G.slicks[0].r<=8,'a bi
  fresh();const k=Object.keys(Q.DSCR).find(k=>Q.DSCR[k]!==Q.NDUN),[x,y]=k.split(',').map(Number);go(x,y);Q.P.x=112;Q.P.y=100;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;
  const sh=Q.G.npcs.find(o=>o.shrine);if(step(!!sh,'a sealed ruin has a warp shrine')){Q.S.visited=[Q.HOLES[0].key,Q.HOLES[2].key];Q.S.shards=[1,2,3].map(i=>Q.HD0+i);Q.talkTo(sh);adv();adv();T(2);
   step(Q.G.mode==='warp'&&Q.G.warp.o.some(o=>/NEAR HOLE 4/.test(o.n)),'its rune opens the warp list, with the tee nearest the next hole');Q.G.mode='play'}}
+// fights stay tense: a skeleton takes 2 hits early and 4 late with the sword at its cap; elites from hole 14
+{fresh();Q.S.items.sword=1;const hits=n=>{Q.S.shards=[...Array(n-1)].map((_,i)=>Q.HD0+i+1);Q.S.swl=Q.swCap();const e=Q.makeEnemy('skeleton',0,0,Q.DUN[Q.HD0+n].lvl);return Math.ceil(e.hp/Q.swordDmg())};
+ const h1=hits(1),h14=hits(14),h27=hits(27);step(h1===2&&h14>=3&&h27>=4,'skeleton hits to kill climb: hole 1 '+h1+', hole 14 '+h14+', hole 27 '+h27);
+ Q.S.shards=[];Q.enterDungeon(Q.HD0+20);T(60);adv();Q.G.mode='play';const E=Q.TUNE.elite,c0=E.chance;E.chance=1;Q.G.ents=[];Q.spawnList(['skeleton'],6,5);E.chance=c0;
+ step(Q.G.ents.length>0&&Q.G.ents.every(e=>e.elite),'deep holes can spawn elites');Q.enterDungeon(Q.HD0+5);T(60);adv();Q.G.mode='play';E.chance=1;Q.G.ents=[];Q.spawnList(['skeleton'],4,5);E.chance=c0;step(Q.G.ents.every(e=>!e.elite),'early holes never do');
+ Q.G.ents=[];const mk=k=>{const e=Q.makeEnemy('skeleton',120,60,5);e.spawn=0;e.elite=k;if(k==='tough')e.hp*=2;Q.G.ents.push(e);return e};
+ const sp=mk('split');Q.killEnemy(sp);step(Q.G.ents.filter(e=>!e.dead&&e.noCount).length===2,'a splitting elite leaves two small copies');
+ Q.G.ents=[];const bl=mk('blink');bl.hp=99;const x0=bl.x,y0=bl.y;Q.hitEnemy(bl,1,bl.x,bl.y);step(Math.hypot(bl.x-x0,bl.y-y0)>40,'a blinking elite jumps away when hit');
+ const plain=Q.makeEnemy('skeleton',0,0,5),tg=mk('tough');step(tg.hp===plain.hp*2,'a tough elite has double health');Q.G.ents=[];Q.exitDungeon&&0}
 // three save slots: each keeps its own game; the title loads the one you pick; erase empties it
 fresh();for(let i=0;i<3;i++)Q.eraseSave(i);Q.G.slot=1;Q.S.gems=111;Q.save();Q.G.slot=2;Q.S.gems=222;Q.save();
 step(!Q.slotInfo(0)&&Q.loadSave(1).gems===111&&Q.loadSave(2).gems===222,'two slots keep their own games and the third stays empty');
@@ -396,6 +405,7 @@ shot('quick bar scrolled',()=>{worst();go(18,23);const o=Q.usable();Q.S.sel=o[o.
 shot('quick bar open last',()=>{worst();go(18,23);const o=Q.usable();Q.S.sel=o[o.length-1];Q.G.qb={rep:0};Q.G.mode='qbar'});
 shot('lenny cameo',()=>{worst();Q.S.lenny=1;Q.S.lennyOff=1;go(18,23);Q.G.floats=[];Q.lennyCameo('LENNY: HOLE 27 IS NORTH-WEST');Q.G.floats.push({x:128,y:40,s:'LENNY: NEEDS FLAME ROD, HOLE 3',t:170,c:'#a0d0ff'})});
 shot('smart tool icon',()=>{worst();go(18,23);Q.P.x=112;Q.P.y=40;Q.G.ents=[];Q.S.items.pick=1;Q.S.sel='bow';Q.P.dir=0;Q.setTile(7,1,Q.RK);Q.updSmart()});
+shot('elite foes',()=>{worst();go(18,23);Q.G.ents=[];['tough','split','blink'].forEach((k,i)=>{const e=Q.makeEnemy('skeleton',60+i*50,60,5);e.spawn=0;e.elite=k;Q.G.ents.push(e)});Q.S.seen={}});
 shot('quick bar caddie bell',()=>{worst();Q.S.items.bell=1;go(18,23);Q.S.sel='bell';Q.G.qb={rep:0};Q.G.mode='qbar'});
 shot('quick bar open first',()=>{worst();go(18,23);Q.S.sel=Q.usable()[0];Q.G.qb={rep:0};Q.G.mode='qbar'});
 shot('quick bar open potion',()=>{worst();go(18,23);Q.S.sel='p_stone';Q.G.qb={i:0,rep:0,t:0};Q.G.mode='qbar'});

@@ -115,11 +115,12 @@ canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;width
 const TUNE={
   foes:{max:5,perLevel:1/3,rand:3},            // overworld foes per screen: min(max, floor(level*perLevel)+floor(rand*random))
   spawn:{cavern:0.7,dungeon:0.7,dungeonPerHole:0.012}, // share of each cavern screen's / dungeon room's listed foes that spawn (dungeons +1.2% per hole, so hole 27 fills every slot)
-  holeFoes:{lvlPerHole:0.35},                   // dungeon foe level = 1 + (hole-1)*lvlPerHole: hole 1 level 1, hole 27 level 10 (hp, speed, palette tier, +1 damage from level 8)
+  holeFoes:{lvlPerHole:0.35,hpPerLvl:0.3},
+  elite:{from:14,chance:0.12,perHole:0.01},    // elite foes from hole 14 (or 13 crown pieces outside): 12% of spawns, +1% per hole after                   // dungeon foe level = 1 + (hole-1)*lvlPerHole: hole 1 level 1, hole 27 level 10 (hp, speed, palette tier, +1 damage from level 8)
   goo:{big:8,small:4},                          // Marebear goo slick radius (big when she falls, small drips)
   drops:{cons:0.008,mush:0.015,gem:0.11,gem5:0.14,heart:0.25,bombs:0.32,comboEvery:8}, // dropAt(): cumulative chances per kill
   // foes scale with crown pieces (how far into the world you are), not with your sword, so every level is a real gain
-  sword:{needBase:5,needPerLevel:2,dmgPerLevel:0.25,foeHpPerPiece:0.06,foeSpeedPerPiece:0.006,foeDmgBumpPieces:14,bossHpPerPiece:0.05,
+  sword:{needBase:5,needPerLevel:2,dmgPerLevel:0.16,foeHpPerPiece:0.09,foeSpeedPerPiece:0.006,foeDmgBumpPieces:14,bossHpPerPiece:0.035,
          perks:{reach:5,quick:10,beam:15,whirl:20,combo:25,ember:30},
          // the cap rises with crown pieces: level capBase at the start, 30 at capFullPieces (about half the 27)
          capBase:4,capFullPieces:14,
@@ -980,7 +981,7 @@ mole:[{b:'#8a5a3a',p:'#ff90a0',c:'#e0d0c0'},{b:'#5a4a6a',p:'#ff90a0',c:'#e0d0c0'
  knight:[{a:'#8090b0',d:'#405070',r:'#e03030'},{a:'#a0c8e0',d:'#507890',r:'#3050e0'},{a:'#403848',d:'#201828',r:'#ff6020'}],
  turret:[{b:'#6a6a7a',d:'#3a3a4a',w:'#d8d8d8',r:'#ff3030'}]};
 const ESPR={turret:'bB',thief:'hd',bandit:'hd'};
-function makeEnemy(type,x,y,lvl){const d=EN[type]||ENC[type],L=S&&S.swl||1;return{type,x,y,ox:2,oy:2,w:12,h:12,hp:Math.max(1,Math.round(d.hp*(1+lvl*0.12)*swTough()*2)/2),dmg:d.dmg+(lvl>=8?1:0)+(pieces()>=TUNE.sword.foeDmgBumpPieces?1:0),sp:d.sp*(1+lvl*0.025)*(1+TUNE.sword.foeSpeedPerPiece*pieces()),tier:lvl<3?0:lvl<6?1:2,t:ri(60),st:0,dir:ri(4),vx:0,vy:0,inv:0,kbT:0,spawn:45+ri(40),fly:d.fly,noCount:d.noCount,invuln:d.invuln,heavy:d.heavy,frozen:0,stun:0,alpha:1,anim:ri(100),jt:0}}
+function makeEnemy(type,x,y,lvl){const d=EN[type]||ENC[type],L=S&&S.swl||1;return{type,x,y,ox:2,oy:2,w:12,h:12,hp:Math.max(1,Math.round(d.hp*(1+lvl*TUNE.holeFoes.hpPerLvl)*swTough()*2)/2),dmg:d.dmg+(lvl>=8?1:0)+(pieces()>=TUNE.sword.foeDmgBumpPieces?1:0),sp:d.sp*(1+lvl*0.025)*(1+TUNE.sword.foeSpeedPerPiece*pieces()),tier:lvl<3?0:lvl<6?1:2,t:ri(60),st:0,dir:ri(4),vx:0,vy:0,inv:0,kbT:0,spawn:45+ri(40),fly:d.fly,noCount:d.noCount,invuln:d.invuln,heavy:d.heavy,frozen:0,stun:0,alpha:1,anim:ri(100),jt:0}}
 const ehb=e=>({x:e.x+e.ox,y:e.y+e.oy,w:e.w,h:e.h}),ecx=e=>e.x+e.ox+e.w/2,ecy=e=>e.y+e.oy+e.h/2;
 const phb=()=>({x:P.x+3,y:P.y+6,w:10,h:10});
 const ov=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
@@ -1102,9 +1103,10 @@ function hitEnemy(e,dmg,fx,fy){if(e.dead||e.spawn>0||e.inv>0||e.z>10)return fals
   if(e.frozen>0)dmg*=2;e.hp-=dmg;e.inv=e.boss?24:e.champ?10:16;sfx('hit');G.hitstop=e.boss?4:e.champ?5:3;
   if(!e.boss){const a=Math.atan2(ecy(e)-fy,ecx(e)-fx),f=e.heavy||e.champ?1.6:3;e.kbx=Math.cos(a)*f;e.kby=Math.sin(a)*f;e.kbT=e.heavy||e.champ?4:8}else G.shake=Math.max(G.shake,4);
   for(let i=0;i<5;i++)part(ecx(e),ecy(e),'#ffffff',(R()-0.5)*3,(R()-0.5)*3,10,2,0);
-  if(e.hp<=0)killEnemy(e);return true}
+  if(e.hp<=0)killEnemy(e);else if(e.elite)eliteHit(e);return true}
 function killEnemy(e){e.dead=1;sfx('kill');puff(ecx(e),ecy(e),'#ffffff',10,2);puff(ecx(e),ecy(e),'#ff9a40',6,1.4);
   if(e.boss){bossDeath(e);return}
+  if(e.elite)eliteSplit(e);
   if(e.type==='marebear'){gooAt(ecx(e),ecy(e)+2,1);if(!S.seen.mare){S.seen.mare=1;G.floats.push({x:ecx(e),y:ecy(e)-16,s:'EWW! STICKY GOO!',t:80,c:'#f4f4ec'})}}
   if(e.type==='jelly'&&!e.noCount)for(const o of [-6,6]){const m=makeEnemy('slime',clamp(e.x+o,20,220),e.y,0);m.noCount=1;m.spawn=0;m.inv=20;G.ents.push(m)}
   if(e.type==='thief'&&e.loot)G.floats.push({x:ecx(e),y:ecy(e)-14,s:'GOT YOUR GEMS BACK!',t:80,c:'#7fffd4'});
@@ -1252,7 +1254,16 @@ function slotInfo(i){const s=loadSave(i);if(!s)return null;const t=Math.floor(s.
 function setRoom(room){G.slicks=[];G.crk={};G.replayQ=0;G.capHint=0;G.gateHint=0;G.holeEnter=null;G.tutEnter=0;G.golfWait=0;G.trail=[];G.tee=null;G.discOut=0;G.glowT=0;G.duelPending=0;G.puz=null;G.room=room;G.bg=buildBg(room);G.ents=[];G.shots=[];G.picks=[];G.bombs=[];G.parts=[];G.floats=[];G.npcs=[];G.arena=null;G.pendingShut=0;G.pendingArena=0;G.needClear=0;G.shutOn=0;G.bossPending=0;G.bossDie=null}
 function reachCells(){const sc=clamp(Math.floor((P.x+8)/16),0,15),sw=clamp(Math.floor((P.y+11)/16),0,10),seen=new Set([sw*16+sc]),q=[[sc,sw]],out=[];
   while(q.length){const [c,w]=q.shift();if(c>=1&&c<=14&&w>=1&&w<=9&&EWALK.has(G.room.t[w*16+c]))out.push([c,w]);for(const d of DIRS){const nc=c+d[0],nw=w+d[1];if(nc<0||nc>15||nw<0||nw>10)continue;const k=nw*16+nc;if(seen.has(k)||!WALK.has(G.room.t[k]))continue;seen.add(k);q.push([nc,nw])}}return out}
-function spawnList(types,n,lvl){const far=reachCells().filter(([c,w])=>c>=2&&c<=13&&w>=2&&w<=8&&Math.hypot(c*16-P.x,w*16-P.y)>76);for(let i=0;i<n&&far.length;i++){const [c,w]=far.splice(ri(far.length),1)[0];G.ents.push(makeEnemy(pick(types),c*16,w*16,lvl))}}
+function spawnList(types,n,lvl){const far=reachCells().filter(([c,w])=>c>=2&&c<=13&&w>=2&&w<=8&&Math.hypot(c*16-P.x,w*16-P.y)>76);for(let i=0;i<n&&far.length;i++){const [c,w]=far.splice(ri(far.length),1)[0];G.ents.push(eliteMaybe(makeEnemy(pick(types),c*16,w*16,lvl)))}}
+// Elite foes (back nine, and the overworld once 13 crown pieces are in): a coloured bracket marks the twist.
+// tough = double hp (gold); split = two smaller copies on death (red); blink = jumps away when hit (violet).
+const ELITE={tough:{c:'#ffd040',nm:'TOUGH'},split:{c:'#ff5050',nm:'SPLITS'},blink:{c:'#c080ff',nm:'BLINKS'}};
+function eliteMaybe(e){const E=TUNE.elite,hole=G.room.kind==='dun'&&DUN[G.room.d]?DUN[G.room.d].hole||0:0,at=hole||(G.room.kind!=='dun'?pieces()+1:0);if(at<E.from||e.noCount)return e;
+  if(R()>=E.chance+E.perHole*(at-E.from))return e;const k=pick(Object.keys(ELITE));e.elite=k;if(k==='tough'){e.hp*=2}e.maxhp=e.hp;return e}
+function eliteHit(e){if(e.elite!=='blink'||e.dead)return;const cells=reachCells().filter(([c,w])=>{const d=Math.hypot(c*16-e.x,w*16-e.y);return d>48&&d<100&&c>=1&&c<=14&&w>=1&&w<=9});if(!cells.length)return;const [c,w]=pick(cells);puff(ecx(e),ecy(e),ELITE.blink.c,8,1.2);e.x=c*16;e.y=w*16;e.kbT=0;e.inv=Math.max(e.inv,24);puff(ecx(e),ecy(e),ELITE.blink.c,8,1.2)}
+function eliteSplit(e){if(e.elite!=='split')return;for(const o of [-7,7]){const m=makeEnemy(e.type,clamp(e.x+o,20,220),e.y,0);m.hp=Math.max(1,Math.round(m.hp*0.5));m.noCount=1;m.spawn=0;m.inv=20;G.ents.push(m)}}
+function drawElite(e){const k=ELITE[e.elite];if(!k)return;const x=Math.round(e.x)-1,y=Math.round(e.y)-1,a=0.6+0.4*Math.sin(G.t*0.15);ctx.globalAlpha=a;for(const [dx,dy,sx,sy] of [[0,0,1,1],[17,0,-1,1],[0,17,1,-1],[17,17,-1,-1]]){px(ctx,k.c,x+dx-(sx<0?3:0),y+dy,4,1);px(ctx,k.c,x+dx,y+dy-(sy<0?3:0),1,4)}ctx.globalAlpha=1;
+  if(!S.seen['el_'+e.elite]&&e.spawn<=0&&G.t>=(G.eliteNote||0)){S.seen['el_'+e.elite]=1;G.eliteNote=G.t+100;G.floats.push({x:ecx(e),y:ecy(e)-16,s:'ELITE: '+k.nm+'!',t:90,c:k.c})}}
 function findSafe(rm){for(let r=0;r<9;r++)for(let w=5-r;w<=5+r;w++)for(let c=7-r;c<=7+r;c++){if(c<1||c>14||w<1||w>9)continue;if(Math.max(Math.abs(c-7),Math.abs(w-5))!==r)continue;if(EWALK.has(rm.t[w*16+c]))return[c*16,w*16-3]}return[112,77]}
 function pInside(){const h=phb();return h.x>=17&&h.x+h.w<=239&&h.y>=17&&h.y+h.h<=159}
 function areaName(){const r=G.room;if(!r)return'';if(r.kind==='cav')return CAVS[r.cv].n.toUpperCase();if(r.kind==='over')return r.nm.toUpperCase();if(r.kind==='dun')return DUN[r.d].n.toUpperCase();return'CAVE'}
@@ -2371,7 +2382,7 @@ function drawPlayer(ox,oy){const p=P;if(G.mode==='dying'&&G.dieT<20)return;if(p.
 function drawEnemy(e){const x=Math.round(e.x),y=Math.round(e.y);
   if(e.spawn>0){const k=e.spawn;ctx.fillStyle=k%4<2?'#ffffff':'#ff9a40';for(let i=0;i<6;i++){const a=i*1.047+k*0.2,r=k*0.35;ctx.fillRect(Math.round(x+8+Math.cos(a)*r-1),Math.round(y+8+Math.sin(a)*r-1),2,2)}return}
   if(e.boss){drawBoss(e);return}
-  if(e.champ){drawChamp(e);return}
+  if(e.champ){drawChamp(e);return}if(e.elite)drawElite(e);
   if((e.type==='mole'||e.type==='duneworm')&&e.st===0)return;
   const pals=e.pal?[e.pal]:EPAL[e.type],tier=Math.min(e.tier,pals.length-1);let v='';
   if(e.type==='thornback'&&(e.st===1||e.st===2)){const pl=pals[tier],cx=x+8,cy=y+9,r=6,a=G.t*(e.st===2?0.4:0.1);px(ctx,'rgba(0,0,0,0.22)',x+3,y+14,10,2);disc(ctx,'#1a1020',cx,cy,r+1);disc(ctx,e.inv>0&&e.inv%4<2?'#ffffff':pl.s,cx,cy,r);for(let i=0;i<8;i++){const b=a+i*0.785;px(ctx,'#1a1020',Math.round(cx+Math.cos(b)*(r+2))-1,Math.round(cy+Math.sin(b)*(r+2))-1,2,2)}px(ctx,pl.b,cx-2,cy-2,2,2);return}if(e.inv>0&&e.inv%4<2)v='w';else if(e.frozen>0)v='i';
