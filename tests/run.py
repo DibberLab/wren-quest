@@ -330,6 +330,13 @@ fresh();go(18,23);Q.G.slicks=[];Q.gooAt(100,100,1);step(Q.G.slicks[0].r<=8,'a bi
  step(Q.dlvlS(Q.HD0+5)===Q.DUN[Q.HD0+5].lvl+4&&Q.nightK()===1.5,'night foes are 4 levels up and keepers have 50% more hp');
  Q.startMatch(3);const g=Q.G.golf;if(step(g&&g.match&&g.h.n===27,'the King\'s match is on hole 27')){g.ph='mres';g.t=60;g.match.res='lose';press('KeyL');step(Q.G.golf&&Q.G.golf.match,'B cannot walk away from the King');g.t=60;press('KeyJ');step(Q.G.golf&&Q.G.golf.match&&Q.G.golf.match.ks===0,'A replays him');
   const g2=Q.G.golf;g2.ph='mres';g2.t=60;g2.match.res='win';press('KeyJ');adv();T(3);step(Q.S.won===1&&Q.G.mode==='scene'&&Q.G.scene.name==='ending','beating the King honestly ends the Night Round')}Q.G.golf=null;Q.G.mode='play';Q.G.scene=null;Q.S.ng=0}
+// the Caddie Bell puts Lenny away and calls him back; he trails far enough behind that A in front of Wren misses him
+{fresh();go(18,23);Q.P.x=112;Q.P.y=100;Q.lennyJoin();adv();adv();adv();Q.G.mode='play';Q.G.dlg=null;Q.onEnter();Q.G.mode='play';Q.G.ents=[];
+ step(Q.S.items.bell===1&&Q.usable().includes('bell'),'Lenny hands over the Caddie Bell');Q.S.sel='bell';
+ const ln0=Q.G.npcs.find(o=>o.lenny);if(ln0){Q.P.dir=1;for(let i=0;i<120;i++)T(1);const tb=Q.talkBox?Q.talkBox():null;step(Math.hypot(ln0.x-Q.P.x,ln0.y-Q.P.y)>=18,'Lenny walks a few steps behind ('+Math.round(Math.hypot(ln0.x-Q.P.x,ln0.y-Q.P.y))+' px)')}
+ Q.P.icd=0;press('KeyK');T(2);step(Q.S.lennyOff===1&&!Q.G.npcs.some(o=>o.lenny),'ringing the bell sends Lenny home');
+ Q.goScreen?0:0;Q.onEnter();Q.G.mode='play';step(!Q.G.npcs.some(o=>o.lenny),'he stays home on the next screen');
+ Q.P.icd=0;press('KeyK');T(2);step(Q.S.lennyOff===0&&Q.G.npcs.some(o=>o.lenny),'ringing again calls him back');Q.S.lenny=0;Q.S.items.bell=0;Q.G.npcs=Q.G.npcs.filter(o=>!o.lenny)}
 // three save slots: each keeps its own game; the title loads the one you pick; erase empties it
 fresh();for(let i=0;i<3;i++)Q.eraseSave(i);Q.G.slot=1;Q.S.gems=111;Q.save();Q.G.slot=2;Q.S.gems=222;Q.save();
 step(!Q.slotInfo(0)&&Q.loadSave(1).gems===111&&Q.loadSave(2).gems===222,'two slots keep their own games and the third stays empty');
@@ -353,6 +360,7 @@ shot('quick bar',()=>{worst();go(18,23)});
 shot('quick bar open',()=>{worst();go(18,23);let b=null,bl=-1;for(const k of Q.usable()){const [n,d]=Q.itemInfo(k),l=n.length+d.length;if(l>bl){bl=l;b=k}}Q.S.sel=b;Q.G.qb={i:0,rep:0,t:0};Q.G.mode='qbar'});
 shot('quick bar scrolled',()=>{worst();go(18,23);const o=Q.usable();Q.S.sel=o[o.length-1]});
 shot('quick bar open last',()=>{worst();go(18,23);const o=Q.usable();Q.S.sel=o[o.length-1];Q.G.qb={rep:0};Q.G.mode='qbar'});
+shot('quick bar caddie bell',()=>{worst();Q.S.items.bell=1;go(18,23);Q.S.sel='bell';Q.G.qb={rep:0};Q.G.mode='qbar'});
 shot('quick bar open first',()=>{worst();go(18,23);Q.S.sel=Q.usable()[0];Q.G.qb={rep:0};Q.G.mode='qbar'});
 shot('quick bar open potion',()=>{worst();go(18,23);Q.S.sel='p_stone';Q.G.qb={i:0,rep:0,t:0};Q.G.mode='qbar'});
 shot('tee box locked',()=>{worst();Q.S.shards=[];const h=Q.HOLES[4],[x,y]=h.key.split(',').map(Number);go(x,y);Q.P.x=112;Q.P.y=120;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;Q.G.ents=[];const e=Q.G.tee;Q.P.x=e.c*16+20;Q.P.y=e.w*16+20});

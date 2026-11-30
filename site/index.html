@@ -134,6 +134,7 @@ const TUNE={
   weather:{base:0.15,perHole:0.025,range:0.92,gust:0.7,kinds:{meadow:['rain','gusts'],forest:['rain','fog'],swamp:['fog','rain'],lake:['rain','gusts'],mountain:['gusts','fog'],desert:['gusts'],snow:['snow','gusts'],grave:['fog'],volcano:['gusts']}},
   // Night Round (New Game+): keepers and champions get bossHp x round more hp, dungeon foes foeLvl x round more levels
   night:{bossHp:0.5,foeLvl:4},
+  lenny:{trail:26},                             // how far behind Wren Lenny walks (px), so A in front of Wren doesn't talk to him
   golf:{foot:{speed:0.024,speedPerHole:0.012,zone:0.3,zoneMin:0.14,shrink:0.006,over:1.15,offBalance:0.85}, // stance: foot speed (faster on later holes), green zone width (narrower later), off-balance power
         maxThrow:210,puttFt:30,par3Reach:1.33,par4Reach:2.09,powerSpeed:0.03,releaseSpeed:0.06,releaseAim:0.28,releaseCurve:0.35,
         puttZone:0.22,puttZonePerFt:0.0055,puttZoneMin:0.05,puttSpeed:0.02,puttSpeedPerFt:0.0008,failsPerHeart:3,heartsPerHole:1,
@@ -394,7 +395,8 @@ function drawIcon(k,x,y,nc){if(!k)return;if(k.startsWith('m_')){drawShroom(k.sli
   case'knives':for(let i=0;i<3;i++){px(ctx,'#1a1020',x+2+i*5,y+1,4,12);px(ctx,'#e0e8f0',x+3+i*5,y+2,2,7);px(ctx,'#8a5a2a',x+3+i*5,y+10,2,3)}break;
   case'thunder':for(let i=0;i<8;i++)px(ctx,'#8a5a3a',x+2+i,y+13-i,2,2);px(ctx,'#ffe040',x+10,y+1,3,3);px(ctx,'#ffe040',x+8,y+4,3,2);px(ctx,'#ffe040',x+11,y+6,3,2);px(ctx,'#ffffff',x+11,y+2,1,1);break;
   case'fan':for(let i=0;i<5;i++)lineW(x+8,y+14,-Math.PI/2-0.9+i*0.45,0,11,2,i%2?'#a0e0ff':'#e0f8ff');px(ctx,'#8a5a2a',x+7,y+12,3,3);break;
-  case'lantern':px(ctx,'#1a1020',x+3,y+3,10,12);px(ctx,'#4a4a5a',x+4,y+4,8,10);px(ctx,'#ffd040',x+5,y+6,6,6);px(ctx,'#ffffff',x+7,y+8,2,2);px(ctx,'#4a4a5a',x+6,y,4,3);break;
+  case'bell':px(ctx,'#1a1020',x+3,y+3,10,11);px(ctx,'#e0b040',x+4,y+5,8,7);px(ctx,'#e0b040',x+6,y+3,4,2);px(ctx,'#fff0a0',x+5,y+5,2,4);px(ctx,'#1a1020',x+2,y+12,12,2);px(ctx,'#c09030',x+3,y+12,10,1);px(ctx,'#5a4020',x+7,y+14,2,2);break;
+    case'lantern':px(ctx,'#1a1020',x+3,y+3,10,12);px(ctx,'#4a4a5a',x+4,y+4,8,10);px(ctx,'#ffd040',x+5,y+6,6,6);px(ctx,'#ffffff',x+7,y+8,2,2);px(ctx,'#4a4a5a',x+6,y,4,3);break;
   case'axe':lineW(x+3,y+14,-Math.PI/4,0,15,3,'#1a1020');lineW(x+3,y+14,-Math.PI/4,0,15,1,'#8a5a2a');px(ctx,'#1a1020',x+8,y+1,7,8);px(ctx,'#b0b8c8',x+9,y+2,5,6);px(ctx,'#ffffff',x+13,y+2,1,6);break;
   case'hammer':lineW(x+3,y+14,-Math.PI/4,0,13,3,'#1a1020');lineW(x+3,y+14,-Math.PI/4,0,13,1,'#8a5a2a');px(ctx,'#1a1020',x+7,y+1,9,8);px(ctx,'#8a8a9a',x+8,y+2,7,6);px(ctx,'#c0c0d0',x+8,y+2,7,2);break;
   case'spear':lineW(x+2,y+14,-Math.PI/4,0,16,3,'#1a1020');lineW(x+2,y+14,-Math.PI/4,0,14,1,'#a07040');px(ctx,'#d8e0f0',x+12,y+1,3,3);px(ctx,'#ffffff',x+14,y,2,2);break;
@@ -1179,7 +1181,7 @@ function updParts(){for(const p of G.parts){p.x+=p.vx;p.y+=p.vy;p.vy+=p.g;p.vx*=
 let S=null;
 const G={bolts:[],reveal:0,bf:{},kseq:[],trail:[],mode:'title',t:0,menu:0,ents:[],shots:[],picks:[],bombs:[],parts:[],floats:[],npcs:[],shake:0,hitstop:0,combo:0,comboT:0,tem:[],room:null,bg:null};
 const P={st:100,stCd:0,winded:0,running:0,z:0,vz:0,safe:[112,100],x:112,y:100,dir:2,inv:0,roll:0,rollCd:0,icd:0,atk:0,swing:0,atkHeld:0,charge:0,spin:0,kbT:0,anim:0,moving:0};
-const INV=['disc_putt','disc_mid','disc_drive','disc_glow','disc_crystal','chakram','boomerang','bombs','bow','knives','thunder','flame','frost','fan','lantern','axe','hammer','spear','whistle','pick','silk','p_heal','p_vigor','p_power','p_stone','s_fire','s_ice','s_storm','s_return','s_sight','m_giant','m_boom','m_frost','p_elixir'];
+const INV=['disc_putt','disc_mid','disc_drive','disc_glow','disc_crystal','chakram','boomerang','bombs','bow','knives','thunder','flame','frost','fan','lantern','axe','hammer','spear','whistle','pick','silk','bell','p_heal','p_vigor','p_power','p_stone','s_fire','s_ice','s_storm','s_return','s_sight','m_giant','m_boom','m_frost','p_elixir'];
 const USABLE=INV;
 const CONS={p_heal:{n:'HEALTH POTION',d:'Restores all hearts',c:'#ff3040',price:40},p_vigor:{n:'VIGOR POTION',d:'Heals 3 hearts, then keeps healing',c:'#40e060',price:50},p_power:{n:'POWER POTION',d:'Double damage for 40 seconds',c:'#ff9020',price:60},p_stone:{n:'STONE POTION',d:'Half damage and no knockback for 40 seconds',c:'#a0a0b0',price:60},
  s_fire:{n:'FIRE SCROLL',d:'Burns every foe on the screen',c:'#ff5020',price:70},s_ice:{n:'ICE SCROLL',d:'Freezes every foe for 8 seconds',c:'#80e0ff',price:60},s_storm:{n:'STORM SCROLL',d:'Lightning strikes every foe',c:'#ffe040',price:80},s_return:{n:'RETURN SCROLL',d:'Warps you home to Emberglen',c:'#ffffff',price:30},p_elixir:{n:'ELIXIR',d:'Full hearts plus speed and power for 30 seconds',c:'#ff60ff',price:120},s_sight:{n:'SIGHT SCROLL',d:'Reveals secrets for 2 minutes and cracks hidden walls here',c:'#c060ff',price:50}};
@@ -1194,7 +1196,7 @@ const ITEMS={
  bow:{n:'BOW',d:'Each arrow costs 1 gem'},
  flame:{n:'FLAME ROD',d:'Fireballs burn bushes',msg:'You got the FLAME ROD! Hurl fireballs that hit hard and burn bushes.',give(){S.items.flame=1;S.sel='flame'}},
  frost:{n:'FROST ROD',d:'Frozen foes take x2',msg:'You got the FROST ROD! Frozen foes are harmless and take double damage.',give(){S.items.frost=1;S.sel='frost'}},
- whistle:{n:'WIND WHISTLE',d:'Warp to dungeon doors'},
+ whistle:{n:'WIND WHISTLE',d:'Warp to dungeon doors'},bell:{n:'CADDIE BELL',d:'Ring it to send Lenny home, ring again to call him back'},
  disc_crystal:{n:'CRYSTAL DISC',d:'Ricochets off walls 3 times',msg:'CRYSTAL DISC! It ricochets off walls up to three times.',sp:4.2,t:80,fade:0.04,dmg:2,pierce:1,bounce:3,col:'#a0f0ff'},
  pick:{n:'PICK-SHOVEL',d:'Breaks rocks, digs up secrets',msg:'PICK-SHOVEL! Smash boulders and ore veins, and dig soft soil. Hidden caverns sleep under both.'},
  silk:{n:'SILK ROPE',d:'Climb out of caverns and dungeons',msg:'SILK ROPE! Use it to climb straight out of any cavern or dungeon.'},
@@ -1227,7 +1229,7 @@ for(const w of ['boomerang','knives','lantern','axe','spear','fan','hammer','thu
 const swordLv=()=>S.items.sword||0,SWNAME=['NO SWORD','SWORD','EMBER BLADE','SUNFIRE BLADE'];
 const HINTS=['27 tee boxes hide 27 dungeons and 27 crown pieces, played in order. After each keeper, sink the ghostly hole in par or better: aim, plant your foot, lock power, then lock the curve. Watch the wind.','Hold the sword button to charge, then let go for a spin slash.','Roll through danger! Nothing can touch you mid-roll. Hold the roll button to sprint. Rolling, sprinting, jumping and spin attacks use the green stamina bar.','Low wooden hurdles block some paths: jump them. Land a jump on a glowing rune stone to sink stone pillars. Some chests sit on islands; wide moats need a sprinting jump.','Folk wander the land. Some chat, some trade, some give gifts. Some steal: chase a thief down, even into the next screen, to get your gems back.','Out of stamina? You are WINDED until the bar refills a little. Marebears ooze sticky white goo that slows you down, and a smitten Marebear may try to steal your heart for good.','Cracked rocks hide caves. A bomb will open them up.','Swing your sword at enemy shots to parry them back.','At full health your sword fires a beam.','The Obsidian Throne lies in the far northeast, past the lava fields.','Supply caves refill your bombs for free.','Huge caverns run beneath the land. Some hide under boulders, some under soft soil.','Underground, wisps burn bright. Do not let one get close.','Moles only show themselves to bite. Strike when they surface.','Ore veins sparkle in cavern walls. A pick-shovel turns them into gems.','Arrows cost a gem each. Spend wisely, or find the Endless Quiver.','Some cracked rocks hide secret dungeons. Solve their puzzles for relics you do not need, but will love.','Champions roam the wilds. Block, dodge, and strike while they recover.','A dojo master will arrange a fair fight with a champion.','Mushrooms do strange things. Red ones heal. The jester ones... who knows.','A rock somewhere talks. Keep talking back.','Every dungeon hides an upgrade in a treasure chest.','Ambushes seal you in. Clear both waves for a prize.','Chain kills quickly for combo bonuses.','Frozen foes take double damage. Try it on a boss.'];
 const SKEY='wrenquest-save-v3';
-function newState(){return{maxHp:8,hp:8,gems:0,bombs:0,arrows:0,items:{},sel:null,shards:[],keys:{},dun:{},caves:[],opened:[],arenas:[],visited:[],sx:START[0],sy:START[1],deaths:0,time:0,swl:1,swx:0,hpc:0,bk:{},champs:0,cavr:[],cvis:[],dug:[],q:{},gone:[],qgot:[],tk:{},kills:{},beats:[],cast:{},lm:[],cardGold:[],rival:{won:[],pend:[]},upg:{},golfLost:{},mareHearts:0,bounty:{},lenny:0,lennyTk:0,ng:0,nightWon:0,inv:{},relics:{},secrets:[],bag:{},seen:{},featherUsed:0,gold:0}}
+function newState(){return{maxHp:8,hp:8,gems:0,bombs:0,arrows:0,items:{},sel:null,shards:[],keys:{},dun:{},caves:[],opened:[],arenas:[],visited:[],sx:START[0],sy:START[1],deaths:0,time:0,swl:1,swx:0,hpc:0,bk:{},champs:0,cavr:[],cvis:[],dug:[],q:{},gone:[],qgot:[],tk:{},kills:{},beats:[],cast:{},lm:[],cardGold:[],rival:{won:[],pend:[]},upg:{},golfLost:{},mareHearts:0,bounty:{},lenny:0,lennyOff:0,lennyTk:0,ng:0,nightWon:0,inv:{},relics:{},secrets:[],bag:{},seen:{},featherUsed:0,gold:0}}
 // Three save slots: SKEY-0..2. G.slot is the one in play.
 const NSLOT=3;G.slot=0;const skey=i=>SKEY+'-'+i;
 function save(){try{localStorage.setItem(skey(G.slot||0),JSON.stringify(S))}catch(e){}}
@@ -1720,21 +1722,24 @@ function gateHit(s,tl){if(tl!==TH&&tl!==SG&&tl!==EY&&tl!==OS)return false;
 // and soft soil, fetches dropped discs, and (when you talk to him) says which way the next hole is.
 const LENNY_PAL={h:'#3a6aa0',d:'#203a60',r:'#e8d0a0'};
 const LENNY_TALK=["Towel's dry, discs are clean. We're good.","Don't look at me. Look at the chains.","I caddied for a goat once. Long story. He shanked everything.","Keep your back foot behind the lie. Goose is always watching."];
-function lennyJoin(after){S.lenny=1;lennyEnter();save();say("A lanky fellow in a bucket hat jogs up, a towel over his shoulder. LENNY: Name's Lenny. Caddie. I saw that round. You need someone to carry the towel. I'll read the wind, fetch your strays and keep quiet. Mostly. Talk to me if you get lost.",after)}
-function lennyEnter(){if(!S||!S.lenny||G.npcs.some(n=>n.lenny))return;G.npcs.push({lenny:1,x:clamp(P.x-14,8,232),y:P.y,spr:'hd',pal:LENNY_PAL,pk:'lenny',solid:0,tk:0});G.lennyHint=0}
+function lennyJoin(after){S.lenny=1;S.items.bell=1;lennyEnter();save();say("A lanky fellow in a bucket hat jogs up, a towel over his shoulder. LENNY: Name's Lenny. Caddie. I saw that round. You need someone to carry the towel. I'll read the wind, fetch your strays and keep quiet. Mostly. Talk to me if you get lost. And here's my bell: ring it and I'll wait at the clubhouse, ring it again and I'm back.",after)}
+function lennyEnter(){if(!S||!S.lenny||S.lennyOff||G.npcs.some(n=>n.lenny))return;G.npcs.push({lenny:1,x:clamp(P.x-14,8,232),y:P.y,spr:'hd',pal:LENNY_PAL,pk:'lenny',solid:0,tk:0});G.lennyHint=0}
 function updLenny(n){const dp=G.picks.find(p=>p.kind==='discdrop');let tx,ty;
   if(dp){tx=dp.x-4;ty=dp.y-8;if(Math.hypot(n.x-tx,n.y-ty)<6){G.picks=G.picks.filter(p=>p!==dp);G.discOut=0;sfx('key');G.floats.push({x:n.x+8,y:n.y-8,s:'LENNY: GOT IT!',t:60,c:'#a0d0ff'})}}
-  else{const d=DIRS[P.dir];tx=P.x-d[0]*16;ty=P.y-d[1]*16}
-  const dx=tx-n.x,dy=ty-n.y,dd=Math.hypot(dx,dy);if(dd>110){n.x=tx;n.y=ty}else if(dd>(dp?1:14)){const sp=Math.min(dp?1.8:1.5,dd*0.06);n.x+=dx/dd*sp;n.y+=dy/dd*sp}n.x=clamp(n.x,4,236);n.y=clamp(n.y,4,156);
+  else{const d=DIRS[P.dir];tx=P.x-d[0]*TUNE.lenny.trail;ty=P.y-d[1]*TUNE.lenny.trail}
+  const dx=tx-n.x,dy=ty-n.y,dd=Math.hypot(dx,dy);if(dd>110){n.x=tx;n.y=ty}else if(dd>(dp?1:12)){const sp=Math.min(dp?1.8:1.5,dd*0.06);n.x+=dx/dd*sp;n.y+=dy/dd*sp}n.x=clamp(n.x,4,236);n.y=clamp(n.y,4,156);
   if(G.room.kind==='over'&&!G.lennyHint&&G.mode==='play'){const k=G.room.key,mo=MOUTHAT[k],dg=DIGAT[k];let at=null,msg='';
     if(mo&&!S.opened.includes('m:'+k)&&CAVS[mo.cav].mouths[mo.mi].hide!=='none'){const m=CAVS[mo.cav].mouths[mo.mi];at=m.cell;msg=m.hide==='rock'?'LENNY: HOLLOW BOULDER THERE':'LENNY: SOFT GROUND. DIG?'}
     else if(dg&&!(S.dug||[]).includes(k)){at=dg.cell;msg='LENNY: SOMETHING BURIED HERE'}
     if(at){G.lennyHint={c:at[0],w:at[1],t:240};G.floats.push({x:128,y:clamp(n.y-10,8,150),s:msg,t:140,c:'#a0d0ff'})}else G.lennyHint={t:0}}
   if(G.lennyHint&&G.lennyHint.t>0){G.lennyHint.t--;if(G.t%12===0)part(G.lennyHint.c*16+8,G.lennyHint.w*16+6,'#a0d0ff',(R()-0.5)*0.6,-0.6,22,1,0)}}
+// the Caddie Bell (given with Lenny): ring it to send him home, ring again to call him back
+function lennyBell(){sfx('secret');if(!S.lennyOff){S.lennyOff=1;const n=G.npcs.find(o=>o.lenny);if(n){puff(n.x+8,n.y+8,'#a0d0ff',8,1)}G.npcs=G.npcs.filter(o=>!o.lenny);G.lennyHint={t:0};G.floats.push({x:P.x+8,y:P.y-10,s:'LENNY: OFF TO THE CLUBHOUSE',t:120,c:'#a0d0ff'})}
+  else{S.lennyOff=0;lennyEnter();const n=G.npcs.find(o=>o.lenny);if(n){const d=DIRS[P.dir];n.x=clamp(P.x-d[0]*60,4,236);n.y=clamp(P.y-d[1]*60,4,156)}G.floats.push({x:P.x+8,y:P.y-10,s:'LENNY: RIGHT HERE, BOSS!',t:90,c:'#a0d0ff'})}save()}
 function lennyTalk(){const n=teeNext();let dir='';if(n&&G.room.kind==='over'){const [x,y]=n.key.split(',').map(Number),dx=x-G.room.x,dy=y-G.room.y;dir=!dx&&!dy?'It\'s right here, on this screen.':'It\'s '+[dy<0?'north':dy>0?'south':'',dx<0?'west':dx>0?'east':''].filter(Boolean).join('-')+' of here.'}
   const tk=(S.lennyTk=(S.lennyTk||0)+1);say('LENNY: '+(n?'Next up is hole '+n.n+', par '+n.par+'. '+dir+' ':'Every hole is won. Go see the King. ')+LENNY_TALK[(tk-1)%LENNY_TALK.length])}
 // at each new lie in a challenge, Lenny reads the wind once
-function lennyWind(){const g=G.golf;if(!S.lenny||!g||g.tut)return;const k=Math.round(g.lie.x)+','+Math.round(g.lie.y);if(g.lennyAt===k)return;g.lennyAt=k;const w=g.c.wind;if(g.msg&&g.msg.t>20)return;
+function lennyWind(){const g=G.golf;if(!S.lenny||S.lennyOff||!g||g.tut)return;const k=Math.round(g.lie.x)+','+Math.round(g.lie.y);if(g.lennyAt===k)return;g.lennyAt=k;const w=g.c.wind;if(g.msg&&g.msg.t>20)return;
   if(w.s<0.012){golfMsg('LENNY: NO WIND. THROW STRAIGHT','#a0d0ff',90);return}
   const bx=g.c.bk.x-g.lie.x,by=g.c.bk.y-g.lie.y,bl=Math.hypot(bx,by)||1,cr=(bx/bl)*Math.sin(w.a)-(by/bl)*Math.cos(w.a),al=(bx/bl)*Math.cos(w.a)+(by/bl)*Math.sin(w.a);
   golfMsg('LENNY: '+(Math.abs(cr)<0.35?(al>0?'WIND AT YOUR BACK':'WIND IN YOUR FACE'):cr>0?'PUSHES RIGHT, AIM LEFT':'PUSHES LEFT, AIM RIGHT'),'#a0d0ff',100)}
@@ -1973,6 +1978,7 @@ function useItem(){const k=S.sel;if(!k)return;const d=DIRS[P.dir],x=P.x+8,y=P.y+
   if(k==='lantern'){const fx=x+d[0]*18,fy=y+d[1]*18;sfx('fire');P.icd=30;G.reveal=240;puff(fx,fy,'#ffb040',14,1.4);puff(fx,fy,'#ffffff',6,0.8);
     for(const e of G.ents)if(!e.dead&&Math.hypot(ecx(e)-fx,ecy(e)-fy)<18)hitEnemy(e,2,x,y);const c=Math.floor(fx/16),w=Math.floor(fy/16);if(tileAt(fx,fy)===BU)setTile(c,w,GR);puzHitBox({x:fx-8,y:fy-8,w:16,h:16});return}
   if(k==='axe'||k==='spear'||k==='hammer'){if(P.atk>0)return;if(k!=='spear'){if(!stOk()){stTired();return}stSpend(k==='hammer'?TUNE.stamina.hammer:TUNE.stamina.axe)}P.wep=k;P.atk=k==='axe'?18:k==='hammer'?20:12;P.swing++;P.atkHeld=0;sfx(k==='spear'?'arrow':'sword');P.icd=k==='hammer'?40:22;return}
+  if(k==='bell'){lennyBell();P.icd=30;return}
   if(k==='whistle'){if(G.duel||G.room.kind!=='over'&&G.room.kind!=='cave'){sfx('tink');G.floats.push({x:P.x+8,y:P.y-4,s:'NO WIND HERE',t:40,c:'#c0e0ff'});return}openWarp();return}
   if(k==='chakram'){if(G.shots.some(s=>s.kind==='chak'))return;let vx=IN.x,vy=IN.y;if(!vx&&!vy){vx=d[0];vy=d[1]}const l=Math.hypot(vx,vy);G.shots.push({kind:'chak',x,y,vx:vx/l*(S.items.storm?4.6:3.6),vy:vy/l*(S.items.storm?4.6:3.6),r:5,from:'p',t:0,ret:0,hit:new Set(),dmg:S.items.storm?2:1,life:999});sfx('chak');P.icd=10}
   else if(k==='bombs'){if(S.bombs<=0||G.bombs.length>=2){sfx('tink');return}S.bombs--;G.bombs.push({x:x-4+d[0]*12,y:y-4+d[1]*12,t:70});sfx('place');P.icd=12}
