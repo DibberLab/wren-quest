@@ -134,6 +134,7 @@ const TUNE={
   weather:{base:0.15,perHole:0.025,range:0.92,gust:0.7,kinds:{meadow:['rain','gusts'],forest:['rain','fog'],swamp:['fog','rain'],lake:['rain','gusts'],mountain:['gusts','fog'],desert:['gusts'],snow:['snow','gusts'],grave:['fog'],volcano:['gusts']}},
   // Night Round (New Game+): keepers and champions get bossHp x round more hp, dungeon foes foeLvl x round more levels
   night:{bossHp:0.5,foeLvl:4},
+  smart:{on:1,reach:4,foeClear:64},           // ...and it stands down when a foe is this close (px), so fights use the selected item                        // smart tool: on/off, and how many tiles ahead a ranged target (thorns, obsidian, crystal eye) counts
   lenny:{trail:26,cameo:200,critWind:0.08},  // trail px; frames he stays when he jogs in while put away; while away he still calls out wind this strong (and weather at the tee)                             // how far behind Wren Lenny walks (px), so A in front of Wren doesn't talk to him
   golf:{foot:{speed:0.024,speedPerHole:0.012,zone:0.3,zoneMin:0.14,shrink:0.006,over:1.15,offBalance:0.85}, // stance: foot speed (faster on later holes), green zone width (narrower later), off-balance power
         maxThrow:210,puttFt:30,par3Reach:1.33,par4Reach:2.09,powerSpeed:0.03,releaseSpeed:0.06,releaseAim:0.28,releaseCurve:0.35,
@@ -1969,7 +1970,21 @@ function swordXP(n){if(!swordLv()||(S.swl||1)>=30)return;S.swl=S.swl||1;S.swx=(S
 function heartPiece(why){S.hpc=(S.hpc||0)+1;if(S.hpc>=4){S.hpc=0;G.heartQ=(why?why+' ':'')+'Four HEART PIECES fuse into a HEART CONTAINER!'}else{G.floats.push({x:P.x+8,y:P.y-22,s:'HEART PIECE '+S.hpc+'/4',t:120,c:'#ff9ab0'});sfx('heart')}save()}
 function spinThrow(){if(S.hp<S.maxHp)return;const d=DIRS[P.dir];G.shots.push({kind:'sblade',x:P.x+8+d[0]*8,y:P.y+10+d[1]*8,vx:d[0]*4.2,vy:d[1]*4.2,r:9,from:'p',dmg:swordDmg()*2,life:90,pierce:1,hit:new Set(),t:0});sfx('beam');sfx('spin')}
 function cycleItem(d){const own=usable();if(!own.length)return;let i=own.indexOf(S.sel);i=(i+d+own.length)%own.length;if(own[i]!==S.sel){S.sel=own[i];sfx('sel')}}
-function useItem(){const k=S.sel;if(!k)return;const d=DIRS[P.dir],x=P.x+8,y=P.y+10;
+// ================= SMART TOOL =================
+// When Wren faces something only one tool handles (rock, ore, boulder, cracked wall or soft soil: the Pick-Shovel, or bombs
+// without it; thorns: the Flame Rod or Ember disc; obsidian: the Inferno; a crystal eye: the Crystal disc), the item button
+// uses that tool there, and the selected item stays selected. A small icon of the tool bobs over the target.
+function smartFor(v,c,w){const has=k=>owned(k);
+  if(v===RK||v===OR||v===BB||v===CR||v===DG){if(has('pick'))return'pick';if((v===CR||v===BB)&&S.bombs>0&&has('bombs'))return'bombs';return null}
+  if(G.room.kind!=='over')return null;
+  if(v===TH){if(has('flame'))return'flame';if(has('disc_glow'))return'disc_glow';return null}
+  if(v===OS)return S.items.inferno&&has('flame')?'flame':null;
+  if(v===EY)return has('disc_crystal')?'disc_crystal':null;return null}
+function updSmart(){G.smart=null;if(G.mode!=='play'||G.duel||P.z>0||!TUNE.smart.on)return;if(G.ents.some(e=>!e.dead&&Math.hypot(ecx(e)-P.x-8,ecy(e)-P.y-10)<TUNE.smart.foeClear))return;const d=DIRS[P.dir],far=TUNE.smart.reach;
+  for(let i=1;i<=far;i++){const sx=P.x+8+d[0]*(i===1?14:i*16),sy=P.y+11+d[1]*(i===1?14:i*16),c=Math.floor(sx/16),w=Math.floor(sy/16);if(c<0||c>15||w<0||w>10)break;const v=G.room.t[w*16+c];
+    const k=smartFor(v,c,w),ranged=v===TH||v===OS||v===EY;if(k&&(i===1||ranged)){if(k!==S.sel)G.smart={k,c,w};return}if(!WALK.has(v)&&!ranged)break}}
+function drawSmart(){const m=G.smart;if(!m)return;const bob=Math.round(Math.sin(G.t*0.15)*1.5),X=m.c*16,Y=m.w*16-17+bob;px(ctx,'#0a0610',X-1,Y-1,18,18);px(ctx,'#ffffff',X-1,Y-1,18,1);px(ctx,'#ffffff',X-1,Y+16,18,1);px(ctx,'#ffffff',X-1,Y-1,1,18);px(ctx,'#ffffff',X+16,Y-1,1,18);drawIcon(m.k,X,Y,1)}
+function useItem(kk){const k=kk||S.sel;if(!k)return;const d=DIRS[P.dir],x=P.x+8,y=P.y+10;
   if(k.startsWith('m_')){const t=k.slice(2);if((S.bag[t]||0)<=0){cycleItem(1);return}S.bag[t]--;eatShroom(t);P.icd=20;if(S.bag[t]<=0){cycleItem(1);if(S.sel===k)S.sel=usable()[0]||null}save();return}
   if(CONS[k]){if((S.inv[k]||0)<=0){cycleItem(1);return}if(k==='s_return'&&(G.duel||G.bossDie)){sfx('tink');return}S.inv[k]--;useCons(k);P.icd=24;if(S.inv[k]<=0){cycleItem(1);if(S.sel===k)S.sel=usable()[0]||null}save();return}
   if(k.startsWith('disc_')){const D=ITEMS[k];if(G.discOut){sfx('tink');G.floats.push({x:P.x+8,y:P.y-4,s:'DISC IS OUT',t:40,c:'#ffe060'});return}let vx=IN.x,vy=IN.y;if(!vx&&!vy){vx=d[0];vy=d[1]}const l=Math.hypot(vx,vy);
@@ -2030,7 +2045,7 @@ function updPlayer(){const p=P;stTick();updGoo();
   if(IN.pa&&swordLv()){p.atk=14;p.swing++;p.atkHeld=1;p.charge=0;sfx('sword');return}
   if(IN.pb&&p.rollCd===0&&!stOk())stTired();else if(IN.pb&&p.rollCd===0){stSpend(TUNE.stamina.roll);let dx=IN.x,dy=IN.y;if(!dx&&!dy){dx=DIRS[p.dir][0];dy=DIRS[p.dir][1]}const l=Math.hypot(dx,dy);p.rvx=dx/l;p.rvy=dy/l;p.roll=14;p.rollCd=34;p.charge=0;p.atkHeld=0;sfx('roll');return}
   if(IN.pj&&p.z===0&&!stOk())stTired();else if(IN.pj&&p.z===0){stSpend(TUNE.stamina.jump);p.airRun=p.running;p.vz=3.4;p.z=0.1;sfx('jump')}
-  if(p.ibuf>0&&p.icd===0){p.ibuf=0;useItem()}
+  if(p.ibuf>0&&p.icd===0){p.ibuf=0;useItem(G.smart&&TUNE.smart.on?G.smart.k:null)}
   const ix=IN.x,iy=IN.y;
   if(ix||iy){const l=Math.hypot(ix,iy),sp=(p.charge>0?0.7:(S.items.boots?1.6:1.3))*(G.bf.swift>0?1.5:1)*(G.bf.tiny>0?1.25:1)*(G.bf.chill>0?0.6:1)*(p.winded?0.8:1)*(G.bf.sticky>0?0.7:1);
     if(!p.charge){const keep=(p.dir===0&&iy<0)||(p.dir===2&&iy>0)||(p.dir===1&&ix>0)||(p.dir===3&&ix<0);if(!keep)p.dir=Math.abs(ix)>=Math.abs(iy)&&ix?(ix>0?1:3):(iy>0?2:0)}
@@ -2207,7 +2222,7 @@ function qbWin(own){const n=TUNE.qbar.slots,i=Math.max(0,own.indexOf(S.sel));let
 function drawQBar(){px(ctx,'#000',0,QB,W,H-QB);if(!S)return;const own=usable(),open=G.mode==='qbar',n=TUNE.qbar.slots,sw=17,x0=Math.round((W-n*sw)/2),y=QB+2;
   px(ctx,'#2a2036',0,QB,W,1);if(!own.length){txt('NO ITEMS YET',128,QB+7,'#4a3a5a','center');return}
   const o=qbWin(own),si=own.indexOf(S.sel);
-  for(let j=0;j<n;j++){const k=own[o+j],x=x0+j*sw;px(ctx,'#1c1528',x,y,16,16);if(k)drawIcon(k==='chakram'&&S.items.storm?'storm':k,x,y)}
+  for(let j=0;j<n;j++){const k=own[o+j],x=x0+j*sw;px(ctx,'#1c1528',x,y,16,16);if(k)drawIcon(k==='chakram'&&S.items.storm?'storm':k,x,y);if(k&&G.smart&&G.smart.k===k&&(G.t>>3)%2){px(ctx,'#ffffff',x,y,16,1);px(ctx,'#ffffff',x,y+15,16,1);px(ctx,'#ffffff',x,y,1,16);px(ctx,'#ffffff',x+15,y,1,16)}}
   if(o>0)for(let i=0;i<3;i++)px(ctx,'#a99db2',x0-6+i,y+8-i,1,i*2+1);if(o+n<own.length)for(let i=0;i<3;i++)px(ctx,'#a99db2',x0+n*sw+4-i,y+8-i,1,i*2+1);
   if(si>=0){const tx=x0+(si-o)*sw-1;G.qbX=G.qbX==null||Math.abs(G.qbX-tx)>sw*3?tx:G.qbX+(tx-G.qbX)*0.5;const cx=Math.round(G.qbX),c=open?'#ffd060':'#ff7a2f';
     px(ctx,c,cx,y-1,18,1);px(ctx,c,cx,y+16,18,1);px(ctx,c,cx,y-1,1,18);px(ctx,c,cx+17,y-1,1,18)}
@@ -2246,7 +2261,7 @@ function updatePlay(){updTraps();
   if(G.golfWait&&G.mode==='play'&&--G.golfWait<=0){G.golfWait=0;const h=HOLES[DUN[G.dn].hole-1];say('The ghostly basket still waits. HOLE '+h.n+', PAR '+h.par+'.',()=>startGolf());return}
   if(G.tutEnter&&G.mode==='play'&&--G.tutEnter<=0){G.tutEnter=0;startGolf(0,1);return}
   if(G.holeEnter&&G.mode==='play'&&--G.holeEnter.t<=0){const n=G.holeEnter.n;G.holeEnter=null;G.holeRet={x:G.room.x,y:G.room.y,px:P.x,py:P.y};enterDungeon(HD0+n);return}
-  if(G.bossDie)updBossDie();else{updPlayer();updTee();gateNear()}
+  if(G.bossDie)updBossDie();else{updPlayer();updTee();gateNear();updSmart()}
   if(G.mode!=='play'&&G.mode!=='dialog'&&G.mode!=='hold')return;
   updNpcs();
   for(const e of G.ents.slice())updEnemy(e);
@@ -2454,7 +2469,7 @@ function lmTalk(id){const L=LMS[id];S.lm=S.lm||[];const first=!S.lm.includes(id)
   say(head+lore)}
 
 function drawWorld(){ctx.drawImage(G.bg,0,0);animTiles();drawTraps();drawPuzzle();if(G.room.kind==='cave')drawCaveDecor();
-  drawGoo();if(G.room.lm)drawLandmark(LMS[G.room.lm.id],G.room.lm);drawTee();drawCavFlag();G.npcs.forEach(drawNpc);G.picks.forEach(drawPick);
+  drawGoo();if(G.room.lm)drawLandmark(LMS[G.room.lm.id],G.room.lm);drawTee();drawCavFlag();G.npcs.forEach(drawNpc);drawSmart();G.picks.forEach(drawPick);
   for(const b of G.bombs){ctx.drawImage(BOMBI,Math.round(b.x),Math.round(b.y));if(b.t<25&&(b.t>>1)%2)px(ctx,'rgba(255,80,40,0.6)',Math.round(b.x),Math.round(b.y),8,8)}
   G.ents.slice().sort((a,b)=>a.y-b.y).forEach(drawEnemy);
   if(S.q.cat===2){const tp=G.trail.length>=24?G.trail[G.trail.length-24]:[P.x-12,P.y+4];ctx.drawImage(gs('cat',NPCM.mittens.pal,'cat',tp[0]>P.x?'f':''),Math.round(tp[0]),Math.round(tp[1])+2)}

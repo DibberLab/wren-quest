@@ -345,6 +345,15 @@ fresh();go(18,23);Q.G.slicks=[];Q.gooAt(100,100,1);step(Q.G.slicks[0].r<=8,'a bi
  Q.startGolf(10);T(3);const g=Q.G.golf;if(g){g.c.weather='fog';g.ph='aim';g.msg=null;g.lennyAt=null;T(2);step(g.msg&&/LENNY: FOG/.test(g.msg.s),'weather at the tee: he calls it even while away');
   g.c.weather='clear';g.lie={x:g.lie.x,y:g.lie.y-40};g.msg=null;g.c.wind.s=0.02;T(2);step(!g.msg,'light wind away from the tee: he stays quiet');g.lie={x:g.lie.x,y:g.lie.y-20};g.c.wind.s=0.12;T(2);step(g.msg&&/LENNY/.test(g.msg.s),'strong wind: he calls it')}
  Q.G.golf=null;Q.G.mode='play';Q.S.lenny=0;Q.S.lennyOff=0}
+// smart tool: facing something only one tool handles, the item button uses that tool and the selection stays
+{fresh();go(18,23);Q.P.x=112;Q.P.y=120;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;Q.G.ents=[];Q.G.npcs=[];Q.S.items.pick=1;Q.S.items.bow=1;Q.S.sel='bow';
+ const c=Math.floor((Q.P.x+8)/16),w=Math.floor((Q.P.y+11-14)/16);Q.setTile(c,w,Q.RK);Q.P.dir=0;T(2);
+ step(Q.G.smart&&Q.G.smart.k==='pick'&&Q.G.smart.c===c&&Q.G.smart.w===w,'facing a rock, the smart tool is the Pick-Shovel');Q.P.icd=0;Q.P.atk=0;press('KeyK');for(let i=0;i<20;i++)T(1);
+ step(Q.G.room.t[w*16+c]!==Q.RK&&Q.S.sel==='bow','the item button breaks the rock and the bow stays selected');
+ Q.setTile(c,w,Q.RK);Q.G.ents=[Q.makeEnemy('skeleton',Q.P.x+30,Q.P.y,1)];T(2);step(!Q.G.smart,'with a foe close by, the item button keeps the selected item');Q.G.ents=[];
+ Q.S.items.pick=0;Q.S.items.bombs=1;Q.S.bombs=3;Q.setTile(c,w,Q.CR);T(2);step(Q.G.smart&&Q.G.smart.k==='bombs','no Pick-Shovel: a cracked wall picks bombs');Q.S.bombs=0;T(2);step(!Q.G.smart,'with no bombs left, nothing is suggested');
+ Q.S.items.flame=1;Q.setTile(c,w,Q.GR);Q.setTile(c,w-2,Q.TH);T(2);step(Q.G.smart&&Q.G.smart.k==='flame','thorns a few tiles ahead pick the Flame Rod');
+ Q.S.sel='flame';T(2);step(!Q.G.smart,'no hint when the right tool is already selected');Q.setTile(c,w-2,Q.GR);Q.S.sel='bow'}
 // three save slots: each keeps its own game; the title loads the one you pick; erase empties it
 fresh();for(let i=0;i<3;i++)Q.eraseSave(i);Q.G.slot=1;Q.S.gems=111;Q.save();Q.G.slot=2;Q.S.gems=222;Q.save();
 step(!Q.slotInfo(0)&&Q.loadSave(1).gems===111&&Q.loadSave(2).gems===222,'two slots keep their own games and the third stays empty');
@@ -369,6 +378,7 @@ shot('quick bar open',()=>{worst();go(18,23);let b=null,bl=-1;for(const k of Q.u
 shot('quick bar scrolled',()=>{worst();go(18,23);const o=Q.usable();Q.S.sel=o[o.length-1]});
 shot('quick bar open last',()=>{worst();go(18,23);const o=Q.usable();Q.S.sel=o[o.length-1];Q.G.qb={rep:0};Q.G.mode='qbar'});
 shot('lenny cameo',()=>{worst();Q.S.lenny=1;Q.S.lennyOff=1;go(18,23);Q.G.floats=[];Q.lennyCameo('LENNY: HOLE 27 IS NORTH-WEST');Q.G.floats.push({x:128,y:40,s:'LENNY: NEEDS FLAME ROD, HOLE 3',t:170,c:'#a0d0ff'})});
+shot('smart tool icon',()=>{worst();go(18,23);Q.P.x=112;Q.P.y=40;Q.G.ents=[];Q.S.items.pick=1;Q.S.sel='bow';Q.P.dir=0;Q.setTile(7,1,Q.RK);Q.updSmart()});
 shot('quick bar caddie bell',()=>{worst();Q.S.items.bell=1;go(18,23);Q.S.sel='bell';Q.G.qb={rep:0};Q.G.mode='qbar'});
 shot('quick bar open first',()=>{worst();go(18,23);Q.S.sel=Q.usable()[0];Q.G.qb={rep:0};Q.G.mode='qbar'});
 shot('quick bar open potion',()=>{worst();go(18,23);Q.S.sel='p_stone';Q.G.qb={i:0,rep:0,t:0};Q.G.mode='qbar'});
