@@ -414,6 +414,13 @@ fresh();go(18,23);Q.G.slicks=[];Q.gooAt(100,100,1);step(Q.G.slicks[0].r<=8,'a bi
  const k=Q.G.npcs.find(n=>n.kingGlass===12);if(step(!!k,'the King\'s glass shadow waits by tee 12')){Q.P.x=k.x+10;Q.P.y=k.y+10;T(2);step(Q.G.mode==='dialog'&&Q.S.kingSeen.includes(12),'coming close, he speaks');adv();T(2);step(!Q.G.npcs.some(n=>n.kingGlass),'then he shatters')}
  go(x,y);Q.onEnter();Q.G.mode='play';Q.G.dlg=null;step(!Q.G.npcs.some(n=>n.kingGlass),'he only comes once');
  Q.S.shards.push(Q.HD0+12);const h3=Q.HOLES[12],[x3,y3]=h3.key.split(',').map(Number);go(x3,y3);Q.onEnter();Q.G.mode='play';Q.G.dlg=null;step(!Q.G.npcs.some(n=>n.kingGlass),'not by other tees')}
+// HELP pause page: fourth tab, scrolls; touch: every action has a button, E alone reaches every pause page, a held touch item button aims a curve
+{fresh();go(18,23);Q.G.mode='play';press('Enter');step(Q.G.mode==='pause','start pauses');for(let i=0;i<3;i++)press('KeyE');step(Q.G.ppage===3,'E reaches the HELP page');press('ArrowDown');step(Q.G.hscr===3,'down scrolls the help');for(let i=0;i<40;i++)press('ArrowDown');step(Q.G.hscr===Q.HELP.length-Q.HELP_ROWS,'it stops at the end');press('KeyQ');step(Q.G.ppage===2,'Q goes back a page');press('Enter');
+ step(Q.HELP.every(([c,t])=>t.length<=30),'every help line fits');
+ const TO=Q.TOUCH,tp=k=>{TO[k]=1;T(1);TO[k]=0;T(1)};Q.G.mode='play';tp('start');step(Q.G.mode==='pause','touch START pauses');for(let i=0;i<4;i++)tp('cyc');step(Q.G.ppage===0,'touch ITEM button cycles all four pause pages');tp('start');
+ const map={atk:'a',item:'i',roll:'b',jump:'j',start:'st',cyc:'r',up:'y',left:'x'};for(const [k,f] of Object.entries(map)){TO[k]=1;Q.poll();step(!!Q.IN[f],'touch '+k+' works');TO[k]=0;Q.poll()}
+ Q.G.mode='play';Q.G.ents=[];Q.G.npcs=[];Q.G.smart=null;Q.G.hitstop=0;Q.S.sel='disc_putt';Q.P.icd=0;Q.G.discOut=0;TO.item=1;T(Q.TUNE.curve.hold+3);step(Q.P.daim&&Q.P.daim.t>=Q.TUNE.curve.hold,'holding the touch item button aims a curve');TO.item=0;T(2);Q.G.shots=[];Q.G.discOut=0;
+ Q.P.icd=0;TO.cyc=1;T(Q.TUNE.qbar.hold+3);step(Q.G.mode==='qbar','holding the touch item-cycle button opens the quick bar');TO.cyc=0;T(3);Q.G.mode='play'}
 // three save slots: each keeps its own game; the title loads the one you pick; erase empties it
 fresh();for(let i=0;i<3;i++)Q.eraseSave(i);Q.G.slot=1;Q.S.gems=111;Q.save();Q.G.slot=2;Q.S.gems=222;Q.save();
 step(!Q.slotInfo(0)&&Q.loadSave(1).gems===111&&Q.loadSave(2).gems===222,'two slots keep their own games and the third stays empty');
@@ -442,6 +449,8 @@ shot('smart tool icon',()=>{worst();go(18,23);Q.P.x=112;Q.P.y=40;Q.G.ents=[];Q.S
 shot('elite foes',()=>{worst();go(18,23);Q.G.ents=[];['tough','split','blink'].forEach((k,i)=>{const e=Q.makeEnemy('skeleton',60+i*50,60,5);e.spawn=0;e.elite=k;Q.G.ents.push(e)});Q.S.seen={}});
 shot('golf keeper guard',()=>{worst();Q.enterDungeon(Q.HD0+9);T(60);Q.G.mode='play';Q.G.dlg=null;const b=Q.G.dg.boss;b.t=Q.dunTiles(b);Q.setRoom(b);Q.P.x=112;Q.P.y=124;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;Q.G.bossPending=1;Q.G.pendingShut=0;T(2);Q.G.mode='play';Q.G.dlg=null});
 shot('king glass talk',()=>{worst();Q.S.shards=[];for(let i=1;i<=20;i++)Q.S.shards.push(Q.HD0+i);const h=Q.HOLES[20],[x,y]=h.key.split(',').map(Number);go(x,y);Q.P.x=8;Q.P.y=150;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;const k=Q.G.npcs.find(n=>n.kingGlass);if(k){Q.P.x=k.x+10;Q.P.y=k.y+10;T(2);for(let i=0;i<200;i++)T(1)}});
+shot('pause help top',()=>{worst();go(18,23);Q.G.mode='pause';Q.G.ppage=3;Q.G.hscr=0});
+shot('pause help end',()=>{worst();go(18,23);Q.G.mode='pause';Q.G.ppage=3;Q.G.hscr=Q.HELP.length-Q.HELP_ROWS});
 shot('curve aim',()=>{worst();go(18,23);Q.G.ents=[];Q.S.sel='disc_putt';Q.P.x=112;Q.P.y=100;Q.P.daim={t:99,c:-0.65,dir:0}});
 shot('curve aim edge',()=>{worst();go(18,23);Q.G.ents=[];Q.S.sel='disc_putt';Q.P.x=228;Q.P.y=20;Q.P.daim={t:99,c:1,dir:3}});
 shot('quick bar caddie bell',()=>{worst();Q.S.items.bell=1;go(18,23);Q.S.sel='bell';Q.G.qb={rep:0};Q.G.mode='qbar'});
