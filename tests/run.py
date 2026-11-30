@@ -28,7 +28,7 @@ def build_copy():
     d = tempfile.mkdtemp(prefix='wq-test-')
     p = pathlib.Path(d) / 'index.html'
     p.write_text(out)
-    return p.as_uri()
+    return p.as_uri() + '?api=off'   # never call the live relay from tests; live talk is tested with a fake talkPost
 
 # ---------------------------------------------------------------- JS helpers
 PRE = """const Q=window.__WQ,T=n=>{for(let i=0;i<n;i++)Q.tick()},K=Q.K,
@@ -435,6 +435,43 @@ fresh();go(18,23);Q.G.slicks=[];Q.gooAt(100,100,1);step(Q.G.slicks[0].r<=8,'a bi
  step(Q.S.upg.pack&&Q.S.gems===350&&Q.packCap()===15,'BUY takes the gems and the Big Pack holds 15');step(!Q.shopStock(ps[1],0).some(o=>o.item==='u_pack'),'an owned upgrade leaves the shelf');
  Q.S.upg.towel=1;Q.S.lenny=1;Q.startGolf(5);T(3);const g=Q.G.golf;if(g){const s0=g.strokes;Q.footFault();step(g.strokes===s0,'the towel wipes away the first foot fault');Q.footFault();step(g.strokes===s0+1,'only one per hole')}Q.G.golf=null;Q.G.mode='play';
  const c0=Q.discCol('disc_mid');Q.S.dye='dye_frost';step(Q.discCol('disc_mid')==='#7fd8ff'&&Q.discCol('rd_comet')!=='#7fd8ff','a dye colours your discs (not the rare ones)');Q.S.dye=null;step(Q.discCol('disc_mid')===c0,'without a dye they look as before')}}
+// live talk (Claude through the relay), with a fake relay: talkPost is swapped for a function that answers at once, so no network and no cost
+{const sent=[];let script=[];const fakeOn=()=>{Q.TALK.url='https://relay.test';Q.TALK.live=true;Q.talkPost=(path,body)=>{sent.push({path,body});return{then(ok,err){try{const r=script.length?script.shift():{line:'Mm.',mood:'bored',act:{type:'none'},replies:[{text:'A'},{text:'B'},{text:'C'}],rapport:0,note:'',end:false};if(r instanceof Error)throw r;return ok(typeof r==='function'?r(path,body):r)}catch(e){err&&err(e)}}}}};
+ const turn=(o)=>Object.assign({line:'Well. The apprentice.',mood:'wary',act:{type:'none'},replies:[{text:'I have been awake since the third hole.'},{text:'[trips over a goat] I meant that.'},{text:'Who owns this road?'}],rapport:0,note:'',end:false},o);
+ const folkAt=kind=>{for(let y=0;y<Q.WH;y++)for(let x=0;x<Q.WW;x++){const k=x+','+y;if(Q.h2(x,y,555)>=Q.TUNE.folk||Q.NPCAT[k]||Q.ARENA.has(k)||Q.DSCR[k]||Q.BASKETS.has(k)||Q.CAVES[k]||k===Q.START.join(','))continue;go(x,y);Q.onEnter();Q.G.mode='play';Q.G.dlg=null;const n=Q.G.npcs.find(o=>o.wand&&o.sid&&(!kind||o.kind===kind));if(n)return n}return null};
+ fresh();fakeOn();const n=folkAt('talk')||folkAt();
+ if(step(!!n,'a stranger stands on a seeded screen')){const key=Q.G.room.key;go(...key.split(',').map(Number));Q.onEnter();const n2=Q.G.npcs.find(o=>o.wand);step(n2&&n2.name===n.name&&n2.sid===n.sid,'the same stranger is there on every visit');
+  script=[turn({soul:{title:'toll-keeper',gist:'Keeps a toll nobody pays.'},note:'smelled of goat',rapport:1})];Q.talkTo(n2);
+  step(Q.G.mode==='talk'&&Q.G.talk.turn&&Q.G.talk.turn.line==='Well. The apprentice.','talking to a stranger opens a live conversation');
+  const b=sent.at(-1).body;step(b.speaker.new===true&&b.speaker.trade&&b.speaker.temper&&b.world.next_hole&&Array.isArray(b.secrets)&&b.secrets.length<=5&&b.secrets.every(s=>s.id&&s.what&&s.where)&&/walks up/.test(b.said),'the scene carries the card, the world and up to five real secrets');
+  const s=Q.soulOf(n.sid);step(s.title==='toll-keeper'&&s.gist&&s.mem[0]==='smelled of goat'&&s.r===1,'Claude fills in who they are, and they remember Wren');
+  step(Q.talkOpts().length===4&&Q.talkOpts()[3].leave,'three replies and LEAVE, nothing to type');
+  // a paid hint
+  const sec=Q.G.talk.secrets[0];if(sec){script=[turn({line:'There. Now you know.'})];Q.G.talk.turn.replies[0].act={type:'pay',amount:10,for:'hint',id:sec.id};Q.S.gems=50;Q.G.talk.sel=0;press('KeyJ');
+   step(Q.S.gems===40&&Q.S.hinted.includes(sec.id),'paying for a hint takes the gems and marks the secret');step(/pays 10 gems/.test(sent.at(-1).body.said),'the character is told Wren paid')}
+  // a gift from someone who doesn't like him is ignored
+  script=[turn({act:{type:'give',what:'gems',amount:40}})];const g0=Q.S.gems;Q.G.talk.sel=1;press('KeyJ');step(Q.S.gems===g0,'a stranger who barely knows Wren can\'t hand out gems');
+  // a job: clear the screen next door, then come back to be paid
+  const job=Q.G.talk.jobs.find(j=>j.kind==='clear');if(step(!!job,'a job is built from a real neighbouring screen')){script=[turn({line:'Go on then.'})];Q.G.talk.turn.replies[2].act={type:'job',kind:'clear',target:job.target,reward:30};Q.G.talk.sel=2;press('KeyJ');
+   step(s.job&&s.job.target===job.target,'taking the job records it');Q.jobsTick('clear',job.target.slice(2));step(s.job.done===1,'clearing that screen finishes it');
+   Q.G.talk.sel=3;press('KeyJ');step(Q.G.mode==='play'&&!Q.G.talk,'LEAVE ends the talk');const gm=Q.S.gems;script=[turn({})];Q.talkTo(n2);step(Q.S.gems===gm+30&&!s.job&&/finished/.test(sent.at(-1).body.memory.told),'coming back pays the reward and tells them');press('KeyL')}
+  step(Q.G.mode==='play','B walks away');
+  // the relay fails on the first turn: the written lines play instead
+  script=[new Error('down')];Q.talkTo(n2);step(Q.G.mode==='dialog','if the relay fails, the old written lines play');adv();
+  // a turn that ends the talk leaves only one way out
+  script=[turn({end:true})];Q.talkTo(n2);step(Q.talkOpts().length===1&&Q.talkOpts()[0].leave,'when they are done, Wren can only walk on');press('KeyJ')}
+ // a thief can rob Wren mid-conversation
+ fresh();fakeOn();const th=folkAt('thief');if(th){Q.S.gems=100;script=[turn({act:{type:'steal'},end:true})];Q.talkTo(th);press('KeyJ');step(Q.S.gems<100&&Q.G.ents.some(e=>e.type==='thief'),'a thief can grab the purse and run')}
+ // the cast: a beat goes live, then counts as played
+ fresh();fakeOn();Q.S.shards=[Q.HD0+1];const st=Q.castState('goose');script=[turn({line:'Rule 4.2. Your back foot. I saw it.'}),turn({end:true})];step(Q.beatTalk('goose',()=>{})&&Q.G.mode==='talk','Goose\'s beat is live');
+ step(sent.at(-1).body.beat&&/This meeting is about/.test(sent.at(-1).body.beat.about)&&sent.at(-1).body.speaker.gist,'it carries his card and what the beat is about');press('KeyJ');press('KeyJ');step(st.i===1&&Q.G.mode==='play','ending it moves him on to his next beat');
+ // Lenny always knows the way
+ fresh();fakeOn();Q.S.lenny=1;go(18,23);script=[turn({})];Q.lennyTalk();step(/hole 1/.test(sent.at(-1).body.beat.must),'Lenny is told the next hole, to say if asked');press('KeyL');
+ // story scenes: fetched ahead, played live if they fit, written pages otherwise
+ fresh();fakeOn();const pg=Q.SCENES.first.map((p,i)=>'Live page '+(i+1)+'.');script=[{pages:pg}];Q.scenePrefetch('first');Q.playScene('first');step(Q.G.scene.pages[0][2]==='Live page 1.'&&Q.G.scene.pages[0][1]===Q.SCENES.first[0][1],'a fetched scene plays with the same speakers');Q.G.scene=null;Q.G.mode='play';
+ script=[{pages:Q.SCENES.first.map(()=>'word '.repeat(60))}];Q.scenePrefetch('first');Q.playScene('first');step(Q.G.scene.pages[0][2]===Q.SCENES.first[0][2],'a page too long for the box keeps its written text');Q.G.scene=null;Q.G.mode='play';
+ // offline: no relay, the game still talks
+ fresh();Q.TALK.live=false;const n3=folkAt();if(n3){Q.talkTo(n3);step(['dialog','play'].includes(Q.G.mode)&&!Q.G.talk,'with no relay the written lines play')}adv();Q.G.mode='play';Q.TALK.live=false;Q.TALK.url=''}
 // three save slots: each keeps its own game; the title loads the one you pick; erase empties it
 fresh();for(let i=0;i<3;i++)Q.eraseSave(i);Q.G.slot=1;Q.S.gems=111;Q.save();Q.G.slot=2;Q.S.gems=222;Q.save();
 step(!Q.slotInfo(0)&&Q.loadSave(1).gems===111&&Q.loadSave(2).gems===222,'two slots keep their own games and the third stays empty');
@@ -470,6 +507,11 @@ shot('daily warp menu',()=>{worst();go(18,23);for(let i=1;i<=27;i++)Q.S.shards.p
 shot('pro shop upgrades',()=>{worst();const ps=Object.entries(Q.CAVES).find(([k,c])=>c.type==='proshop');const [x,y]=ps[0].split(',').map(Number);go(x,y);Q.setRoom(Q.caveRoom(ps[1],ps[0]));Q.P.x=112;Q.P.y=140;Q.onEnter();Q.G.mode='play';Q.G.dlg=null});
 shot('upgrade ask',()=>{worst();Q.collect({kind:'shop',item:'u_towel',price:120,x:100,y:112,w:16,h:16,perm:1});toOpts()});
 shot('golf hazard map',()=>{worst();Q.S.upg.map=1;go(18,23);Q.startGolf(8);T(3);const g=Q.G.golf;g.ph='aim';g.t=200;g.mk={x:g.c.tee.x-120,y:g.c.tee.y-200};g.pv=null});
+{const fakeT=o=>{Q.TALK.url='https://relay.test';Q.TALK.live=true;Q.talkPost=()=>({then(ok){return ok(Object.assign({line:'You want to know who owns the seventh fairway, apprentice? Same people who own the rain. Pay the toll or swim the bog, and the bog has opinions about strangers like you.',mood:'scheming',act:{type:'none'},replies:[{text:'The bog and I have an understanding, sir. Mostly.'},{text:'[falls into the toll booth] IS THIS THE TOLL?'},{text:'Who did you used to be, before the toll?'}],rapport:0,note:'',end:false,soul:{title:'toll-keeper of the bog road'}},o))}})};
+ const talkShot=(name,o,f)=>shot('talk '+name,()=>{worst();go(18,23);fakeT(o);Q.startTalk({sid:'f:test',name:'Bartholomew Quince',card:{},kind:'talk',legacy:()=>{}});if(f)f()});
+ talkShot('turn',{});talkShot('last reply',{},()=>{Q.G.talk.sel=2});talkShot('leave',{},()=>{Q.G.talk.sel=3});talkShot('ended',{end:true});
+ talkShot('waiting',{},()=>{Q.G.talk.wait=true;Q.G.talk.waitT=200});talkShot('second page',{line:'word '.repeat(45)},()=>{});
+ shot('adults only notice',()=>{worst();Q.ADULT=false;Q.G.mode='title';Q.G.t=16});Q.ADULT=true;Q.TALK.live=false;Q.TALK.url=''}
 shot('curve aim',()=>{worst();go(18,23);Q.G.ents=[];Q.S.sel='disc_putt';Q.P.x=112;Q.P.y=100;Q.P.daim={t:99,c:-0.65,dir:0}});
 shot('curve aim edge',()=>{worst();go(18,23);Q.G.ents=[];Q.S.sel='disc_putt';Q.P.x=228;Q.P.y=20;Q.P.daim={t:99,c:1,dir:3}});
 shot('quick bar caddie bell',()=>{worst();Q.S.items.bell=1;go(18,23);Q.S.sel='bell';Q.G.qb={rep:0};Q.G.mode='qbar'});
