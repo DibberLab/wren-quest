@@ -138,7 +138,8 @@ const TUNE={
   shroom:{springVz:4.4,frostR:22},             // Spring Cap jump launch (normal 3.4); Frost Cap freeze radius (px)
   // curve throws: hold the item button this many frames to aim; left/right moves the bend by step a frame; turn = rad/frame at full bend, fading to 0 over frames
   curve:{hold:12,step:0.05,turn:0.11,frames:32},
-  daily:{par:25,under:50},                      // hole of the day: gems for the first finish each day at par / under par
+  daily:{par:25,under:50},
+  shop:{pack:15},                                // the Big Pack raises each potion and scroll stack from 9 to this                      // hole of the day: gems for the first finish each day at par / under par
   king:{at:[12,21],near:36},                   // the King's glass shadow waits by these tees (once each), and speaks when Wren comes this close (px)
   gk:{holes:[9,18,27],daze:300,dmg:1.5,minCurve:0.35}, // golf keepers: guarded until a curved disc dazes them (frames), then sword hits x dmg; a disc must bend at least minCurve of full
   smart:{on:1,reach:4,foeClear:64},           // ...and it stands down when a foe is this close (px), so fights use the selected item                        // smart tool: on/off, and how many tiles ahead a ranged target (thorns, obsidian, crystal eye) counts
@@ -376,6 +377,8 @@ function relicIcon(k,x,y){switch(k){
   case'hourglass':px(ctx,'#8a5a2a',x+3,y+1,10,2);px(ctx,'#8a5a2a',x+3,y+13,10,2);for(let i=0;i<5;i++){px(ctx,'#c0e0ff',x+4+i,y+3+i,8-i*2,1);px(ctx,'#e0c060',x+4+i,y+12-i,8-i*2,1)}break;
   case'whistle':px(ctx,'#1a1020',x+1,y+5,14,7);px(ctx,'#a0e0ff',x+2,y+6,12,5);px(ctx,'#1a1020',x+10,y+7,2,2);px(ctx,'#ffffff',x+3,y+6,6,1);break}}
 function drawIcon(k,x,y,nc){if(!k)return;
+  if(UPG[k]){const u=UPG[k];if(u.dye){px(ctx,'#1a1020',x+1,y+5,14,8);px(ctx,u.c,x+2,y+6,12,6);px(ctx,'#ffffff',x+4,y+7,4,1);return}if(k==='u_map'){px(ctx,'#1a1020',x+1,y+2,14,12);px(ctx,'#f0e0b0',x+2,y+3,12,10);px(ctx,'#4080d0',x+4,y+6,5,4);px(ctx,'#ff6050',x+9,y+4,1,1);px(ctx,'#ff6050',x+10,y+5,1,1);px(ctx,'#ff6050',x+11,y+6,1,1);return}
+    if(k==='u_towel'){px(ctx,'#1a1020',x+3,y+1,10,14);px(ctx,'#f0f0f0',x+4,y+2,8,12);px(ctx,'#e04040',x+4,y+5,8,1);px(ctx,'#e04040',x+4,y+10,8,1);return}px(ctx,'#1a1020',x+2,y+3,12,12);px(ctx,'#c08040',x+3,y+4,10,10);px(ctx,'#805020',x+3,y+7,10,1);px(ctx,'#ffe060',x+7,y+8,2,2);return}
   if(CONS[k]){const c=CONS[k].c;if(k[0]==='p'){px(ctx,'#1a1020',x+5,y+1,6,4);px(ctx,'#c0a080',x+6,y+1,4,2);px(ctx,'#1a1020',x+2,y+4,12,11);px(ctx,'#d0e8f0',x+3,y+5,10,9);px(ctx,c,x+3,y+8,10,6);px(ctx,'#ffffff',x+4,y+6,2,2)}
     else{px(ctx,'#1a1020',x+1,y+3,14,10);px(ctx,'#f0e0b0',x+2,y+4,12,8);px(ctx,'#c0a070',x+1,y+3,3,10);px(ctx,'#c0a070',x+12,y+3,3,10);px(ctx,'#806040',x+5,y+6,6,1);px(ctx,'#806040',x+5,y+8,5,1);disc(ctx,c,x+8,y+11,2)}
     if(!nc)txt(''+(S.inv[k]||0),x+16,y+9,'#ffffff','right');return}if(RELM[k]){relicIcon(k,x,y);return}switch(k){
@@ -593,7 +596,7 @@ const NPCS=[
  {id:'shroomer',spr:'shroom',pal:{r:'#e03030',w:'#ffffff',s:'#f0e0c0'},bio:['forest'],say(){const q=S.q,n=S.qgot.filter(i=>i.startsWith('shroom')).length;
    if(!q.shroom){q.shroom=1;save();return'Hey! You! Five of my cousins, the glowmoss shrooms, wandered off into the forests and swamps. They glow blue. Bring them home?'}
    if(q.shroom===1&&n<5)return n+' of 5 cousins found. They are not good at being lost. They are good at glowing.';
-   if(q.shroom===1){q.shroom=2;S.bombs=bombMax();S.inv.p_vigor=Math.min(9,(S.inv.p_vigor||0)+2);return['The family is together! Take this, two Vigor Potions, and a full stock of bombs.',()=>giveHeart('The mushroom gave you a HEART CONTAINER! It smells earthy.')]}
+   if(q.shroom===1){q.shroom=2;S.bombs=bombMax();S.inv.p_vigor=Math.min(packCap(),(S.inv.p_vigor||0)+2);return['The family is together! Take this, two Vigor Potions, and a full stock of bombs.',()=>giveHeart('The mushroom gave you a HEART CONTAINER! It smells earthy.')]}
    return'Family reunion was great. Cousin Gary is still glowing.'}},
  {id:'courier',spr:'frog',pal:{g:'#50b050',l:'#e0e080'},bio:['lake'],say(){const q=S.q;
    if(!q.letter){q.letter=1;save();return'Ribbit! Glasswater Post, at your service. I dropped a letter somewhere in the mountains to the west. It is for the hermit in the snowy north. Deliver it?'}
@@ -1179,13 +1182,13 @@ function folkTalk(n){const nm=n.name.toUpperCase()+': ';n.tk++;
   case'busy':say(nm+LINK_TALK[(n.tk-1)%LINK_TALK.length]);n.t=0;break;
   case'sage':say(nm+(n.tk===1?'Listen close, little hero. ':'')+pick(HINTS));break;
   case'trader':{const c=CONS[n.item];if(n.sold){say(nm+'Pleasure doing business. Mind the goo.');break}if(!n.offered){n.offered=1;say(nm+'Fine wares, fair prices! One '+c.n+' for '+n.price+' gems. Talk to me again to buy it.');break}
-    if(S.gems<n.price){say(nm+'That is '+n.price+' gems. Your purse says otherwise.');break}if((S.inv[n.item]||0)>=9){say(nm+'Your pack is too full for this one.');break}S.gems-=n.price;S.inv[n.item]=(S.inv[n.item]||0)+1;n.sold=1;sfx('key');say(nm+'Sold! One '+c.n+'. '+c.d+'.');save();break}
+    if(S.gems<n.price){say(nm+'That is '+n.price+' gems. Your purse says otherwise.');break}if((S.inv[n.item]||0)>=packCap()){say(nm+'Your pack is too full for this one.');break}S.gems-=n.price;S.inv[n.item]=(S.inv[n.item]||0)+1;n.sold=1;sfx('key');say(nm+'Sold! One '+c.n+'. '+c.d+'.');save();break}
   case'gift':{if(n.gave){say(nm+n.talk[0]);break}n.gave=1;const r=R();let m;
     if(r<0.35){const g=5+ri(6);S.gems=Math.min(999,S.gems+g);m='Here, take '+g+' gems. I found them in a boot.'}
     else if(r<0.6){S.hp=Math.min(S.maxHp,S.hp+4);m='You look tired. Have some soup. (Healed 2 hearts.)';sfx('heart')}
     else if(r<0.8){S.bombs=Math.min(bombMax(),S.bombs+3);m='Three bombs. Please do not ask where I got them.'}
-    else if(r<0.93){const k=pick(CONSK);S.inv[k]=Math.min(9,(S.inv[k]||0)+1);m='Take this '+CONS[k].n+'. I never use it.'}
-    else{S.inv.p_elixir=Math.min(9,(S.inv.p_elixir||0)+1);m='An ELIXIR. Keep it in your pack. It has saved me twice.'}
+    else if(r<0.93){const k=pick(CONSK);S.inv[k]=Math.min(packCap(),(S.inv[k]||0)+1);m='Take this '+CONS[k].n+'. I never use it.'}
+    else{S.inv.p_elixir=Math.min(packCap(),(S.inv.p_elixir||0)+1);m='An ELIXIR. Keep it in your pack. It has saved me twice.'}
     sfx('gem');say(nm+m);save();break}
   case'thief':say(nm+'Oh, what a lovely purse you have, friend! May I see?',()=>folkSteal(n));break;
   case'bandit':folkBandit(n);break;
@@ -1219,7 +1222,14 @@ const CONS={p_heal:{n:'HEALTH POTION',d:'Restores all hearts',c:'#ff3040',price:
 const CONSK=Object.keys(CONS);
 function owned(k){if(CONS[k])return(S.inv[k]||0)>0;return!!S.items[k]}
 function usable(){return INV.filter(owned)}
-function itemInfo(k){if(CONS[k])return[CONS[k].n,CONS[k].d];const it=ITEMS[k];return it?[it.n,it.d||'']:['','']}
+// pro shop upgrades: one-time buys, each with one job
+const UPG={u_map:{n:'HAZARD MAP',d:'Aim lines turn red over water and out of bounds',price:100,c:'#ff6050'},u_towel:{n:'CADDIE TOWEL',d:'Lenny wipes away one foot fault per hole',price:120,c:'#f0f0f0'},u_pack:{n:'BIG PACK',d:'Carry 15 of each potion and scroll',price:150,c:'#c08040'},
+  dye_ember:{n:'EMBER DYE',d:'Your discs fly orange-red',price:40,dye:'#ff6a30',c:'#ff6a30'},dye_frost:{n:'FROST DYE',d:'Your discs fly ice blue',price:40,dye:'#7fd8ff',c:'#7fd8ff'},dye_moss:{n:'MOSS DYE',d:'Your discs fly deep green',price:40,dye:'#5ad070',c:'#5ad070'}};
+const packCap=()=>S.upg&&S.upg.pack?TUNE.shop.pack:9;
+function upgOwned(k){return k.startsWith('dye_')?(S.dyes||[]).includes(k):!!(S.upg&&S.upg[k.slice(2)])}
+function upgBuy(pk){const u=UPG[pk.item];ask(u.n+': '+u.d+'. '+u.price+' gems?',[['BUY',()=>{if(S.gems<u.price){say('That costs '+u.price+' gems. Come back when your purse is heavier!');return}S.gems-=u.price;pk.dead=1;sfx('secret');
+  if(u.dye){S.dyes=S.dyes||[];S.dyes.push(pk.item);S.dye=pk.item}else S.upg[pk.item.slice(2)]=1;save();say(u.n+'! '+u.d+'.')}],['NOT NOW',()=>{}]])}
+function itemInfo(k){if(UPG[k])return[UPG[k].n,UPG[k].d];if(CONS[k])return[CONS[k].n,CONS[k].d];const it=ITEMS[k];return it?[it.n,it.d||'']:['','']}
 function addSecret(id){if(!S.secrets.includes(id)){S.secrets.push(id);G.floats.push({x:128,y:40,s:'SECRET FOUND! '+S.secrets.length+'/'+NSEC,t:120,c:'#ff80ff'});sfx('secret')}}
 const ITEMS={
  chakram:{n:'CHAKRAM',d:'Stuns foes, grabs loot',msg:'You got the CHAKRAM! It stuns enemies and fetches loot. Tap Q/E to switch items, or hold Q/E to see them all.',give(){S.items.chakram=1;S.sel='chakram'}},
@@ -1260,7 +1270,7 @@ for(const w of ['boomerang','knives','lantern','axe','spear','fan','hammer','thu
 const swordLv=()=>S.items.sword||0,SWNAME=['NO SWORD','SWORD','EMBER BLADE','SUNFIRE BLADE'];
 const HINTS=['27 tee boxes hide 27 dungeons and 27 crown pieces, played in order. After each keeper, sink the ghostly hole in par or better: aim, plant your foot, lock power, then lock the curve. Watch the wind.','Hold the sword button to charge, then let go for a spin slash.','Roll through danger! Nothing can touch you mid-roll. Hold the roll button to sprint. Rolling, sprinting, jumping and spin attacks use the green stamina bar.','Low wooden hurdles block some paths: jump them. Land a jump on a glowing rune stone to sink stone pillars. Some chests sit on islands; wide moats need a sprinting jump.','Folk wander the land. Some chat, some trade, some give gifts. Some steal: chase a thief down, even into the next screen, to get your gems back.','Out of stamina? You are WINDED until the bar refills a little. Marebears ooze sticky white goo that slows you down, and a smitten Marebear may try to steal your heart for good.','Cracked rocks hide caves. A bomb will open them up.','Swing your sword at enemy shots to parry them back.','At full health your sword fires a beam.','The Obsidian Throne lies in the far northeast, past the lava fields.','Supply caves refill your bombs for free.','Huge caverns run beneath the land. Some hide under boulders, some under soft soil.','Underground, wisps burn bright. Do not let one get close.','Moles only show themselves to bite. Strike when they surface.','Ore veins sparkle in cavern walls. A pick-shovel turns them into gems.','Arrows cost a gem each. Spend wisely, or find the Endless Quiver.','Some cracked rocks hide secret dungeons. Solve their puzzles for relics you do not need, but will love.','Champions roam the wilds. Block, dodge, and strike while they recover.','A dojo master will arrange a fair fight with a champion.','Mushrooms do strange things. Red ones heal. The jester ones... who knows.','A rock somewhere talks. Keep talking back.','Every dungeon hides an upgrade in a treasure chest.','Ambushes seal you in. Clear both waves for a prize.','Chain kills quickly for combo bonuses.','Frozen foes take double damage. Try it on a boss.'];
 const SKEY='wrenquest-save-v3';
-function newState(){return{maxHp:8,hp:8,gems:0,bombs:0,arrows:0,items:{},sel:null,shards:[],kingSeen:[],keys:{},dun:{},caves:[],opened:[],arenas:[],visited:[],sx:START[0],sy:START[1],deaths:0,time:0,swl:1,swx:0,hpc:0,bk:{},champs:0,cavr:[],cvis:[],dug:[],q:{},gone:[],qgot:[],tk:{},kills:{},beats:[],cast:{},lm:[],cardGold:[],rival:{won:[],pend:[]},upg:{},golfLost:{},mareHearts:0,bounty:{},lenny:0,lennyOff:0,lennyTk:0,ng:0,nightWon:0,inv:{},relics:{},secrets:[],bag:{},seen:{},featherUsed:0,gold:0}}
+function newState(){return{maxHp:8,hp:8,gems:0,bombs:0,arrows:0,items:{},sel:null,shards:[],kingSeen:[],dyes:[],dye:null,keys:{},dun:{},caves:[],opened:[],arenas:[],visited:[],sx:START[0],sy:START[1],deaths:0,time:0,swl:1,swx:0,hpc:0,bk:{},champs:0,cavr:[],cvis:[],dug:[],q:{},gone:[],qgot:[],tk:{},kills:{},beats:[],cast:{},lm:[],cardGold:[],rival:{won:[],pend:[]},upg:{},golfLost:{},mareHearts:0,bounty:{},lenny:0,lennyOff:0,lennyTk:0,ng:0,nightWon:0,inv:{},relics:{},secrets:[],bag:{},seen:{},featherUsed:0,gold:0}}
 // Three save slots: SKEY-0..2. G.slot is the one in play.
 const NSLOT=3;G.slot=0;const skey=i=>SKEY+'-'+i;
 function save(){try{localStorage.setItem(skey(G.slot||0),JSON.stringify(S))}catch(e){}}
@@ -1339,7 +1349,7 @@ function updPuzzle(){const z=G.puz;if(!z||z.done)return;for(const k in z.cd)if(z
 // ================= HOLE CHALLENGE: DISC GOLF AFTER THE BOSS =================
 // Field throws: move the target marker, B picks the shot shape, A locks power (100% lands on the marker), A locks the release.
 // Within PUTT_FT the putting mini-game takes over: lock left/right, then up/down, inside the chains.
-const GOLF_MAX=TUNE.golf.maxThrow,GDISCS=Object.keys(TUNE.golf.discs),RDISCS=GDISCS.filter(k=>TUNE.golf.discs[k].rare),discCol=k=>ITEMS[k]?ITEMS[k].col:TUNE.golf.discs[k].col,PUTT_FT=TUNE.golf.puttFt,SHAPES=[['HYZER',-0.75],['STRAIGHT',0],['ANHYZER',0.75]];
+const GOLF_MAX=TUNE.golf.maxThrow,GDISCS=Object.keys(TUNE.golf.discs),RDISCS=GDISCS.filter(k=>TUNE.golf.discs[k].rare),discCol=k=>S&&S.dye&&!(TUNE.golf.discs[k]||{}).rare?UPG[S.dye].dye:ITEMS[k]?ITEMS[k].col:TUNE.golf.discs[k].col,PUTT_FT=TUNE.golf.puttFt,SHAPES=[['HYZER',-0.75],['STRAIGHT',0],['ANHYZER',0.75]];
 
 // ================= BIOME COURSES =================
 // Each hole's course takes the look and hazard of the biome its basket sits in. Hazards all play like water: +1 stroke, replay from the last lie.
@@ -1409,7 +1419,7 @@ function updGolf(){const g=G.golf;if(!g)return;const c=g.c;g.t++;if(G.shake>0)G.
   case'done':if(g.t>100&&(IN.pa||g.t>260))golfFinish();break}}
 // stance: a foot slides toward the lie; plant it in the green just behind the line. Early = off balance (weaker); past the line = foot fault, +1
 function footZone(){const F=TUNE.golf.foot,n=G.golf.h.n||0;return Math.max(F.zoneMin,F.zone-n*F.shrink)}
-function footFault(){const g=G.golf;if(g.tut){golfMsg('FOOT FAULT! NO PENALTY YET','#ff8070',70);return}g.strokes++;g.faults=(g.faults||0)+1;golfMsg(g.match?rivalNm()+': FOOT FAULT! +1':'FOOT FAULT! +1','#ff6050',70);sfx('tink')}
+function footFault(){const g=G.golf;if(g.tut){golfMsg('FOOT FAULT! NO PENALTY YET','#ff8070',70);return}if(S.upg&&S.upg.towel&&S.lenny&&!g.match&&!g.towel){g.towel=1;golfMsg('TOWEL! LENNY WIPES IT AWAY','#7fffd4',80);sfx('sel');return}g.strokes++;g.faults=(g.faults||0)+1;golfMsg(g.match?rivalNm()+': FOOT FAULT! +1':'FOOT FAULT! +1','#ff6050',70);sfx('tink')}
 function golfThrow(){const g=G.golf,s=golfAim(),clean=Math.abs(g.rel)<0.12;
   const a=s.a+g.rel*TUNE.golf.releaseAim,cv=s.cv+g.rel*TUNE.golf.releaseCurve,D=s.D*g.pw*(g.offBal?TUNE.golf.foot.offBalance:1),v0=Math.sqrt(2*0.05*Math.max(1,D));
   g.disc={x:g.lie.x,y:g.lie.y,a,v:v0,v0,cv,t:0,T:v0/0.05,zm:Math.min(18,6+12*D/GOLF_MAX),z:0,hitB:0,gd:gDisc()};g.ph='fly';g.trail=[];sfx('chak');
@@ -1516,7 +1526,7 @@ function drawGolf(){const g=G.golf,c=g.c;if(g.ph==='putt'&&g.pt){drawPutt();retu
   drawBasket({x:Math.round(c.bk.x)-8,y:Y(c.bk.y)-5,cx:c.bk.x,cy:Y(c.bk.y),made:g.made});
   if(g.match){const m=g.match;const kp=g.ra&&g.ra.from&&g.ra.i<g.ra.pts.length/2?g.ra.from:m.kl;if(!m.kin||g.ra)ctx.drawImage(gs('hd',CAST.goose.pal,'cgoose'),Math.round(kp.x)-8,Y(kp.y)-14);if(g.ra){const n=Math.min(g.ra.pts.length/2,Math.floor(g.ra.i));for(let i=Math.max(0,n-12);i<n;i++)px(ctx,'rgba(255,140,100,0.6)',Math.round(g.ra.pts[i*2]),Y(g.ra.pts[i*2+1]),1,1);if(n>0)disc(ctx,'#ff6040',Math.round(g.ra.pts[n*2-2]),Y(g.ra.pts[n*2-1])-3,3)}}
   const aiming=g.ph==='aim'||g.ph==='plant'||g.ph==='power'||g.ph==='rel';
-  if(aiming){if(!g.pv){const s=golfAim(),e=golfPath(g.lie.x,g.lie.y,s.a,s.D,s.cv);g.pv=e.pts}for(let i=0;i<g.pv.length;i+=8){const k=i/g.pv.length,q=Math.max(1,Math.round(1/z));px(ctx,'rgba(255,255,255,'+(0.35+0.5*k)+')',Math.round(g.pv[i]),Y(g.pv[i+1]),q,q)}
+  if(aiming){if(!g.pv){const s=golfAim(),e=golfPath(g.lie.x,g.lie.y,s.a,s.D,s.cv);g.pv=e.pts}const hm=S.upg&&S.upg.map;for(let i=0;i<g.pv.length;i+=8){const k=i/g.pv.length,q=Math.max(1,Math.round(1/z)),hx=g.pv[i],hy=g.pv[i+1],bad=hm&&(hx<4||hx>252||c.water.some(w=>hx>=w.x&&hx<=w.x+w.w&&hy>=w.y&&hy<=w.y+w.h));px(ctx,bad?'rgba(255,80,60,'+(0.6+0.4*k)+')':'rgba(255,255,255,'+(0.35+0.5*k)+')',Math.round(hx),Y(hy),bad?q+1:q,bad?q+1:q)}
     ctx.strokeStyle='rgba(255,255,255,0.14)';ctx.lineWidth=1/z;ctx.beginPath();ctx.arc(g.lie.x,Y(g.lie.y),gDisc().max,0,6.29);ctx.stroke();
     const mx=Math.round(g.mk.x),my=Y(g.mk.y),pul=(G.t>>3)%2,k=1/z,col=pul?'#ff7a2f':'#ffe060';ctx.strokeStyle=col;ctx.lineWidth=k;ctx.beginPath();ctx.arc(mx+0.5,my+0.5,5*k,0,6.29);ctx.stroke();px(ctx,col,mx-9*k,my,4*k,k);px(ctx,col,mx+5*k,my,4*k,k);px(ctx,col,mx,my-9*k,k,4*k);px(ctx,col,mx,my+5*k,k,4*k)}
   for(const q of g.trail)px(ctx,'rgba(255,255,255,'+(q.t/40)+')',Math.round(q.x),Y(q.y),1,1);
@@ -1904,20 +1914,20 @@ function roomLogic(){
 function caveSetup(rm){const cv=rm.cv,ty=cv.type,taken=S.caves.includes(cv.id);
   const sage={cave:1,solid:1,x:112,y:36,pal:{p:'#c8b8a0',q:'#8a7a68',y:'#ffffff'},pk:'sage'},merch={cave:1,solid:1,x:112,y:36,pal:{p:'#3a8a6a',q:'#1e4a3a',y:'#ffffff'},pk:'merch'};
   if(ty==='shop'||ty==='hcshop'||ty==='smith'||ty==='proshop'){G.npcs.push(ty==='proshop'?{cave:1,solid:1,x:112,y:36,spr:'hd',pal:{h:'#e04040',d:'#901818',r:'#ffffff',y:'#ffe060'},pk:'pro'}:ty==='smith'?{cave:1,solid:1,x:112,y:36,spr:'knight',pal:{a:'#8a5a3a',d:'#4a2a1a',r:'#ff8020'},pk:'smith'}:merch);const items=shopStock(cv,taken);
-    items.forEach((it,i)=>G.picks.push({kind:'shop',item:it.item,price:it.price,x:128-items.length*28+i*56+20,y:80,w:16,h:16,perm:1,cid:cv.id}))}
+    for(const row of [0,1]){const rs=items.filter(it=>(it.row||0)===row);rs.forEach((it,i)=>G.picks.push({kind:'shop',item:it.item,price:it.price,x:128-rs.length*28+i*56+20,y:row?112:80,w:16,h:16,perm:1,cid:cv.id}))}}
   else if(ty==='fount')G.npcs.push({fairy:1,x:120,y:52});
   else if(ty==='quest')G.npcs.push({cave:1,solid:1,x:112,y:36,pal:{p:'#b07a30',q:'#5a3a10',y:'#ffffff'},pk:'clerk'});
   else if(ty==='dojo')G.npcs.push({cave:1,solid:1,x:112,y:36,spr:'knight',pal:{a:'#e0b040',d:'#806010',r:'#ffffff'},pk:'master'});
   else{G.npcs.push(sage);if((ty==='gift'||ty==='gems')&&!taken)G.picks.push({kind:'chest',x:121,y:84,w:14,h:12,perm:1,content:ty==='gift'?'heartc':'gems50',cid:cv.id})}}
 function shopStock(cv,taken){if(cv.type==='hcshop')return taken?[{item:'p_heal',price:40},{item:'s_return',price:30},{item:'bombs',price:20}]:[{item:'heartc',price:150},{item:'p_heal',price:40},{item:'s_return',price:30}];
-  if(cv.type==='proshop')return[{item:'p_vigor',price:50},{item:'p_heal',price:40}];
+  if(cv.type==='proshop')return[{item:'p_vigor',price:50},{item:'p_heal',price:40}].concat(Object.keys(UPG).filter(k=>!upgOwned(k)).slice(0,4).map(k=>({item:k,price:UPG[k].price,row:1})));
   if(cv.type==='smith'){const pr=[['boomerang','knives'],['axe','lantern'],['spear','fan'],['hammer','thunder'],['axe','hammer'],['thunder','fan']][cv.sm%6];return pr.filter(w=>!S.items[w]).map(w=>({item:w,price:ITEMS[w].price})).concat([{item:'p_power',price:60}])}
   const r=rng(SEED+cv.id*31),pool=CONSK;const a=pool[Math.floor(r()*pool.length)];let b=pool[Math.floor(r()*pool.length)];if(b===a)b=pool[(pool.indexOf(a)+3)%pool.length];
   return[{item:'bombs',price:20},{item:a,price:CONS[a].price},{item:b,price:CONS[b].price}]}
 function caveTalk(){const cv=G.room.cv,taken=S.caves.includes(cv.id);let m;
   switch(cv.type){
   case'intro':if(!taken){S.caves.push(cv.id);say(((S.beats||[]).includes('practice')?'There you are. I saw that last putt. The Course is waking, Wren.':'There you are. The Course is waking, Wren.')+' I can feel the seals on all twenty-seven holes. I am too old to play it. You are not. Take these.',()=>{S.items.sword=1;S.items.shield=1;S.items.bow=1;S.items.bombs=1;S.items.disc_putt=1;S.bombs=10;S.gems+=30;S.inv.p_heal=1;S.sel='disc_putt';save();giveItem('kit','You got a SWORD, SHIELD, BOW and BOMBS! The tee box for the first hole is right outside. Step on it and the ground will open onto its keeper. Holes go in order; the next one always glows. Swing with J/Z (A), jump with SPACE (Y), roll with SHIFT (B) and hold it to sprint. The green bar is your stamina. Use items with K/X (X). Tap Q/E to switch, or hold Q/E to see them all. Arrows cost 1 gem each. Open your inventory with ENTER.')});return}else m=HINTS[0];break;
-  case'supply':m='Supply cache! Your bombs are full again, and there is a potion on the shelf.';S.bombs=bombMax();S.inv.p_heal=Math.min(9,(S.inv.p_heal||0)+(S.caves.includes(cv.id)?0:1));if(!S.caves.includes(cv.id))S.caves.push(cv.id);sfx('key');save();break;
+  case'supply':m='Supply cache! Your bombs are full again, and there is a potion on the shelf.';S.bombs=bombMax();S.inv.p_heal=Math.min(packCap(),(S.inv.p_heal||0)+(S.caves.includes(cv.id)?0:1));if(!S.caves.includes(cv.id))S.caves.push(cv.id);sfx('key');save();break;
   case'shop':case'hcshop':m='Welcome, traveler! Walk into an item to buy it.';break;
   case'smith':m='Finest steel in the land! Walk into a weapon to buy it. No refunds. No exceptions. No crying.';break;
   case'proshop':m='Welcome to the pro shop! Magic tee boxes stand all over the land, one per hole. Step on the glowing one and the ground opens into a dungeon. Once a hole is won, its tee heals you and lets you replay it.';break;
@@ -1925,7 +1935,7 @@ function caveTalk(){const cv=G.room.cv,taken=S.caves.includes(cv.id);let m;
   case'quest':{const b=BOUNTIES[cv.q%BOUNTIES.length],st=S.bounty[cv.q],k=S.kills[b[0]]||0;
     if(!st){S.bounty[cv.q]={base:k};save();m='BOUNTY BOARD: Defeat '+b[1]+' '+b[2]+' anywhere in the land, then come back for a reward.'}
     else if(st.done)m='No new bounties. The monsters are getting nervous.';
-    else{const n=k-st.base;if(n>=b[1]){st.done=1;S.gems=Math.min(999,S.gems+120);heartPiece();S.bombs=bombMax();S.inv.p_heal=Math.min(9,(S.inv.p_heal||0)+1);sfx('secret');save();m=b[1]+' '+b[2]+'! Impressive. Here are 120 gems, two Red Caps, a Health Potion and a full stock of bombs.'}else m=n+' of '+b[1]+' '+b[2]+' defeated. Keep hunting!'}break}
+    else{const n=k-st.base;if(n>=b[1]){st.done=1;S.gems=Math.min(999,S.gems+120);heartPiece();S.bombs=bombMax();S.inv.p_heal=Math.min(packCap(),(S.inv.p_heal||0)+1);sfx('secret');save();m=b[1]+' '+b[2]+'! Impressive. Here are 120 gems, two Red Caps, a Health Potion and a full stock of bombs.'}else m=n+' of '+b[1]+' '+b[2]+' defeated. Keep hunting!'}break}
   case'dojo':{const t=['duelist','witch','brute'][cv.dj%3];if(!G.room.met){G.room.met=1;m='Welcome to my dojo. When you are ready to face the '+CHAMPS[t].n+', speak to me.'}else{say('Then we begin! Do not swing into a raised guard. Strike from the side, use bombs or a spin, and punish them while they recover. Go!',()=>startDuel(t,{dojo:cv.id,lvl:Math.max(2,S.shards.length+1)}));return}break}
   case'gift':m=taken?'Nothing left here but dust and good wishes.':'You found my hideout! Take this, and keep it quiet.';break;
   case'gems':m=taken?'An empty old stash.':'A forgotten stash of gems!';break;
@@ -2179,7 +2189,7 @@ function updPicks(){const h=phb();for(const pk of G.picks){if(pk.dead)continue;
   const o=ov(h,{x:pk.x,y:pk.y,w:pk.w||8,h:pk.h||8});if(o&&!pk.over)collect(pk);pk.over=o;if(G.mode!=='play')break}
   G.picks=G.picks.filter(p=>!p.dead)}
 function collect(pk){const d=G.dn;
-  if(pk.kind==='shop'){shopBuy(pk);return}
+  if(pk.kind==='shop'){if(UPG[pk.item])upgBuy(pk);else shopBuy(pk);return}
   pk.dead=1;
   switch(pk.kind){
   case'gem':S.gems=Math.min(999,S.gems+1);sfx('gem');break;
@@ -2193,30 +2203,30 @@ function collect(pk){const d=G.dn;
   case'chest':openChest(pk);break;
   case'mush':collectShroom(pk);break;
   case'discdrop':G.discOut=0;sfx('key');break;
-  case'cons':S.inv[pk.c]=Math.min(9,(S.inv[pk.c]||0)+1);if(!S.sel)S.sel=pk.c;sfx('key');G.floats.push({x:pk.x+4,y:pk.y-6,s:'+'+CONS[pk.c].n,t:60,c:'#ffffff'});save();break;
+  case'cons':S.inv[pk.c]=Math.min(packCap(),(S.inv[pk.c]||0)+1);if(!S.sel)S.sel=pk.c;sfx('key');G.floats.push({x:pk.x+4,y:pk.y-6,s:'+'+CONS[pk.c].n,t:60,c:'#ffffff'});save();break;
   case'q':{S.qgot.push(pk.id);sfx('key');save();const nb=S.qgot.filter(i=>i.startsWith(pk.qk)).length;
     if(pk.qk==='letter'){if((S.q.letter||0)<2)S.q.letter=2;say('A soggy letter addressed to: The Hermit, Somewhere Cold. Better deliver it.')}
     else G.floats.push({x:pk.x+4,y:pk.y-6,s:(pk.qk==='bone'?'BONE ':'SHROOM ')+nb+'/'+(pk.qk==='bone'?3:5),t:60,c:'#ffffff'});break}}}
 function cavReward(pk){const c=pk.content;if(!S.cavr.includes(pk.cav))S.cavr.push(pk.cav);rareGive(TUNE.golf.rareCav[pk.cav]);
   if(c==='heartc'){S.maxHp=Math.min(32,S.maxHp+2);S.hp=S.maxHp;giveItem('heartc','HEART CONTAINER! Your life grows by one heart.')}
   else if(c==='geode'){S.gems=Math.min(999,S.gems+150);giveItem('geode','A GEODE packed with gems! +150 GEMS')}
-  else if(c==='stash'){S.inv.p_heal=Math.min(9,(S.inv.p_heal||0)+2);S.inv.p_power=Math.min(9,(S.inv.p_power||0)+1);giveItem('stash','A STASH! Two Health Potions and a Power Potion.')}
-  else if(c==='elix3'){S.inv.p_elixir=Math.min(9,(S.inv.p_elixir||0)+3);giveItem('p_elixir','THREE ELIXIRS, sealed in wax!')}
+  else if(c==='stash'){S.inv.p_heal=Math.min(packCap(),(S.inv.p_heal||0)+2);S.inv.p_power=Math.min(packCap(),(S.inv.p_power||0)+1);giveItem('stash','A STASH! Two Health Potions and a Power Potion.')}
+  else if(c==='elix3'){S.inv.p_elixir=Math.min(packCap(),(S.inv.p_elixir||0)+3);giveItem('p_elixir','THREE ELIXIRS, sealed in wax!')}
   else{ITEMS[c].give();giveItem(c,ITEMS[c].msg)}save()}
 function openChest(pk){if(pk.cav!==undefined){sfx('door');puff(pk.x+7,pk.y+6,'#ffe060',12,1.6);cavReward(pk);return}sfx('door');const c=pk.content;
-  if(c==='cpuz'){const ds=S.dun[G.dn];ds.cpc=1;puff(pk.x+7,pk.y+6,'#ffe060',12,1.6);S.gems=Math.min(999,S.gems+30);const pt=pick(['p_heal','p_power','p_stone','p_vigor']);S.inv[pt]=Math.min(9,(S.inv[pt]||0)+1);giveItem('gems','The curve chest holds 30 GEMS and a '+CONS[pt].n+'!');save();return}
+  if(c==='cpuz'){const ds=S.dun[G.dn];ds.cpc=1;puff(pk.x+7,pk.y+6,'#ffe060',12,1.6);S.gems=Math.min(999,S.gems+30);const pt=pick(['p_heal','p_power','p_stone','p_vigor']);S.inv[pt]=Math.min(packCap(),(S.inv[pt]||0)+1);giveItem('gems','The curve chest holds 30 GEMS and a '+CONS[pt].n+'!');save();return}
   if(c==='hpuz'){const ds=S.dun[G.dn];ds.hpc=1;puff(pk.x+7,pk.y+6,'#ffe060',12,1.6);if(DUN[G.dn].hole>14){giveItem('heart','The puzzle chest holds a HEART PIECE!');heartPiece()}else{S.gems=Math.min(999,S.gems+50);giveItem('gems','The puzzle chest holds 50 GEMS!')}save();return}if(c==='jump'){if(!S.opened.includes('j:'+pk.jk))S.opened.push('j:'+pk.jk);puff(pk.x+7,pk.y+6,'#ffe060',12,1.6);const g=pk.wide?40:20;S.gems=Math.min(999,S.gems+g);if(pk.wide){giveItem('gems','A daring leap! '+g+' GEMS and a HEART PIECE.');heartPiece()}else giveItem('gems','Nice jump! You found '+g+' GEMS.');save();return}if(pk.cid!==undefined&&!S.caves.includes(pk.cid))S.caves.push(pk.cid);
   puff(pk.x+7,pk.y+6,'#ffe060',12,1.6);
   if(c==='heartc'){S.maxHp=Math.min(32,S.maxHp+2);S.hp=S.maxHp;giveItem('heartc','HEART CONTAINER! Your life grows by one heart.')}
   else if(c==='gems50'){S.gems=Math.min(999,S.gems+50);giveItem('gems','You found 50 GEMS!')}
   else if(c==='arena'){S.gems=Math.min(999,S.gems+30);S.hp=S.maxHp;giveItem('gems','AMBUSH SURVIVED! 30 gems and full health.')}
-  else if(CONS[c]){S.inv[c]=Math.min(9,(S.inv[c]||0)+1);if(pk.lk){const ds=S.dun[G.dn];ds.lt=ds.lt||[];ds.lt.push(pk.lk)}giveItem(c,CONS[c].n+'! '+CONS[c].d+'. It went into your pack.')}
+  else if(CONS[c]){S.inv[c]=Math.min(packCap(),(S.inv[c]||0)+1);if(pk.lk){const ds=S.dun[G.dn];ds.lt=ds.lt||[];ds.lt.push(pk.lk)}giveItem(c,CONS[c].n+'! '+CONS[c].d+'. It went into your pack.')}
   else if(RELM[c]){S.relics[c]=1;if(c==='echo')S.echoLeft=10;if(c==='whistle')S.items.whistle=1;S.dun[G.dn].item=1;addSecret(c);giveItem(c,RELM[c].msg)}
   else{ITEMS[c].give();S.dun[G.dn].item=1;giveItem(c,ITEMS[c].msg)}
   save()}
 function shopBuy(pk){const it=pk.item;
   if(ITEMS[it]&&ITEMS[it].price){if(S.items[it]){say('You already own that one.');return}if(S.gems<pk.price){say('That costs '+pk.price+' gems. Come back when your purse is heavier!');return}S.gems-=pk.price;pk.dead=1;ITEMS[it].give();giveItem(it,ITEMS[it].msg);save();return}
-  if(CONS[it]){if((S.inv[it]||0)>=9){say('Your pack cannot hold any more of those.');return}if(S.gems<pk.price){say('That costs '+pk.price+' gems. Come back when your purse is heavier!');return}S.gems-=pk.price;S.inv[it]=(S.inv[it]||0)+1;if(!S.sel)S.sel=it;sfx('gem');G.floats.push({x:pk.x+8,y:pk.y-8,s:'+'+CONS[it].n,t:60,c:'#ffffff'});save();return}
+  if(CONS[it]){if((S.inv[it]||0)>=packCap()){say('Your pack cannot hold any more of those.');return}if(S.gems<pk.price){say('That costs '+pk.price+' gems. Come back when your purse is heavier!');return}S.gems-=pk.price;S.inv[it]=(S.inv[it]||0)+1;if(!S.sel)S.sel=it;sfx('gem');G.floats.push({x:pk.x+8,y:pk.y-8,s:'+'+CONS[it].n,t:60,c:'#ffffff'});save();return}
   if(it==='bombs'&&!S.items.bombs){say('You need the Bomb Satchel first. They say it rests in Bogroot Sanctum, in the southeast.');return}
   if(it==='arrows'&&!S.items.bow){say('Arrows without a bow? Find the Sunbow in the Drowned Temple first.');return}
   if(S.gems<pk.price){say('That costs '+pk.price+' gems. Come back when your purse is heavier!');return}
@@ -2299,7 +2309,7 @@ function drawQBar(){px(ctx,'#000',0,QB,W,H-QB);if(!S)return;const own=usable(),o
     head=nm+(cnt?' x'+cnt:''),bw=Math.max(head.length,hint.length,...lines.map(l=>l.length))*8+12,bh=30+lines.length*10,bx=clamp(x0+(si-o)*sw+8-bw/2,2,W-2-bw),by=QB-4-bh;
   px(ctx,'#ff7a2f',bx,by,bw,bh);px(ctx,'#140c1c',bx+1,by+1,bw-2,bh-2);txt(head,bx+6,by+5,'#ffe0b0');
   lines.forEach((l,i)=>txt(l,bx+6,by+16+i*10,'#a99db2'));txt(hint,bx+6,by+bh-12,'#7fffd4')}
-const HELP=[['#ff7a2f','CONTROLS'],['','ARROWS/WASD  MOVE'],['','J/Z  SWORD, HOLD TO SPIN'],['','K/X  USE ITEM'],['#a99db2','  HOLD WITH A DISC: CURVE IT'],['','L/C  ROLL, HOLD TO SPRINT'],['','SPACE  JUMP'],['','Q/E  NEXT ITEM'],['#a99db2','  HOLD FOR THE QUICK BAR'],['','ENTER  PAUSE    M  MUSIC'],['#a99db2','TOUCH: ITEM BUTTON IS E'],['#a99db2','PAD: A B X Y, BUMPERS Q/E'],['#ff7a2f','THE ROUND'],['','STEP ON A GLOWING TEE BOX'],['','BEAT THE KEEPER BELOW'],['','THEN PAR THE HOLE: A PIECE'],['','HOLES GO IN ORDER'],['','RINGS NEED EARLIER ITEMS'],['','RUINS WARP TO TEES'],['','  AND THE HOLE OF THE DAY'],['#ff7a2f','GOLF'],['','ARROWS MOVE THE MARKER'],['','B: HYZER/STRAIGHT/ANHYZER'],['','Q/E: PICK A DISC'],['','A: STANCE. A AGAIN TO PLANT'],['','PAST THE LINE: FOOT FAULT'],['','A: POWER, A: RELEASE'],['','30 FT: PUTT IN THE CHAINS'],['','PAR OR BETTER BREAKS A SEAL'],['#ff7a2f','FIGHTING'],['','GREEN BAR IS STAMINA'],['','SWING AT SHOTS TO PARRY'],['','FULL HEARTS: SWORD BEAM'],['','SWORD KILLS LEVEL IT UP'],['','BRACKETS MARK ELITE FOES'],['','KEEPERS OF 9 18 27 GUARD:'],['','  BEND A DISC INTO THEM'],['#ff7a2f','PACK'],['','POTIONS: DRINK WHEN YOU LIKE'],['','SCROLLS: MAGIC ON A SCREEN'],['','MUSHROOMS: WORK AT ONCE'],['','SMART TOOL PICKS THE RIGHT'],['','  ITEM FOR ROCKS AND RINGS'],['','CADDIE BELL: LENNY ON/OFF'],['','EYE ROOMS: CURVE A DISC']];  // the HELP pause page, one line each (fits 30 characters)
+const HELP=[['#ff7a2f','CONTROLS'],['','ARROWS/WASD  MOVE'],['','J/Z  SWORD, HOLD TO SPIN'],['','K/X  USE ITEM'],['#a99db2','  HOLD WITH A DISC: CURVE IT'],['','L/C  ROLL, HOLD TO SPRINT'],['','SPACE  JUMP'],['','Q/E  NEXT ITEM'],['#a99db2','  HOLD FOR THE QUICK BAR'],['','ENTER  PAUSE    M  MUSIC'],['#a99db2','TOUCH: ITEM BUTTON IS E'],['#a99db2','PAD: A B X Y, BUMPERS Q/E'],['#ff7a2f','THE ROUND'],['','STEP ON A GLOWING TEE BOX'],['','BEAT THE KEEPER BELOW'],['','THEN PAR THE HOLE: A PIECE'],['','HOLES GO IN ORDER'],['','RINGS NEED EARLIER ITEMS'],['','RUINS WARP TO TEES'],['','  AND THE HOLE OF THE DAY'],['#ff7a2f','GOLF'],['','ARROWS MOVE THE MARKER'],['','B: HYZER/STRAIGHT/ANHYZER'],['','Q/E: PICK A DISC'],['','A: STANCE. A AGAIN TO PLANT'],['','PAST THE LINE: FOOT FAULT'],['','A: POWER, A: RELEASE'],['','30 FT: PUTT IN THE CHAINS'],['','PAR OR BETTER BREAKS A SEAL'],['#ff7a2f','FIGHTING'],['','GREEN BAR IS STAMINA'],['','SWING AT SHOTS TO PARRY'],['','FULL HEARTS: SWORD BEAM'],['','SWORD KILLS LEVEL IT UP'],['','BRACKETS MARK ELITE FOES'],['','KEEPERS OF 9 18 27 GUARD:'],['','  BEND A DISC INTO THEM'],['#ff7a2f','PACK'],['','POTIONS: DRINK WHEN YOU LIKE'],['','SCROLLS: MAGIC ON A SCREEN'],['','MUSHROOMS: WORK AT ONCE'],['','SMART TOOL PICKS THE RIGHT'],['','  ITEM FOR ROCKS AND RINGS'],['','CADDIE BELL: LENNY ON/OFF'],['','EYE ROOMS: CURVE A DISC'],['','PRO SHOPS SELL UPGRADES']];  // the HELP pause page, one line each (fits 30 characters)
 function updPause(){if(IN.pst||IN.pb){G.mode='play';sfx('sel');return}if(IN.pl||IN.pr){G.ppage=((G.ppage||0)+(IN.pr?1:3))%4;G.dcur=G.dcur||0;sfx('sel')}
   if(G.ppage===3){const mx=HELP.length-HELP_ROWS;let h=G.hscr||0;if(IN.pu)h-=3;if(IN.pd)h+=3;h=clamp(h,0,mx);if(h!==(G.hscr||0)){G.hscr=h;sfx('text')}return}
   if(G.ppage===2){const N=GDISCS.length;if(IN.pL||IN.pu){G.dcur=(G.dcur+N-1)%N;sfx('text')}if(IN.pR||IN.pd){G.dcur=(G.dcur+1)%N;sfx('text')}return}

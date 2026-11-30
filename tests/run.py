@@ -429,6 +429,12 @@ fresh();go(18,23);Q.G.slicks=[];Q.gooAt(100,100,1);step(Q.G.slicks[0].r<=8,'a bi
  const g=Q.G.golf;if(step(g&&g.daily&&g.replay,'it opens a daily challenge')){const sh=Q.S.shards.length,mh=Q.S.maxHp,gm=Q.S.gems;g.made=1;g.strokes=g.h.par;g.ph='done';Q.golfFinish();step(Q.S.daily.best===g.h.par&&Q.S.gems===gm+Q.TUNE.daily.par,'par pays gems and sets today\'s best');step(Q.S.shards.length===sh&&Q.S.maxHp===mh,'no crown piece or hearts change');
   Q.startDaily();const g2=Q.G.golf;g2.made=1;g2.strokes=g2.h.par-1;g2.ph='done';Q.golfFinish();step(Q.S.daily.best===g2.h.par-1&&Q.S.gems===gm+Q.TUNE.daily.par,'a better score updates the best, gems once a day')}
  Q.G.dayFix=null;Q.G.golf=null;Q.G.mode='play'}
+// pro shop upgrades: a second row, each asks before buying; hazard map, caddie towel, big pack, disc dyes
+{fresh();const ps=Object.entries(Q.CAVES).find(([k,c])=>c.type==='proshop');if(step(!!ps,'there is a pro shop')){const st=Q.shopStock(ps[1],0);step(st.filter(o=>o.row).length===4&&st.filter(o=>!o.row).length===2,'it sells two potions and four upgrades');
+ Q.S.gems=500;const pk={kind:'shop',item:'u_pack',price:150,x:100,y:112,w:16,h:16,perm:1};Q.G.picks=[pk];Q.collect(pk);step(Q.G.mode==='dialog'&&Q.G.dlg.opts&&Q.S.gems===500,'an upgrade asks first');toOpts();Q.G.dlg.sel=0;press('KeyJ');adv();
+ step(Q.S.upg.pack&&Q.S.gems===350&&Q.packCap()===15,'BUY takes the gems and the Big Pack holds 15');step(!Q.shopStock(ps[1],0).some(o=>o.item==='u_pack'),'an owned upgrade leaves the shelf');
+ Q.S.upg.towel=1;Q.S.lenny=1;Q.startGolf(5);T(3);const g=Q.G.golf;if(g){const s0=g.strokes;Q.footFault();step(g.strokes===s0,'the towel wipes away the first foot fault');Q.footFault();step(g.strokes===s0+1,'only one per hole')}Q.G.golf=null;Q.G.mode='play';
+ const c0=Q.discCol('disc_mid');Q.S.dye='dye_frost';step(Q.discCol('disc_mid')==='#7fd8ff'&&Q.discCol('rd_comet')!=='#7fd8ff','a dye colours your discs (not the rare ones)');Q.S.dye=null;step(Q.discCol('disc_mid')===c0,'without a dye they look as before')}}
 // three save slots: each keeps its own game; the title loads the one you pick; erase empties it
 fresh();for(let i=0;i<3;i++)Q.eraseSave(i);Q.G.slot=1;Q.S.gems=111;Q.save();Q.G.slot=2;Q.S.gems=222;Q.save();
 step(!Q.slotInfo(0)&&Q.loadSave(1).gems===111&&Q.loadSave(2).gems===222,'two slots keep their own games and the third stays empty');
@@ -461,6 +467,9 @@ shot('pause help top',()=>{worst();go(18,23);Q.G.mode='pause';Q.G.ppage=3;Q.G.hs
 shot('pause help end',()=>{worst();go(18,23);Q.G.mode='pause';Q.G.ppage=3;Q.G.hscr=Q.HELP.length-Q.HELP_ROWS});
 shot('daily intro',()=>{worst();go(18,23);Q.G.dayFix='2026-11-29T12:00:00';for(let i=1;i<=27;i++)Q.S.shards.push(Q.HD0+i);Q.S.daily={d:Q.dayNum(),best:12,paid:1};Q.startDaily();T(2)});
 shot('daily warp menu',()=>{worst();go(18,23);for(let i=1;i<=27;i++)Q.S.shards.push(Q.HD0+i);Q.openWarp()});
+shot('pro shop upgrades',()=>{worst();const ps=Object.entries(Q.CAVES).find(([k,c])=>c.type==='proshop');const [x,y]=ps[0].split(',').map(Number);go(x,y);Q.setRoom(Q.caveRoom(ps[1],ps[0]));Q.P.x=112;Q.P.y=140;Q.onEnter();Q.G.mode='play';Q.G.dlg=null});
+shot('upgrade ask',()=>{worst();Q.collect({kind:'shop',item:'u_towel',price:120,x:100,y:112,w:16,h:16,perm:1});toOpts()});
+shot('golf hazard map',()=>{worst();Q.S.upg.map=1;go(18,23);Q.startGolf(8);T(3);const g=Q.G.golf;g.ph='aim';g.t=200;g.mk={x:g.c.tee.x-120,y:g.c.tee.y-200};g.pv=null});
 shot('curve aim',()=>{worst();go(18,23);Q.G.ents=[];Q.S.sel='disc_putt';Q.P.x=112;Q.P.y=100;Q.P.daim={t:99,c:-0.65,dir:0}});
 shot('curve aim edge',()=>{worst();go(18,23);Q.G.ents=[];Q.S.sel='disc_putt';Q.P.x=228;Q.P.y=20;Q.P.daim={t:99,c:1,dir:3}});
 shot('quick bar caddie bell',()=>{worst();Q.S.items.bell=1;go(18,23);Q.S.sel='bell';Q.G.qb={rep:0};Q.G.mode='qbar'});
