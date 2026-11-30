@@ -363,6 +363,14 @@ fresh();go(18,23);Q.G.slicks=[];Q.gooAt(100,100,1);step(Q.G.slicks[0].r<=8,'a bi
  Q.G.ents=[];Q.G.picks=[{kind:'gem',x:Q.P.x+70,y:Q.P.y,z:0,vz:0,t:600}];at('magnet');const g0=Q.G.picks[0].x;T(10);step(Q.G.picks.length===0||Q.G.picks[0].x<g0,'a Magnet Cap pulls loot in');
  Q.G.bf={};Q.P.st=50;Q.S.inv.p_vigor=1;Q.useCons('p_vigor');const hpv=Q.S.hp;Q.stSpend(30);step(Q.P.st>=99&&Q.G.bf.vigor>0,'a Vigor Potion gives endless stamina');
  Q.G.bf={};Q.S.hp=1;Q.S.inv.p_elixir=1;Q.S.relics.feather=0;Q.P.inv=0;Q.hurtPlayer(4,Q.P.x,Q.P.y);step(Q.S.hp===Q.S.maxHp&&Q.S.inv.p_elixir===0&&Q.G.mode==='play','an Elixir in the pack saves Wren once when he falls')}
+// holes follow a route: each tee a short walk from the last; hole 27 keeps the Winter Queen; sealed ruins are warp shrines
+{const H=Q.HOLES.map(h=>h.key.split(',').map(Number)),d=[];for(let i=1;i<H.length;i++)d.push(Math.abs(H[i][0]-H[i-1][0])+Math.abs(H[i][1]-H[i-1][1]));
+ step(Math.max(...d)<=20&&d.reduce((a,b)=>a+b,0)<=220,'the walk between holes is at most 20 screens ('+Math.max(...d)+'), '+d.reduce((a,b)=>a+b,0)+' in all');
+ step(Q.HOLES[0].key===Q.START.join(',')&&Q.DUN[Q.HD0+27].boss.n==='WINTER QUEEN','hole 1 is the start and hole 27 is the Winter Queen');
+ step(Q.HOLES.every(h=>Q.HOLE_BOSS[h.kp])&&new Set(Q.HOLES.map(h=>h.kp)).size===27,'every hole has its own keeper');
+ fresh();const k=Object.keys(Q.DSCR).find(k=>Q.DSCR[k]!==Q.NDUN),[x,y]=k.split(',').map(Number);go(x,y);Q.P.x=112;Q.P.y=100;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;
+ const sh=Q.G.npcs.find(o=>o.shrine);if(step(!!sh,'a sealed ruin has a warp shrine')){Q.S.visited=[Q.HOLES[0].key,Q.HOLES[2].key];Q.S.shards=[1,2,3].map(i=>Q.HD0+i);Q.talkTo(sh);adv();adv();T(2);
+  step(Q.G.mode==='warp'&&Q.G.warp.o.some(o=>/NEAR HOLE 4/.test(o.n)),'its rune opens the warp list, with the tee nearest the next hole');Q.G.mode='play'}}
 // three save slots: each keeps its own game; the title loads the one you pick; erase empties it
 fresh();for(let i=0;i<3;i++)Q.eraseSave(i);Q.G.slot=1;Q.S.gems=111;Q.save();Q.G.slot=2;Q.S.gems=222;Q.save();
 step(!Q.slotInfo(0)&&Q.loadSave(1).gems===111&&Q.loadSave(2).gems===222,'two slots keep their own games and the third stays empty');
