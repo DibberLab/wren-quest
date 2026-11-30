@@ -337,6 +337,14 @@ fresh();go(18,23);Q.G.slicks=[];Q.gooAt(100,100,1);step(Q.G.slicks[0].r<=8,'a bi
  Q.P.icd=0;press('KeyK');T(2);step(Q.S.lennyOff===1&&!Q.G.npcs.some(o=>o.lenny),'ringing the bell sends Lenny home');
  Q.goScreen?0:0;Q.onEnter();Q.G.mode='play';step(!Q.G.npcs.some(o=>o.lenny),'he stays home on the next screen');
  Q.P.icd=0;press('KeyK');T(2);step(Q.S.lennyOff===0&&Q.G.npcs.some(o=>o.lenny),'ringing again calls him back');Q.S.lenny=0;Q.S.items.bell=0;Q.G.npcs=Q.G.npcs.filter(o=>!o.lenny)}
+// Lenny shows up when it matters even while put away: a sealed tee, a gate you can't open, strong wind or weather at the tee
+{fresh();Q.S.lenny=1;Q.S.lennyOff=1;Q.S.items.sword=1;const h=Q.HOLES[4],[x,y]=h.key.split(',').map(Number);go(x,y);Q.P.x=112;Q.P.y=120;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;Q.G.ents=[];Q.S.shards=[Q.HD0+1];
+ step(!Q.G.npcs.some(o=>o.lenny),'put away, Lenny is not on the screen');onTee();T(2);const cm=Q.G.npcs.find(o=>o.lenny&&o.cameo);step(!!cm&&Q.G.floats.some(f=>/LENNY: HOLE 2 IS/.test(f.s)),'a sealed tee brings him jogging in to say where hole 2 is');
+ for(let i=0;i<260;i++)T(1);step(!Q.G.npcs.some(o=>o.lenny),'then he jogs off again');
+ Q.G.gateHint=0;const e=Q.G.tee;Q.P.x=e.c*16-28;Q.P.y=e.w*16;T(2);step(Q.G.floats.some(f=>/LENNY: NEEDS FLAME ROD, HOLE 3/.test(f.s)),'a gate he can\'t open brings him in to name the item');
+ Q.startGolf(10);T(3);const g=Q.G.golf;if(g){g.c.weather='fog';g.ph='aim';g.msg=null;g.lennyAt=null;T(2);step(g.msg&&/LENNY: FOG/.test(g.msg.s),'weather at the tee: he calls it even while away');
+  g.c.weather='clear';g.lie={x:g.lie.x,y:g.lie.y-40};g.msg=null;g.c.wind.s=0.02;T(2);step(!g.msg,'light wind away from the tee: he stays quiet');g.lie={x:g.lie.x,y:g.lie.y-20};g.c.wind.s=0.12;T(2);step(g.msg&&/LENNY/.test(g.msg.s),'strong wind: he calls it')}
+ Q.G.golf=null;Q.G.mode='play';Q.S.lenny=0;Q.S.lennyOff=0}
 // three save slots: each keeps its own game; the title loads the one you pick; erase empties it
 fresh();for(let i=0;i<3;i++)Q.eraseSave(i);Q.G.slot=1;Q.S.gems=111;Q.save();Q.G.slot=2;Q.S.gems=222;Q.save();
 step(!Q.slotInfo(0)&&Q.loadSave(1).gems===111&&Q.loadSave(2).gems===222,'two slots keep their own games and the third stays empty');
@@ -360,6 +368,7 @@ shot('quick bar',()=>{worst();go(18,23)});
 shot('quick bar open',()=>{worst();go(18,23);let b=null,bl=-1;for(const k of Q.usable()){const [n,d]=Q.itemInfo(k),l=n.length+d.length;if(l>bl){bl=l;b=k}}Q.S.sel=b;Q.G.qb={i:0,rep:0,t:0};Q.G.mode='qbar'});
 shot('quick bar scrolled',()=>{worst();go(18,23);const o=Q.usable();Q.S.sel=o[o.length-1]});
 shot('quick bar open last',()=>{worst();go(18,23);const o=Q.usable();Q.S.sel=o[o.length-1];Q.G.qb={rep:0};Q.G.mode='qbar'});
+shot('lenny cameo',()=>{worst();Q.S.lenny=1;Q.S.lennyOff=1;go(18,23);Q.G.floats=[];Q.lennyCameo('LENNY: HOLE 27 IS NORTH-WEST');Q.G.floats.push({x:128,y:40,s:'LENNY: NEEDS FLAME ROD, HOLE 3',t:170,c:'#a0d0ff'})});
 shot('quick bar caddie bell',()=>{worst();Q.S.items.bell=1;go(18,23);Q.S.sel='bell';Q.G.qb={rep:0};Q.G.mode='qbar'});
 shot('quick bar open first',()=>{worst();go(18,23);Q.S.sel=Q.usable()[0];Q.G.qb={rep:0};Q.G.mode='qbar'});
 shot('quick bar open potion',()=>{worst();go(18,23);Q.S.sel='p_stone';Q.G.qb={i:0,rep:0,t:0};Q.G.mode='qbar'});

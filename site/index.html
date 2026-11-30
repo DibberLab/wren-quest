@@ -134,7 +134,7 @@ const TUNE={
   weather:{base:0.15,perHole:0.025,range:0.92,gust:0.7,kinds:{meadow:['rain','gusts'],forest:['rain','fog'],swamp:['fog','rain'],lake:['rain','gusts'],mountain:['gusts','fog'],desert:['gusts'],snow:['snow','gusts'],grave:['fog'],volcano:['gusts']}},
   // Night Round (New Game+): keepers and champions get bossHp x round more hp, dungeon foes foeLvl x round more levels
   night:{bossHp:0.5,foeLvl:4},
-  lenny:{trail:26},                             // how far behind Wren Lenny walks (px), so A in front of Wren doesn't talk to him
+  lenny:{trail:26,cameo:200,critWind:0.08},  // trail px; frames he stays when he jogs in while put away; while away he still calls out wind this strong (and weather at the tee)                             // how far behind Wren Lenny walks (px), so A in front of Wren doesn't talk to him
   golf:{foot:{speed:0.024,speedPerHole:0.012,zone:0.3,zoneMin:0.14,shrink:0.006,over:1.15,offBalance:0.85}, // stance: foot speed (faster on later holes), green zone width (narrower later), off-balance power
         maxThrow:210,puttFt:30,par3Reach:1.33,par4Reach:2.09,powerSpeed:0.03,releaseSpeed:0.06,releaseAim:0.28,releaseCurve:0.35,
         puttZone:0.22,puttZonePerFt:0.0055,puttZoneMin:0.05,puttSpeed:0.02,puttSpeedPerFt:0.0008,failsPerHeart:3,heartsPerHole:1,
@@ -806,7 +806,7 @@ function teeStep(t){const n=t.n,h=HOLES[n-1],cx=t.c*16+8,cy=t.w*16;
   if(teeWon(n)){S.hp=S.maxHp;sfx('heal');ask('HOLE '+n+' is won. Your hearts are full. Best: '+(S.bk[h.key]?S.bk[h.key].s+' on par '+h.par:'-')+'.',[['Replay the hole.',()=>replayOffer(n)],['Enter the dungeon.',()=>{G.holeEnter={n,t:60}}],['Leave.',()=>{}]]);return}
   if(!S.items.sword){if(n===1&&!(S.beats||[]).includes('practice')){G.floats.push({x:cx,y:cy-14,s:'PRACTICE HOLE!',t:120,c:'#7fffd4'});G.tutEnter=90;G.glowT=150;sfx('chains')}
     else G.floats.push({x:cx,y:cy-14,s:'SEE THE GROUNDSKEEPER',t:120,c:'#ff9a40'});return}
-  if(!teeOpen(n)){sfx('tink');G.floats.push({x:cx,y:cy-14,s:'SEALED: WIN HOLE '+(n-1)+' FIRST',t:120,c:'#c0a0e0'});return}
+  if(!teeOpen(n)){sfx('tink');G.floats.push({x:cx,y:cy-14,s:'SEALED: WIN HOLE '+(n-1)+' FIRST',t:120,c:'#c0a0e0'});const nx=teeNext();if(nx)lennyCameo('LENNY: HOLE '+nx.n+' IS '+lennyDir(nx).replace(' of here','').toUpperCase());return}
   G.floats.push({x:cx,y:cy-14,s:'THE GROUND OPENS...',t:120,c:'#ff9a40'});G.holeEnter={n,t:110};G.glowT=150;G.flash=12;sfx('chains');jingle('get')}
 // centred label kept inside the playfield
 function ctxt(t,x,y,c){const h=t.length*4;txt(t,clamp(x,h+2,PW-h-2),Math.max(2,y),c,'center')}
@@ -821,7 +821,8 @@ function drawCavFlag(){if(G.room.kind!=='over')return;const mo=MOUTHAT[G.room.ke
   const fx=X+(m.cell[0]<8?14:-2);px(ctx,'#1a1020',fx,Y-8,2,14);px(ctx,'#7fe060',fx+(m.cell[0]<8?2:-6),Y-8,6,4);px(ctx,'#b8f0a0',fx+(m.cell[0]<8?2:-6),Y-8,6,1);
   if(Math.hypot(P.x-X,P.y-Y)<40)ctxt('CAVERN CLEARED',X+8,Y-18,'#7fe060')}
 function gateNear(){const t=G.tee;if(!t||!t.gate||G.gateHint)return;const g=t.gate;if(S.opened.includes(GATE_PRE[g]+G.room.key))return;if(Math.hypot(P.x+8-(t.c*16+8),P.y+10-(t.w*16+8))>40)return;G.gateHint=1;
-  G.floats.push({x:t.c*16+8,y:t.w*16-26,s:g==='ember'?'FIRE BURNS THORNS (HOLE 3)':g==='crystal'?'IT WAITS FOR CRYSTAL (HOLE 6)':'ONLY INFERNO MELTS IT (HOLE 14)',t:150,c:'#e0c0ff'})}
+  const msg=g==='ember'?'FIRE BURNS THORNS (HOLE 3)':g==='crystal'?'IT WAITS FOR CRYSTAL (HOLE 6)':'ONLY INFERNO MELTS IT (HOLE 14)';
+  if(!lennyCameo('LENNY: '+(g==='ember'?'NEEDS FLAME ROD, HOLE 3':g==='crystal'?'NEEDS CRYSTAL, HOLE 6':'NEEDS INFERNO, HOLE 14')))G.floats.push({x:t.c*16+8,y:t.w*16-26,s:msg,t:150,c:'#e0c0ff'})}
 function jumpFeat(t,key,sx,sy,liq,lvl){const hv=h2(sx,sy,9191),T=(c,w)=>t[w*16+c],isW=(c,w)=>WALK.has(T(c,w));
   const J=TUNE.jumps,kind=hv<J.hurdle?'hurdle':hv<J.hurdle+J.rune?'rune':hv<J.hurdle+J.rune+J.moat?'moat':null;if(!kind)return null;
   if(kind!=='moat'){const ru=kind==='rune',rot=Math.floor(h2(sx,sy,9192)*4),depths=[2,3];
@@ -1724,7 +1725,8 @@ const LENNY_PAL={h:'#3a6aa0',d:'#203a60',r:'#e8d0a0'};
 const LENNY_TALK=["Towel's dry, discs are clean. We're good.","Don't look at me. Look at the chains.","I caddied for a goat once. Long story. He shanked everything.","Keep your back foot behind the lie. Goose is always watching."];
 function lennyJoin(after){S.lenny=1;S.items.bell=1;lennyEnter();save();say("A lanky fellow in a bucket hat jogs up, a towel over his shoulder. LENNY: Name's Lenny. Caddie. I saw that round. You need someone to carry the towel. I'll read the wind, fetch your strays and keep quiet. Mostly. Talk to me if you get lost. And here's my bell: ring it and I'll wait at the clubhouse, ring it again and I'm back.",after)}
 function lennyEnter(){if(!S||!S.lenny||S.lennyOff||G.npcs.some(n=>n.lenny))return;G.npcs.push({lenny:1,x:clamp(P.x-14,8,232),y:P.y,spr:'hd',pal:LENNY_PAL,pk:'lenny',solid:0,tk:0});G.lennyHint=0}
-function updLenny(n){const dp=G.picks.find(p=>p.kind==='discdrop');let tx,ty;
+function updLenny(n){if(n.cameo){n.cameo--;const out=n.cameo<50,tx=out?(n.x<120?-24:264):P.x-DIRS[P.dir][0]*TUNE.lenny.trail,ty=out?n.y:P.y-DIRS[P.dir][1]*TUNE.lenny.trail,dx=tx-n.x,dy=ty-n.y,dd=Math.hypot(dx,dy);if(dd>8){n.x+=dx/dd*1.8;n.y+=dy/dd*1.8}if(n.cameo<=0||n.x<-20||n.x>260)G.npcs=G.npcs.filter(o=>o!==n);return}
+  const dp=G.picks.find(p=>p.kind==='discdrop');let tx,ty;
   if(dp){tx=dp.x-4;ty=dp.y-8;if(Math.hypot(n.x-tx,n.y-ty)<6){G.picks=G.picks.filter(p=>p!==dp);G.discOut=0;sfx('key');G.floats.push({x:n.x+8,y:n.y-8,s:'LENNY: GOT IT!',t:60,c:'#a0d0ff'})}}
   else{const d=DIRS[P.dir];tx=P.x-d[0]*TUNE.lenny.trail;ty=P.y-d[1]*TUNE.lenny.trail}
   const dx=tx-n.x,dy=ty-n.y,dd=Math.hypot(dx,dy);if(dd>110){n.x=tx;n.y=ty}else if(dd>(dp?1:12)){const sp=Math.min(dp?1.8:1.5,dd*0.06);n.x+=dx/dd*sp;n.y+=dy/dd*sp}n.x=clamp(n.x,4,236);n.y=clamp(n.y,4,156);
@@ -1734,12 +1736,18 @@ function updLenny(n){const dp=G.picks.find(p=>p.kind==='discdrop');let tx,ty;
     if(at){G.lennyHint={c:at[0],w:at[1],t:240};G.floats.push({x:128,y:clamp(n.y-10,8,150),s:msg,t:140,c:'#a0d0ff'})}else G.lennyHint={t:0}}
   if(G.lennyHint&&G.lennyHint.t>0){G.lennyHint.t--;if(G.t%12===0)part(G.lennyHint.c*16+8,G.lennyHint.w*16+6,'#a0d0ff',(R()-0.5)*0.6,-0.6,22,1,0)}}
 // the Caddie Bell (given with Lenny): ring it to send him home, ring again to call him back
+// when it matters (a sealed tee, a gate you can't open yet), Lenny says it. If he's at the clubhouse he jogs in, says it, and jogs off again.
+function lennyCameo(msg){if(!S.lenny||G.room.kind!=='over')return false;let n=G.npcs.find(o=>o.lenny);
+  if(!n){if(!S.lennyOff)return false;const fromL=P.x>128;n={lenny:1,cameo:TUNE.lenny.cameo,x:fromL?2:236,y:clamp(P.y,8,150),spr:'hd',pal:LENNY_PAL,pk:'lenny',solid:0,tk:0};G.npcs.push(n)}else if(n.cameo)n.cameo=TUNE.lenny.cameo;
+  G.floats.push({x:128,y:clamp(P.y-22,10,150),s:msg,t:170,c:'#a0d0ff'});return true}
 function lennyBell(){sfx('secret');if(!S.lennyOff){S.lennyOff=1;const n=G.npcs.find(o=>o.lenny);if(n){puff(n.x+8,n.y+8,'#a0d0ff',8,1)}G.npcs=G.npcs.filter(o=>!o.lenny);G.lennyHint={t:0};G.floats.push({x:P.x+8,y:P.y-10,s:'LENNY: OFF TO THE CLUBHOUSE',t:120,c:'#a0d0ff'})}
   else{S.lennyOff=0;lennyEnter();const n=G.npcs.find(o=>o.lenny);if(n){const d=DIRS[P.dir];n.x=clamp(P.x-d[0]*60,4,236);n.y=clamp(P.y-d[1]*60,4,156)}G.floats.push({x:P.x+8,y:P.y-10,s:'LENNY: RIGHT HERE, BOSS!',t:90,c:'#a0d0ff'})}save()}
-function lennyTalk(){const n=teeNext();let dir='';if(n&&G.room.kind==='over'){const [x,y]=n.key.split(',').map(Number),dx=x-G.room.x,dy=y-G.room.y;dir=!dx&&!dy?'It\'s right here, on this screen.':'It\'s '+[dy<0?'north':dy>0?'south':'',dx<0?'west':dx>0?'east':''].filter(Boolean).join('-')+' of here.'}
+function lennyDir(n){if(G.room.kind!=='over')return'';const [x,y]=n.key.split(',').map(Number),dx=x-G.room.x,dy=y-G.room.y;return!dx&&!dy?'right here':[dy<0?'north':dy>0?'south':'',dx<0?'west':dx>0?'east':''].filter(Boolean).join('-')+' of here'}
+function lennyTalk(){const n=teeNext();let dir='';if(n&&G.room.kind==='over'){const d=lennyDir(n);dir=d==='right here'?'It\'s right here, on this screen.':'It\'s '+d+'.'}
   const tk=(S.lennyTk=(S.lennyTk||0)+1);say('LENNY: '+(n?'Next up is hole '+n.n+', par '+n.par+'. '+dir+' ':'Every hole is won. Go see the King. ')+LENNY_TALK[(tk-1)%LENNY_TALK.length])}
 // at each new lie in a challenge, Lenny reads the wind once
-function lennyWind(){const g=G.golf;if(!S.lenny||S.lennyOff||!g||g.tut)return;const k=Math.round(g.lie.x)+','+Math.round(g.lie.y);if(g.lennyAt===k)return;g.lennyAt=k;const w=g.c.wind;if(g.msg&&g.msg.t>20)return;
+function lennyWind(){const g=G.golf;if(!S.lenny||!g||g.tut)return;const k=Math.round(g.lie.x)+','+Math.round(g.lie.y);if(g.lennyAt===k)return;g.lennyAt=k;const w=g.c.wind;if(g.msg&&g.msg.t>20)return;
+  if(S.lennyOff){const wx=g.c.weather,atTee=g.lie.x===g.c.tee.x&&g.lie.y===g.c.tee.y;if(atTee&&wx&&wx!=='clear'){golfMsg('LENNY: '+{rain:'WET ONE. THROW HARDER',snow:'SNOW. THROW HARDER',fog:'FOG. TRUST THE MARKER',gusts:'GUSTY. WATCH IT SWING'}[wx],'#a0d0ff',100);return}if(w.s<TUNE.lenny.critWind)return}
   if(w.s<0.012){golfMsg('LENNY: NO WIND. THROW STRAIGHT','#a0d0ff',90);return}
   const bx=g.c.bk.x-g.lie.x,by=g.c.bk.y-g.lie.y,bl=Math.hypot(bx,by)||1,cr=(bx/bl)*Math.sin(w.a)-(by/bl)*Math.cos(w.a),al=(bx/bl)*Math.cos(w.a)+(by/bl)*Math.sin(w.a);
   golfMsg('LENNY: '+(Math.abs(cr)<0.35?(al>0?'WIND AT YOUR BACK':'WIND IN YOUR FACE'):cr>0?'PUSHES RIGHT, AIM LEFT':'PUSHES LEFT, AIM RIGHT'),'#a0d0ff',100)}
