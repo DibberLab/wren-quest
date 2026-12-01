@@ -437,12 +437,28 @@ fresh();go(18,23);Q.G.slicks=[];Q.gooAt(100,100,1);step(Q.G.slicks[0].r<=8,'a bi
  Q.S.sel='disc_drive';Q.S.gems=1;Q.G.shots=[];Q.P.icd=0;Q.useItem();step(Q.G.shots.length===0&&Q.S.gems===1,'no driver throw without 2 gems');
  Q.S.gems=5;Q.P.icd=0;Q.useItem();step(Q.S.gems===3&&Q.G.shots.length===1,'a driver throw costs 2 gems');Q.G.shots=[];
  const mk=(t,hp)=>{const e=Q.makeEnemy(t,120,60,0);e.spawn=0;e.inv=0;e.hp=hp;Q.G.ents.push(e);return e};
- const sh=w=>({wep:w,dmg:Q.ITEMS['disc_'+w].dmg,x:100,y:60,vx:1,vy:0,col:'#fff'});
- let e=mk('skeleton',10);Q.discHit(sh('putt'),e);step(e.stun>0&&e.hp===9,'a putter dazes');e.inv=0;Q.discHit(sh('putt'),e);step(e.dead,'a putter on a dazed foe knocks it out');
+ const sh=w=>({wep:w,x:100,y:60,vx:1,vy:0,col:'#fff'}),near=(a,b)=>Math.abs(a-b)<1e-6,ref=Q.swordRef();Q.S.dl={};
+ let e=mk('skeleton',10);Q.discHit(sh('putt'),e);step(e.stun>0&&near(10-e.hp,ref*0.35),'a putter dazes and chips ('+(10-e.hp).toFixed(2)+')');e.inv=0;Q.discHit(sh('putt'),e);step(!e.dead,'a dazed foe with plenty of hp is not knocked out');
+ e=mk('skeleton',ref*0.4);e.stun=60;Q.discHit(sh('putt'),e);step(e.dead,'a putter knocks out a weakened, dazed foe');
  e=mk('knight',10);Q.discHit(sh('putt'),e);step(e.stun===Q.TUNE.discWep.putt.stunHeavy,'heavies shake off a daze sooner');
- e=mk('bat',10);Q.discHit(sh('mid'),e);step(e.hp===6,'the midrange hits fliers double');
- e=mk('knight',20);Q.discHit(sh('drive'),e);const kd=20-e.hp;e=mk('knight',20);Q.discHit(sh('mid'),e);step(kd===6&&e.hp===19,'the driver cracks heavy armor, the midrange glances off');
- e=mk('skeleton',20);Q.discHit(sh('drive'),e);const ed=20-e.hp;e=mk('skeleton',20);Q.discHit(sh('mid'),e);step(ed===4&&20-e.hp===2,'the driver hits hardest');
+ e=mk('bat',10);Q.discHit(sh('mid'),e);const bm=10-e.hp;e=mk('skeleton',10);Q.discHit(sh('mid'),e);step(bm>10-e.hp,'the midrange is stronger on fliers');
+ e=mk('knight',20);Q.discHit(sh('drive'),e);const kd=20-e.hp;e=mk('knight',20);Q.discHit(sh('mid'),e);step(kd>2*(20-e.hp),'the driver cracks heavy armor, the midrange glances off');
+ e=mk('skeleton',20);Q.discHit(sh('drive'),e);const ed=20-e.hp;e=mk('skeleton',20);Q.discHit(sh('mid'),e);const em=20-e.hp;e=mk('skeleton',20);Q.discHit(sh('putt'),e);step(ed>em&&em>20-e.hp,'the driver hits hardest, then the midrange, then the putter');
+ {let worst=0;Q.S.items.silver=1;for(const sl of [1,10,30]){Q.S.swl=sl;for(let l=1;l<=20;l++)for(const w of ['putt','mid','drive']){Q.S.dl[w]={l,x:0,st:0,h:0,m:0};for(const t of ['skeleton','bat','knight'])worst=Math.max(worst,Q.discDmg(w,mk(t,5))/Q.swordRef())}}Q.S.items.silver=0;Q.S.swl=1;Q.S.dl={};Q.G.ents=[];
+  step(worst<=1+1e-9,'no disc ever hits harder than a sword strike (worst '+worst.toFixed(2)+'x)')}
+ // levels: hits earn, misses cost, empty screens count nothing, the cap follows crown pieces
+ Q.S.shards=[];for(let i=1;i<=14;i++)Q.S.shards.push(Q.HD0+i);
+ const thr=(w,hit,kill)=>Q.discThrowXP({wep:w,foes:1,hits:hit?1:0,kills:kill?1:0});
+ Q.S.dl={};Q.discThrowXP({wep:'putt',foes:0,hits:0});step(Q.dlv('putt').x===0&&Q.dlv('putt').m===0,'a throw at an empty screen counts for nothing');
+ thr('putt',1);step(Q.dlv('putt').x===1,'a hit earns xp');thr('putt',0);step(near(Q.dlv('putt').x,0.4),'a miss costs xp');
+ const run=(w,rate,n)=>{Q.S.dl[w]={l:1,x:0,st:0,h:0,m:0};let a=0;for(let i=0;i<n;i++){a+=rate;const h=a>=1;if(h)a-=1;thr(w,h,0)}return Q.dlv(w).l};
+ const good=run('mid',0.9,60),half=run('mid',0.5,60),poor=run('mid',0.4,60);step(good>half&&half>=poor&&poor<=2,'accurate throwing levels faster ('+good+' vs '+half+' vs '+poor+')');
+ Q.S.shards=[];Q.G.dcapHint=0;const cap=Q.dlCap();run('drive',1,400);step(Q.dlv('drive').l===cap&&cap<20,'the disc level cap rises with crown pieces ('+cap+')');
+ for(let i=1;i<=14;i++)Q.S.shards.push(Q.HD0+i);run('drive',1,2000);step(Q.dlv('drive').l===20,'level 20 at most');
+ const d20=Q.discDmg('drive',null);Q.S.dl.drive={l:1,x:0,st:0,h:0,m:0};step(d20>Q.discDmg('drive',null),'a higher level hits harder');
+ Q.S.dl={};Q.S.shards=[];Q.G.dcapHint=0;Q.G.banner=null;
+ {Q.S.sel='disc_mid';Q.S.gems=9;const e2=mk('skeleton',50);e2.x=Q.P.x;e2.y=Q.P.y-60;Q.P.dir=0;Q.G.shots=[];Q.P.icd=0;Q.useItem();for(let i=0;i<60&&Q.G.shots.some(s=>s.wep&&!s.dead);i++)T(1);
+  step(Q.dlv('mid').h===1&&Q.dlv('mid').x>=1,'a thrown midrange that hits a foe counts');Q.G.ents=[];Q.S.dl={}}
  Q.G.ents=[];Q.S.shards=[];for(let i=1;i<=18;i++)Q.S.shards.push(Q.HD0+i);Q.S.beats=['first','nine','eighteen'];Q.storyBeat();step(Q.G.sponsorQ,'18 crown pieces bring the sponsor');
  Q.G.sceneQ=null;Q.G.heartQ=null;Q.G.mode='play';for(let i=0;i<120&&Q.G.mode!=='hold';i++)T(1);step(Q.S.items.sponsor&&Q.G.mode==='hold'&&Q.discCost('disc_drive')===0,'the sponsor deal makes discs free');Q.G.mode='play';Q.S.shards=[]}
 // hole of the day: offered at a ruin once a hole is won; same layout all day, a new one tomorrow; first par each day pays, no crown or hearts at stake
@@ -608,6 +624,9 @@ shot('tee box locked',()=>{worst();Q.S.shards=[];const h=Q.HOLES[4],[x,y]=h.key.
 shot('tee box won',()=>{worst();const h=Q.HOLES[4],[x,y]=h.key.split(',').map(Number);go(x,y);Q.P.x=112;Q.P.y=120;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;Q.G.ents=[];const e=Q.G.tee;Q.P.x=e.c*16+20;Q.P.y=e.w*16+20});
 shot('cavern cleared flag',()=>{worst();const k=Object.keys(Q.MOUTHAT)[0],[x,y]=k.split(',').map(Number),mo=Q.MOUTHAT[k];Q.S.cavr=[mo.cav];Q.S.opened.push('m:'+k);go(x,y);Q.G.ents=[];const m=Q.CAVS[mo.cav].mouths[mo.mi];Q.P.x=m.cell[0]*16;Q.P.y=m.cell[1]*16+20});
 shot('disc rack',()=>{worst();for(const k of Q.GDISCS)Q.S.items[k]=1;Q.S.ng=3;go(18,23);Q.G.mode='pause';Q.G.ppage=2;Q.G.dcur=8});
+shot('disc rack weapon levels',()=>{worst();for(const k of Q.GDISCS)Q.S.items[k]=1;Q.S.ng=3;Q.S.dl={putt:{l:20,x:0,st:0,h:9999,m:1},mid:{l:13,x:33,st:0,h:1234,m:5678},drive:{l:3,x:9,st:0,h:0,m:0}};go(18,23);Q.G.mode='pause';Q.G.ppage=2;Q.G.dcur=Q.GDISCS.indexOf('disc_mid')});
+shot('disc level in the item box',()=>{worst();Q.S.items.disc_drive=1;Q.S.dl={drive:{l:20,x:0,st:0,h:1,m:0}};Q.S.sel='disc_drive';go(18,23)});
+shot('quick bar disc level',()=>{worst();for(const k of ['disc_mid','disc_drive'])Q.S.items[k]=1;Q.S.dl={drive:{l:20,x:0,st:0,h:1,m:0}};Q.S.sel='disc_drive';go(18,23);Q.openQBar()});
 shot('disc rack unknown',()=>{worst();for(const k of Q.RDISCS)Q.S.items[k]=0;go(18,23);Q.G.mode='pause';Q.G.ppage=2;Q.G.dcur=6});
 shot('disc rack long note',()=>{worst();for(const k of Q.GDISCS)Q.S.items[k]=1;go(18,23);Q.G.mode='pause';Q.G.ppage=2;Q.G.dcur=Q.GDISCS.indexOf('rd_lantern')});
 shot('win screen night prompt',()=>{worst();go(18,23);Q.G.mode='win';Q.G.winT=200;Q.G.t=16});
