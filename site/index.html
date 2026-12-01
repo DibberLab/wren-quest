@@ -142,10 +142,17 @@ const TUNE={
   // putter: stuns, and a putter on a stunned foe knocks it out. midrange: twice as hard on fliers. driver: the strongest, pierces, extra on heavies.
   // costs (by request): putter free, midrange 1 gem, driver 2. bag: the Tour Bag takes a gem off each throw. edge: Tour Edges add damage and let the
   // putter and midrange pass through one foe. sponsorAt: crown pieces before the Glassworks sponsor makes every throw free.
-  discWep:{out:3,icd:12,bag:1,edge:1,sponsorAt:18,
-    putt:{cost:0,sp:4.6,t:32,fade:0.04,dmg:1,stun:110,stunHeavy:55},
-    mid:{cost:1,sp:5.1,t:44,fade:0.06,dmg:2,fly:2,heavy:0.5},
-    drive:{cost:2,sp:5.7,t:54,fade:0.1,dmg:4,pierce:2,heavy:1.5,fly:0.5}},
+  discWep:{out:3,icd:12,bag:1,sponsorAt:18,
+    putt:{cost:0,sp:4.6,t:32,fade:0.04,stun:110,stunHeavy:55},
+    mid:{cost:1,sp:5.1,t:44,fade:0.06,fly:1.5,heavy:0.6},
+    drive:{cost:2,sp:5.7,t:54,fade:0.1,pierce:2,heavy:1.4,fly:0.6}},
+  // disc levels (by request, like the sword): each weapon disc levels on its own. A throw at a screen with foes that hits earns hit (+kill per kill,
+  // +streakBonus on every streak-th hitting throw in a row); one that hits nothing loses miss, so a thrower who misses more than hits barely moves.
+  // Throws at an empty screen count for nothing. need(L)=needBase+needPerLevel*L. The cap rises with crown pieces like the sword's.
+  // Damage is a share of a sword strike (frac, level 1 to max), times the matchup, and never more than one sword strike (cap 1).
+  // ko: a putter knocks out a dazed foe whose hp is at most this share of a sword strike. edge: what Tour Edges add to the share.
+  discLv:{max:20,needBase:4,needPerLevel:2,capBase:3,capFullPieces:14,hit:1,kill:1,streak:3,streakBonus:1,miss:0.6,
+    frac:{putt:[0.35,0.6],mid:[0.5,0.8],drive:[0.6,0.95]},ko:[0.5,1],edge:0.1},
   daily:{par:25,under:50},
   shop:{pack:15},                                // the Big Pack raises each potion and scroll stack from 9 to this                      // hole of the day: gems for the first finish each day at par / under par
   king:{at:[12,21],near:36},                   // the King's glass shadow waits by these tees (once each), and speaks when Wren comes this close (px)
@@ -1524,7 +1531,7 @@ const packCap=()=>S.upg&&S.upg.pack?TUNE.shop.pack:9;
 function upgOwned(k){return k.startsWith('dye_')?(S.dyes||[]).includes(k):!!(S.upg&&S.upg[k.slice(2)])}
 function upgBuy(pk){const u=UPG[pk.item];ask(u.n+': '+u.d+'. '+u.price+' gems?',[['BUY',()=>{if(S.gems<u.price){say('That costs '+u.price+' gems. Come back when your purse is heavier!');return}S.gems-=u.price;pk.dead=1;sfx('secret');
   if(u.dye){S.dyes=S.dyes||[];S.dyes.push(pk.item);S.dye=pk.item}else S.upg[pk.item.slice(2)]=1;save();say(u.n+'! '+u.d+'.')}],['NOT NOW',()=>{}]])}
-function itemInfo(k){if(UPG[k])return[UPG[k].n,UPG[k].d];if(CONS[k])return[CONS[k].n,CONS[k].d];const it=ITEMS[k];return it?[it.n,it.d||'']:['','']}
+function itemInfo(k){if(UPG[k])return[UPG[k].n,UPG[k].d];if(CONS[k])return[CONS[k].n,CONS[k].d];const it=ITEMS[k];if(it&&it.wep)return[it.n+' L'+dlv(it.wep).l,it.d];return it?[it.n,it.d||'']:['','']}
 function addSecret(id){if(!S.secrets.includes(id)){S.secrets.push(id);G.floats.push({x:128,y:40,s:'SECRET FOUND! '+S.secrets.length+'/'+NSEC,t:120,c:'#ff80ff'});sfx('secret')}}
 const ITEMS={
  chakram:{n:'CHAKRAM',d:'Stuns foes, grabs loot',msg:'You got the CHAKRAM! It stuns enemies and fetches loot. Tap Q/E to switch items, or hold Q/E to see them all.',give(){S.items.chakram=1;S.sel='chakram'}},
@@ -1537,9 +1544,9 @@ const ITEMS={
  silk:{n:'SILK ROPE',d:'Climb out of caverns and dungeons',msg:'SILK ROPE! Use it to climb straight out of any cavern or dungeon.'},
  lamp:{n:"MINER'S LAMP",msg:"MINER'S LAMP! You can see much farther in the dark caverns.",give(){S.items.lamp=1}},
  oremail:{n:'ORE MAIL',msg:'ORE MAIL! Armor forged from cavern ore. Every hit hurts a little less.',give(){S.items.oremail=1}},
- disc_putt:{n:'PUTTER',d:'Free. Stuns; a second putt knocks out',msg:'',wep:'putt',sp:TUNE.discWep.putt.sp,t:TUNE.discWep.putt.t,fade:TUNE.discWep.putt.fade,dmg:1,col:'#f0e040'},
- disc_mid:{n:'MIDRANGE',d:'1 gem. Hits for 2, double on fliers',price:50,msg:'MIDRANGE DISC! 1 gem a throw. Hits for 2, and twice that on anything with wings.',wep:'mid',sp:TUNE.discWep.mid.sp,t:TUNE.discWep.mid.t,fade:TUNE.discWep.mid.fade,dmg:2,col:'#40a0ff'},
- disc_drive:{n:'DISTANCE DRIVER',d:'2 gems. Hits for 4, pierces, cracks armor',price:90,msg:'DISTANCE DRIVER! 2 gems a throw. Your hardest hit: it goes through two foes and cracks armor.',wep:'drive',sp:TUNE.discWep.drive.sp,t:TUNE.discWep.drive.t,fade:TUNE.discWep.drive.fade,dmg:4,pierce:2,col:'#ff4080'},
+ disc_putt:{n:'PUTTER',d:'Free. Dazes; putt a weak dazed foe: KO',msg:'',wep:'putt',sp:TUNE.discWep.putt.sp,t:TUNE.discWep.putt.t,fade:TUNE.discWep.putt.fade,col:'#f0e040'},
+ disc_mid:{n:'MIDRANGE',d:'1 gem. Strong on fliers, weak on armor',price:50,msg:'MIDRANGE DISC! 1 gem a throw. Strong against anything with wings, weak against armor.',wep:'mid',sp:TUNE.discWep.mid.sp,t:TUNE.discWep.mid.t,fade:TUNE.discWep.mid.fade,col:'#40a0ff'},
+ disc_drive:{n:'DISTANCE DRIVER',d:'2 gems. Hardest disc, pierces, cracks armor',price:90,msg:'DISTANCE DRIVER! 2 gems a throw. Your hardest disc: it goes through two foes and cracks armor.',wep:'drive',sp:TUNE.discWep.drive.sp,t:TUNE.discWep.drive.t,fade:TUNE.discWep.drive.fade,pierce:2,col:'#ff4080'},
  disc_glow:{n:'EMBER GLOW DISC',d:'Burns and pierces everything',price:160,msg:'EMBER GLOW DISC! A burning disc that cuts through every enemy and bush in its path.',sp:4.2,t:66,fade:0.1,dmg:3,pierce:99,glow:1,col:'#ff8020'},
  boomerang:{n:'BOOMERANG',d:'Flies through foes and comes back',price:40,msg:'BOOMERANG! It flies through every enemy in its path and comes back to you.'},
  knives:{n:'THROWING KNIVES',d:'Throws three blades at once',price:60,msg:'THROWING KNIVES! Fling three blades in a fan. They never run out.'},
@@ -1556,7 +1563,7 @@ const ITEMS={
  blade3:{n:'SUNFIRE BLADE',msg:'SUNFIRE BLADE! The strongest sword. Triple damage.',give(){S.items.sword=3}},
  mirror:{n:'MIRROR SHIELD',msg:'MIRROR SHIELD! Face any shot to block it and bounce it back.',give(){S.items.shield=2}},
  boots:{n:'SWIFT BOOTS',msg:'SWIFT BOOTS! You run faster and roll farther.',give(){S.items.boots=1}},
- silver:{n:'TOUR EDGES',msg:'TOUR EDGES! Discs hit 1 harder, and the putter and midrange pass through a foe.',give(){S.items.silver=1}},
+ silver:{n:'TOUR EDGES',msg:'TOUR EDGES! Discs hit a little harder, and the putter and midrange pass through a foe.',give(){S.items.silver=1}},
  aegis:{n:'AEGIS CHARM',msg:'AEGIS CHARM! All damage you take is halved.',give(){S.items.aegis=1}},
  storm:{n:'STORM CHAKRAM',msg:'STORM CHAKRAM! Faster, farther, and it hits for 2.',give(){S.items.chakram=1;S.items.storm=1;S.sel='chakram'}},
  regen:{n:'EMBER HEART',msg:'EMBER HEART! You slowly regain health over time.',give(){S.items.regen=1}},
@@ -1565,7 +1572,7 @@ for(const w of ['boomerang','knives','lantern','axe','spear','fan','hammer','thu
 const swordLv=()=>S.items.sword||0,SWNAME=['NO SWORD','SWORD','EMBER BLADE','SUNFIRE BLADE'];
 const HINTS=['27 tee boxes hide 27 dungeons and 27 crown pieces, played in order. After each keeper, sink the ghostly hole in par or better: aim, plant your foot, lock power, then lock the curve. Watch the wind.','Hold the sword button to charge, then let go for a spin slash.','Roll through danger! Nothing can touch you mid-roll. Hold the roll button to sprint. Rolling, sprinting, jumping and spin attacks use the green stamina bar.','Low wooden hurdles block some paths: jump them. Land a jump on a glowing rune stone to sink stone pillars. Some chests sit on islands; wide moats need a sprinting jump.','Folk wander the land. Some chat, some trade, some give gifts. Some steal: chase a thief down, even into the next screen, to get your gems back.','Out of stamina? You are WINDED until the bar refills a little. Marebears ooze sticky white goo that slows you down, and a smitten Marebear may try to steal your heart for good.','Cracked rocks hide caves. A bomb will open them up.','Swing your sword at enemy shots to parry them back.','At full health your sword fires a beam.','The Obsidian Throne lies in the far northeast, past the lava fields.','Supply caves refill your bombs for free.','Huge caverns run beneath the land. Some hide under boulders, some under soft soil.','Underground, wisps burn bright. Do not let one get close.','Moles only show themselves to bite. Strike when they surface.','Ore veins sparkle in cavern walls. A pick-shovel turns them into gems.','The putter is free to throw. A midrange costs a gem, a driver two. The Tour Bag takes one off.','Some cracked rocks hide secret dungeons. Solve their puzzles for relics you do not need, but will love.','Champions roam the wilds. Block, dodge, and strike while they recover.','A dojo master will arrange a fair fight with a champion.','Mushrooms do strange things. Red ones heal. The jester ones... who knows.','A rock somewhere talks. Keep talking back.','Every dungeon hides an upgrade in a treasure chest.','Ambushes seal you in. Clear both waves for a prize.','Chain kills quickly for combo bonuses.','Frozen foes take double damage. Try it on a boss.'];
 const SKEY='wrenquest-save-v3';
-function newState(){return{maxHp:8,hp:8,gems:0,bombs:0,arrows:0,items:{},sel:null,shards:[],kingSeen:[],souls:{},hinted:[],dyes:[],dye:null,keys:{},dun:{},caves:[],opened:[],arenas:[],visited:[],sx:START[0],sy:START[1],deaths:0,time:0,swl:1,swx:0,hpc:0,bk:{},champs:0,cavr:[],cvis:[],dug:[],q:{},gone:[],qgot:[],tk:{},kills:{},beats:[],cast:{},lm:[],cardGold:[],rival:{won:[],pend:[]},upg:{},golfLost:{},mareHearts:0,bounty:{},lenny:0,lennyOff:0,lennyTk:0,ng:0,nightWon:0,inv:{},relics:{},secrets:[],bag:{},seen:{},featherUsed:0,gold:0}}
+function newState(){return{dl:{},maxHp:8,hp:8,gems:0,bombs:0,arrows:0,items:{},sel:null,shards:[],kingSeen:[],souls:{},hinted:[],dyes:[],dye:null,keys:{},dun:{},caves:[],opened:[],arenas:[],visited:[],sx:START[0],sy:START[1],deaths:0,time:0,swl:1,swx:0,hpc:0,bk:{},champs:0,cavr:[],cvis:[],dug:[],q:{},gone:[],qgot:[],tk:{},kills:{},beats:[],cast:{},lm:[],cardGold:[],rival:{won:[],pend:[]},upg:{},golfLost:{},mareHearts:0,bounty:{},lenny:0,lennyOff:0,lennyTk:0,ng:0,nightWon:0,inv:{},relics:{},secrets:[],bag:{},seen:{},featherUsed:0,gold:0}}
 // Three save slots: SKEY-0..2. G.slot is the one in play.
 const NSLOT=3;G.slot=0;const skey=i=>SKEY+'-'+i;
 function save(){try{localStorage.setItem(skey(G.slot||0),JSON.stringify(S))}catch(e){}}
@@ -2247,14 +2254,31 @@ function updNpcs(){for(const n of G.npcs.slice()){if(n.wand){updFolk(n);continue
   if(S.q.cat===2){G.trail.push([P.x,P.y]);if(G.trail.length>40)G.trail.shift()}
   if(G.room.kind==='over'&&['grave','volcano','snow'].includes(G.room.bn)&&R()<1/700)G.floats.push({x:20+R()*216,y:30+R()*120,s:pick(['...wren...','behind you','it sees you','so cold','hello?','not alone']),t:120,c:'#9a9ac8'})}
 // weapon discs: gem cost per throw, and how hard each one hits a given foe
+// disc levels: S.dl[w]={l,x,st,h,m} (level, xp toward the next, hitting throws in a row, hitting throws, missed throws)
+const DLNM={putt:'PUTTER',mid:'MIDRANGE',drive:'DRIVER'};
+function dlv(w){S.dl=S.dl||{};return S.dl[w]=S.dl[w]||{l:1,x:0,st:0,h:0,m:0}}
+const dlNeed=L=>TUNE.discLv.needBase+TUNE.discLv.needPerLevel*L;
+const dlCap=()=>{const L=TUNE.discLv;return Math.min(L.max,L.capBase+Math.round((L.max-L.capBase)*Math.min(1,pieces()/L.capFullPieces)))};
+function discThrowXP(s){if(!s.foes&&!s.hits)return;const L=TUNE.discLv,d=dlv(s.wep);let n;
+  if(s.hits){d.h++;d.st++;n=L.hit+L.kill*(s.kills||0);if(d.st%L.streak===0){n+=L.streakBonus;G.floats.push({x:P.x+8,y:P.y-22,s:'ON TARGET +'+n,t:50,c:'#7fffd4'})}}
+  else{d.m++;d.st=0;n=-L.miss}discXP(s.wep,n)}
+function discXP(w,n){const L=TUNE.discLv,d=dlv(w);if(d.l>=L.max){d.x=0;return}d.x=Math.max(0,d.x+n);const cap=dlCap();
+  if(d.l>=cap){d.x=Math.min(d.x,dlNeed(d.l));if(d.x>=dlNeed(d.l)&&!G.dcapHint){G.dcapHint=1;G.banner={s:'DISC LIMIT: WIN CROWN PIECES',t:150}}save();return}
+  while(d.l<cap&&d.x>=dlNeed(d.l)){d.x-=dlNeed(d.l);d.l++;G.floats.push({x:P.x+8,y:P.y-14,s:DLNM[w]+' LV '+d.l+'!',t:110,c:'#ffe060'});sfx('secret')}if(d.l>=L.max)d.x=0;save()}
 function discCost(k){const W=TUNE.discWep,D=ITEMS[k];if(!D||!D.wep||S.items.sponsor)return 0;return Math.max(0,W[D.wep].cost-(S.items.quiver?W.bag:0))}
-function discHit(s,e){const W=TUNE.discWep,w=W[s.wep];let d=s.dmg;if(e.fly&&w.fly)d*=w.fly;if(e.heavy&&w.heavy)d*=w.heavy;d=Math.max(1,Math.round(d));
-  const ko=s.wep==='putt'&&e.stun>0&&!e.frozen&&!e.boss&&!e.champ&&!e.gk&&!e.invuln;if(ko)d=Math.max(d,e.hp);const ok=hitEnemy(e,d,s.x-s.vx*3,s.y-s.vy*3);
+// a sword strike without buffs (at least 1 before the sword arrives): every disc hit is a share of it, never more
+const swordRef=()=>Math.max(1,swordLv())+swBonus();
+function discDmg(w,e){const L=TUNE.discLv,lv=dlv(w).l,t=(lv-1)/(L.max-1),F=L.frac[w],W=TUNE.discWep[w],ref=swordRef();let k=F[0]+(F[1]-F[0])*t+(S.items.silver?L.edge:0);
+  if(e&&e.fly&&W.fly)k*=W.fly;if(e&&e.heavy&&W.heavy)k*=W.heavy;return ref*Math.min(1,k)*(G.bf.iron>0?2:1)}
+function discKO(e){const L=TUNE.discLv,t=(dlv('putt').l-1)/(L.max-1);return e.hp<=swordRef()*(L.ko[0]+(L.ko[1]-L.ko[0])*t)+1e-6}
+function discHit(s,e){const W=TUNE.discWep,w=W[s.wep];let d=discDmg(s.wep,e);
+  const ko=s.wep==='putt'&&e.stun>0&&!e.frozen&&!e.boss&&!e.champ&&!e.gk&&!e.invuln&&discKO(e);if(ko)d=Math.max(d,e.hp);const ok=hitEnemy(e,d,s.x-s.vx*3,s.y-s.vy*3);
+  if(ok){s.hits=(s.hits||0)+1;if(e.dead)s.kills=(s.kills||0)+1}
   if(ok&&ko&&e.dead)G.floats.push({x:ecx(e),y:ecy(e)-14,s:'KO!',t:36,c:'#f0e040'});
   else if(ok&&s.wep==='putt'&&!e.dead&&!e.boss&&!e.champ){const st=e.heavy?w.stunHeavy:w.stun;if(!(e.stun>0))G.floats.push({x:ecx(e),y:ecy(e)-14,s:'DAZED',t:30,c:'#f0e040'});e.stun=Math.max(e.stun||0,st)}return ok}
 // the sponsor (by request: free discs at some point): the Glassworks Company buys the name on Wren's bag
 function sponsorDeal(){if(S.items.sponsor)return;S.items.sponsor=1;save();giveItem('sponsor','A clerk from the Glassworks Company was waiting by the tee. They want their name on your bag. In return, every disc you throw is on them, forever. He did not say who pays for that. DISCS ARE FREE NOW.')}
-function discLand(s){if(s.wep){puff(s.x,s.y,s.col,5,0.9);return}const tl=tileAt(s.x,s.y),c=Math.floor(s.x/16),w=Math.floor(s.y/16);
+function discLand(s){if(s.wep){puff(s.x,s.y,s.col,5,0.9);discThrowXP(s);return}const tl=tileAt(s.x,s.y),c=Math.floor(s.x/16),w=Math.floor(s.y/16);
   if(tl!==null&&EWALK.has(tl)&&c>=1&&c<=14&&w>=1&&w<=9){G.picks.push({kind:'discdrop',dk:s.dk,x:s.x-4,y:s.y-3,perm:1,rt:300})}else{G.discOut=0;G.floats.push({x:P.x+8,y:P.y-6,s:'DISC RETURNED',t:40,c:'#ffe060'})}}
 const SCORENM={'-3':'ALBATROSS!','-2':'EAGLE!','-1':'BIRDIE!','0':'PAR','1':'BOGEY','2':'DOUBLE BOGEY'};
 function bossLoot(rm){const ds=S.dun[rm.d],D=DUN[rm.d];if(!ds.hc&&(!D.hole||D.hole%2===1))G.picks.push({kind:'heartc',x:84,y:110,w:12,h:12,perm:1});if(!D.hole&&!S.shards.includes(rm.d)&&!D.boss.final)G.picks.push({kind:'shard',x:160,y:110,perm:1})}
@@ -2428,7 +2452,7 @@ function useItem(kk){const k=kk||S.sel;if(!k)return;const d=DIRS[P.dir],x=P.x+8,
   if(k.startsWith('disc_')){const D=ITEMS[k],W=TUNE.discWep;if(D.wep){if(G.shots.filter(s=>s.wep&&!s.dead).length>=W.out)return;const c=discCost(k);if(S.gems<c){sfx('tink');G.floats.push({x:P.x+8,y:P.y-4,s:c>1?'NEED '+c+' GEMS':'NO GEMS',t:40,c:'#ffb060'});return}S.gems-=c}
     else if(G.discOut){sfx('tink');G.floats.push({x:P.x+8,y:P.y-4,s:'DISC IS OUT',t:40,c:'#ffe060'});return}let vx=IN.x,vy=IN.y;if(!vx&&!vy){vx=d[0];vy=d[1]}const ct=G.curveThrow;if(ct){vx=DIRS[ct.dir][0];vy=DIRS[ct.dir][1]}const l=Math.hypot(vx,vy);
     G.shots.push({cv:ct?ct.c*TUNE.curve.turn:0,kind:'disc',bounce:D.bounce||0,dk:k,x,y,ox:x,oy:y,vx:vx/l*D.sp,vy:vy/l*D.sp,r:4,from:'p',t:0,maxT:D.t,fade:D.fade,dmg:D.dmg*(G.bf.iron>0?2:1),pierce:D.pierce||0,glow:D.glow,hit:new Set(),life:999,z:0,col:D.col,wep:D.wep});const sh=G.shots[G.shots.length-1];
-    if(D.wep){const W=TUNE.discWep;if(S.items.silver){sh.dmg+=W.edge;if(D.wep!=='drive')sh.pierce+=1}sfx('chak');P.icd=W.icd;return}G.discOut=1;sfx('chak');P.icd=14;return}
+    if(D.wep){const W=TUNE.discWep;sh.dmg=discDmg(D.wep,null);sh.hits=0;sh.kills=0;sh.foes=G.ents.some(e=>!e.dead&&!e.harmless&&!e.invuln);if(S.items.silver&&D.wep!=='drive')sh.pierce+=1;sfx('chak');P.icd=W.icd;return}G.discOut=1;sfx('chak');P.icd=14;return}
   if(k==='pick'){if(P.atk>0)return;if(!stOk()){stTired();return}stSpend(TUNE.stamina.pick);P.wep='pick';P.atk=14;P.swing++;P.atkHeld=0;sfx('sword');P.icd=18;return}
   if(k==='silk'){if(G.duel){sfx('tink');return}if(G.room.kind==='cav'){const m=CAVS[G.room.cv].mouths[0];sfx('chak');fadeTo(()=>{G.lastArea=null;enterOver(m.sx,m.sy,m.px,m.py);P.dir=2});return}if(G.room.kind==='dun'){sfx('chak');exitDungeon();return}sfx('tink');G.floats.push({x:P.x+8,y:P.y-4,s:'NOTHING TO CLIMB',t:40,c:'#e0d0b0'});return}
   if(k==='boomerang'){if(G.shots.some(s=>s.kind==='brang'))return;let vx=IN.x,vy=IN.y;if(!vx&&!vy){vx=d[0];vy=d[1]}const l=Math.hypot(vx,vy);G.shots.push({kind:'brang',x,y,vx:vx/l*4.4,vy:vy/l*4.4,r:5,from:'p',t:0,ret:0,hit:new Set(),dmg:1+(swordLv()>2?1:0),life:999});sfx('chak');P.icd=10;return}
@@ -2519,7 +2543,7 @@ function updShots(){for(const s of G.shots){if(s.dead)continue;
     const tl=tileAt(s.x,s.y);if(G.room.kind==='over'&&gateHit(s,tl)){s.x-=s.vx;s.y-=s.vy;s.dead=1;sfx('tink');discLand(s);continue}if(s.glow&&tl===BU){setTile(Math.floor(s.x/16),Math.floor(s.y/16),GR);puff(s.x,s.y,'#ff7a2f',8,1.2)}
     else if((tl===null||blocksShot(tl))&&s.bounce>0){s.x-=s.vx;s.y-=s.vy;const bx=tileAt(s.x+s.vx,s.y),by=tileAt(s.x,s.y+s.vy),hx=bx===null||blocksShot(bx),hy=by===null||blocksShot(by);if(hx)s.vx*=-1;if(hy)s.vy*=-1;if(!hx&&!hy){s.vx*=-1;s.vy*=-1}s.bounce--;s.t=Math.max(0,s.t-12);sfx('tink');puff(s.x,s.y,'#a0f0ff',5,1)}
     else if(tl===null||blocksShot(tl)){if(tl===CS||tl===BZ)puzHitTile(Math.floor(s.x/16),Math.floor(s.y/16));s.x-=s.vx*2;s.y-=s.vy*2;sfx('tink');discLand(s);s.dead=1;continue}
-    let stop=false;for(const e of G.ents){if(e.dead||e.spawn>0||s.hit.has(e))continue;if((e.type==='ghost'||e.type==='mage'||e.type==='mole')&&e.alpha<0.5)continue;if(ov(sbox(s),ehb(e))){s.hit.add(e);if(e.gk){keeperDisc(e,s);stop=true;break}if(s.wep)discHit(s,e);else hitEnemy(e,s.dmg,s.x-s.vx*3,s.y-s.vy*3);if(s.pierce>0)s.pierce--;else{stop=true;break}}}
+    let stop=false;for(const e of G.ents){if(e.dead||e.spawn>0||s.hit.has(e))continue;if((e.type==='ghost'||e.type==='mage'||e.type==='mole')&&e.alpha<0.5)continue;if(ov(sbox(s),ehb(e))){s.hit.add(e);if(e.gk){keeperDisc(e,s);if(s.wep)s.hits=(s.hits||0)+1;stop=true;break}if(s.wep)discHit(s,e);else hitEnemy(e,s.dmg,s.x-s.vx*3,s.y-s.vy*3);if(s.pierce>0)s.pierce--;else{stop=true;break}}}
     if(stop||s.t>=s.maxT){discLand(s);s.dead=1}continue}
   if(s.kind==='chak'||s.kind==='brang'){const br=s.kind==='brang';s.t++;if(s.t%8===0)sfx('chak');
     if(!s.ret){s.x+=s.vx;s.y+=s.vy;const tl=tileAt(s.x,s.y);if(tl===CS||tl===BZ)puzHitTile(Math.floor(s.x/16),Math.floor(s.y/16));if(s.t>(br?26:S.items.storm?44:30)||(tl!==null&&blocksShot(tl))||s.x<4||s.x>PW-4||s.y<4||s.y>PH-4)s.ret=1}
@@ -2676,7 +2700,7 @@ function drawQBar(){px(ctx,'#000',0,QB,W,H-QB);if(!S)return;const own=usable(),o
     head=nm+(cnt?' x'+cnt:''),bw=Math.max(head.length,hint.length,...lines.map(l=>l.length))*8+12,bh=30+lines.length*10,bx=clamp(x0+(si-o)*sw+8-bw/2,2,W-2-bw),by=QB-4-bh;
   px(ctx,'#ff7a2f',bx,by,bw,bh);px(ctx,'#140c1c',bx+1,by+1,bw-2,bh-2);txt(head,bx+6,by+5,'#ffe0b0');
   lines.forEach((l,i)=>txt(l,bx+6,by+16+i*10,'#a99db2'));txt(hint,bx+6,by+bh-12,'#7fffd4')}
-const HELP=[['#ff7a2f','CONTROLS'],['','ARROWS/WASD  MOVE'],['','J/Z  SWORD, HOLD TO SPIN'],['','K/X  USE ITEM'],['#a99db2','  HOLD WITH A DISC: CURVE IT'],['','L/C  ROLL, HOLD TO SPRINT'],['','SPACE  JUMP'],['','Q/E  NEXT ITEM'],['#a99db2','  HOLD FOR THE QUICK BAR'],['','ENTER  PAUSE    M  MUSIC'],['#a99db2','TOUCH: ITEM BUTTON IS E'],['#a99db2','PAD: A B X Y, BUMPERS Q/E'],['#ff7a2f','THE ROUND'],['','STEP ON A GLOWING TEE BOX'],['','BEAT THE KEEPER BELOW'],['','THEN PAR THE HOLE: A PIECE'],['','HOLES GO IN ORDER'],['','RINGS NEED EARLIER ITEMS'],['','RUINS WARP TO TEES'],['','  AND THE HOLE OF THE DAY'],['#ff7a2f','GOLF'],['','ARROWS MOVE THE MARKER'],['','B: HYZER/STRAIGHT/ANHYZER'],['','Q/E: PICK A DISC'],['','A: STANCE. A AGAIN TO PLANT'],['','PAST THE LINE: FOOT FAULT'],['','A: POWER, A: RELEASE'],['','30 FT: PUTT IN THE CHAINS'],['','PAR OR BETTER BREAKS A SEAL'],['#ff7a2f','FIGHTING'],['','GREEN BAR IS STAMINA'],['','SWING AT SHOTS TO PARRY'],['','FULL HEARTS: SWORD BEAM'],['','SWORD KILLS LEVEL IT UP'],['','BRACKETS MARK ELITE FOES'],['#ff7a2f','DISCS'],['','PUTTER, FREE: DAZES'],['','  PUTT A DAZED FOE: KO'],['','MIDRANGE 1 GEM: FLIERS X2'],['','DRIVER 2 GEMS: HARDEST'],['','  PIERCES TWO FOES'],['','  CRACKS HEAVY ARMOR'],['','NO NEED TO FETCH THEM'],['','KEEPERS OF 9 18 27 GUARD:'],['','  BEND A DISC INTO THEM'],['#ff7a2f','PACK'],['','POTIONS: DRINK WHEN YOU LIKE'],['','SCROLLS: MAGIC ON A SCREEN'],['','MUSHROOMS: WORK AT ONCE'],['','SMART TOOL PICKS THE RIGHT'],['','  ITEM FOR ROCKS AND RINGS'],['','CADDIE BELL: LENNY ON/OFF'],['','EYE ROOMS: CURVE A DISC'],['','PRO SHOPS SELL UPGRADES'],['#ff7a2f','PEOPLE'],['','A: TALK. PICK A REPLY'],['','B: WALK AWAY'],['','THEY REMEMBER YOU'],['','JOBS: YELLOW ON THE MAP'],['','DONE: WHITE, GO BACK'],['','PURPLE: A HINT'],['','TALK THIEVES DOWN'],['','  OR FIGHT, YOUR CHOICE']];  // the HELP pause page, one line each (fits 30 characters)
+const HELP=[['#ff7a2f','CONTROLS'],['','ARROWS/WASD  MOVE'],['','J/Z  SWORD, HOLD TO SPIN'],['','K/X  USE ITEM'],['#a99db2','  HOLD WITH A DISC: CURVE IT'],['','L/C  ROLL, HOLD TO SPRINT'],['','SPACE  JUMP'],['','Q/E  NEXT ITEM'],['#a99db2','  HOLD FOR THE QUICK BAR'],['','ENTER  PAUSE    M  MUSIC'],['#a99db2','TOUCH: ITEM BUTTON IS E'],['#a99db2','PAD: A B X Y, BUMPERS Q/E'],['#ff7a2f','THE ROUND'],['','STEP ON A GLOWING TEE BOX'],['','BEAT THE KEEPER BELOW'],['','THEN PAR THE HOLE: A PIECE'],['','HOLES GO IN ORDER'],['','RINGS NEED EARLIER ITEMS'],['','RUINS WARP TO TEES'],['','  AND THE HOLE OF THE DAY'],['#ff7a2f','GOLF'],['','ARROWS MOVE THE MARKER'],['','B: HYZER/STRAIGHT/ANHYZER'],['','Q/E: PICK A DISC'],['','A: STANCE. A AGAIN TO PLANT'],['','PAST THE LINE: FOOT FAULT'],['','A: POWER, A: RELEASE'],['','30 FT: PUTT IN THE CHAINS'],['','PAR OR BETTER BREAKS A SEAL'],['#ff7a2f','FIGHTING'],['','GREEN BAR IS STAMINA'],['','SWING AT SHOTS TO PARRY'],['','FULL HEARTS: SWORD BEAM'],['','SWORD KILLS LEVEL IT UP'],['','BRACKETS MARK ELITE FOES'],['#ff7a2f','DISCS'],['','PUTTER, FREE: DAZES'],['','  WEAK AND DAZED: PUTT KO'],['','MIDRANGE 1 GEM: FLIERS'],['','DRIVER 2 GEMS: HARDEST'],['','  PIERCES TWO FOES'],['','  CRACKS HEAVY ARMOR'],['','NO NEED TO FETCH THEM'],['','EACH DISC LEVELS UP:'],['','  HITS COUNT, MISSES COST'],['','  NEVER HARDER THAN A SWORD'],['','KEEPERS OF 9 18 27 GUARD:'],['','  BEND A DISC INTO THEM'],['#ff7a2f','PACK'],['','POTIONS: DRINK WHEN YOU LIKE'],['','SCROLLS: MAGIC ON A SCREEN'],['','MUSHROOMS: WORK AT ONCE'],['','SMART TOOL PICKS THE RIGHT'],['','  ITEM FOR ROCKS AND RINGS'],['','CADDIE BELL: LENNY ON/OFF'],['','EYE ROOMS: CURVE A DISC'],['','PRO SHOPS SELL UPGRADES'],['#ff7a2f','PEOPLE'],['','A: TALK. PICK A REPLY'],['','B: WALK AWAY'],['','THEY REMEMBER YOU'],['','JOBS: YELLOW ON THE MAP'],['','DONE: WHITE, GO BACK'],['','PURPLE: A HINT'],['','TALK THIEVES DOWN'],['','  OR FIGHT, YOUR CHOICE']];  // the HELP pause page, one line each (fits 30 characters)
 function updPause(){if(IN.pst||IN.pb){G.mode='play';sfx('sel');return}if(IN.pl||IN.pr){G.ppage=((G.ppage||0)+(IN.pr?1:3))%4;G.dcur=G.dcur||0;sfx('sel')}
   if(G.ppage===3){const mx=HELP.length-HELP_ROWS;let h=G.hscr||0;if(IN.pu)h-=3;if(IN.pd)h+=3;h=clamp(h,0,mx);if(h!==(G.hscr||0)){G.hscr=h;sfx('text')}return}
   if(G.ppage===2){const N=GDISCS.length;if(IN.pL||IN.pu){G.dcur=(G.dcur+N-1)%N;sfx('text')}if(IN.pR||IN.pd){G.dcur=(G.dcur+1)%N;sfx('text')}return}
@@ -3029,7 +3053,7 @@ function drawHUD(){px(ctx,'#000',0,0,W,HUD);if(!S)return;
   ctx.drawImage(KEYI,87,25);txt(G.room&&G.room.kind==='dun'?''+(S.keys[G.dn]||0):'-',96,25,'#ffffff');
   ctx.drawImage(BOMBI,86,35);txt(''+S.bombs,96,35,'#ffffff');
   {const w=Math.round(stMax()*0.4),f=Math.round(clamp(P.st,0,stMax())*0.4),c=P.winded?((G.t>>3)%2?'#ff5040':'#a03020'):'#60d860';txt('L'+(S.swl||1),131,46,'#7fffd4');px(ctx,'#3a3048',86,46,w+2,5);px(ctx,'#000',87,47,w,3);px(ctx,c,87,47,Math.min(f,40),3);if(f>40)px(ctx,'#f4f4ec',127,47,f-40,3)}
-  px(ctx,'#ff7a2f',128,15,26,28);px(ctx,'#000',130,17,22,24);if(S.sel)drawIcon(S.sel,133,21);
+  px(ctx,'#ff7a2f',128,15,26,28);px(ctx,'#000',130,17,22,24);if(S.sel){drawIcon(S.sel,133,21);const it=ITEMS[S.sel];if(it&&it.wep)dtxt(''+dlv(it.wep).l,152,34,'#ffe060','right')}
   const nh=S.maxHp/2;for(let i=0;i<nh;i++){const v=clamp(S.hp-i*2,0,2),x=166+(i%8)*10,y=4+Math.floor(i/8)*8;ctx.drawImage(HEARTS[v],x,y)}
   drawCrownHUD()}
 // The crown is the HUD's centrepiece: base = holes 1-9, band = 10-18, points = 19-27. Each new piece flashes for two seconds.
@@ -3053,7 +3077,9 @@ function drawRack(y0){const N=GDISCS.length,cur=G.dcur||0;px(ctx,'#3a2418',14,y0
     if(own){px(ctx,'#1a1020',x,y+5,14,9);px(ctx,discCol(k),x+1,y+6,12,6);px(ctx,'#ffffff',x+3,y+7,4,1);if(d.rare)px(ctx,'#ffd040',x+6,y+16,2,2)}else{px(ctx,'#1e1828',x,y+5,14,9);px(ctx,'#2e2438',x+1,y+6,12,6)}});
   const k=GDISCS[cur],d=TUNE.golf.discs[k],own=!!S.items[k],st=own?discStat(k):d;let yy=y0+66;
   txt(own?d.nm:'???',128,yy,own?discCol(k):'#6a5a7a','center');yy+=12;
-  if(own){txt('MAX '+st.max+' FT   WIND x'+(Math.round(st.wind*10)/10),128,yy,'#a0d0ff','center');yy+=12;txt(d.note||(d.ric?'GLANCES OFF ONE TREE':d.wind<0.5?'BURNS THROUGH WIND':'A TRUSTY DISC'),128,yy,'#a99db2','center')}
+  if(own){txt('MAX '+st.max+' FT   WIND x'+(Math.round(st.wind*10)/10),128,yy,'#a0d0ff','center');yy+=12;txt(d.note||(d.ric?'GLANCES OFF ONE TREE':d.wind<0.5?'BURNS THROUGH WIND':'A TRUSTY DISC'),128,yy,'#a99db2','center');
+    const wp=ITEMS[k]&&ITEMS[k].wep;if(wp){const q=dlv(wp),L=TUNE.discLv,tot=q.h+q.m,mx=q.l>=L.max;yy+=14;txt('FIGHT L'+q.l+(mx?'  MAX':'')+'   HITS '+(tot?Math.round(q.h*100/tot)+'%':'-'),128,yy,'#ffe060','center');yy+=11;
+      px(ctx,'#3a3048',63,yy,130,5);px(ctx,'#000',64,yy+1,128,3);px(ctx,q.l>=dlCap()&&!mx?'#ff9050':'#ffe060',64,yy+1,mx?128:Math.round(128*Math.min(1,q.x/dlNeed(q.l))),3)}}
   else txt(d.rare?(d.from==='champion'?'A CHAMPION CARRIES THIS ONE':'HIDDEN IN A CAVERN CHEST'):'A HOLE KEEPER GUARDS THIS ONE',128,yy,'#6a5a7a','center');
   const rf=RDISCS.filter(q=>S.items[q]).length;txt('RARE '+rf+'/'+RDISCS.length+'   ALL DISCS '+GDISCS.filter(q=>S.items[q]).length+'/'+N,128,y0+132,'#ffe0b0','center');
   if(S.ng)txt('NIGHT ROUND '+S.ng,128,y0+144,'#a080ff','center');txt('ARROWS LOOK   START BACK',128,y0+164,'#5a4a6a','center')}
