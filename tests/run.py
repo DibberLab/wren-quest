@@ -298,7 +298,7 @@ fresh();Q.enterDungeon(Q.HD0+2);T(60);adv();Q.G.mode='play';{const bb=Q.G.dg.bos
 fresh();go(18,23);Q.P.x=112;Q.P.y=80;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;Q.G.npcs=Q.G.npcs.filter(o=>!o.wand);{const w0=Q.FOLK_KIND.map(k=>k[1]);Q.FOLK_KIND.forEach(k=>k[1]=k[0]==='busy'?1:0);for(let i=0;i<5&&!Q.G.npcs.some(o=>o.kind==='busy');i++)Q.spawnFolk(Q.G.room,[]);Q.FOLK_KIND.forEach((k,i)=>k[1]=w0[i]);const ln=Q.G.npcs.find(o=>o.kind==='busy');
  if(step(ln&&ln.name==='Link','Link can turn up among the folk')){let mv=0;for(let i=0;i<30;i++){const x0=ln.x,y0=ln.y;T(1);mv+=Math.hypot(ln.x-x0,ln.y-y0)}step(mv>6,'Link is always hurrying somewhere ('+mv.toFixed(0)+' px in 30 frames)');Q.folkTalk(ln);T(2);step(Q.G.mode==='dialog'&&/Hyrule/.test(Q.G.dlg.pages.flat().join(' ')),'Link is too busy to talk: Hyrule needs saving');adv();Q.G.mode='play'}}
 // quick bar: tap Q/E switches, holding freezes the world, arrows scroll, letting go equips
-fresh();go(18,23);Q.P.x=112;Q.P.y=80;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;Q.G.ents=[];for(const k of ['boomerang','bow','axe','hammer','spear'])Q.S.items[k]=1;{const own=Q.usable(),s0=own[1];Q.S.sel=s0;
+fresh();go(18,23);Q.P.x=112;Q.P.y=80;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;Q.G.ents=[];for(const k of ['boomerang','knives','axe','hammer','spear'])Q.S.items[k]=1;{const own=Q.usable(),s0=own[1];Q.S.sel=s0;
  press('KeyE');step(Q.S.sel===own[2]&&Q.G.mode==='play','tapping E switches to the next item');Q.S.sel=s0;
  K.KeyE=1;T(Q.TUNE.qbar.hold+2);step(Q.G.mode==='qbar'&&Q.S.sel===s0,'holding E opens the quick bar on the item you had');const t0=Q.S.time,px0=Q.P.x;
  press('ArrowRight');press('ArrowRight');step(Q.S.sel===own[3]&&Q.S.time===t0&&Q.P.x===px0,'arrows scroll the bar while the world stays frozen');
@@ -361,14 +361,14 @@ fresh();go(18,23);Q.G.slicks=[];Q.gooAt(100,100,1);step(Q.G.slicks[0].r<=8,'a bi
   g.c.weather='clear';g.lie={x:g.lie.x,y:g.lie.y-40};g.msg=null;g.c.wind.s=0.02;T(2);step(!g.msg,'light wind away from the tee: he stays quiet');g.lie={x:g.lie.x,y:g.lie.y-20};g.c.wind.s=0.12;T(2);step(g.msg&&/LENNY/.test(g.msg.s),'strong wind: he calls it')}
  Q.G.golf=null;Q.G.mode='play';Q.S.lenny=0;Q.S.lennyOff=0}
 // smart tool: facing something only one tool handles, the item button uses that tool and the selection stays
-{fresh();go(18,23);Q.P.x=112;Q.P.y=120;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;Q.G.ents=[];Q.G.npcs=[];Q.S.items.pick=1;Q.S.items.bow=1;Q.S.sel='bow';
+{fresh();go(18,23);Q.P.x=112;Q.P.y=120;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;Q.G.ents=[];Q.G.npcs=[];Q.S.items.pick=1;Q.S.items.knives=1;Q.S.sel='knives';
  const c=Math.floor((Q.P.x+8)/16),w=Math.floor((Q.P.y+11-14)/16);Q.setTile(c,w,Q.RK);Q.P.dir=0;T(2);
  step(Q.G.smart&&Q.G.smart.k==='pick'&&Q.G.smart.c===c&&Q.G.smart.w===w,'facing a rock, the smart tool is the Pick-Shovel');Q.P.icd=0;Q.P.atk=0;press('KeyK');for(let i=0;i<20;i++)T(1);
- step(Q.G.room.t[w*16+c]!==Q.RK&&Q.S.sel==='bow','the item button breaks the rock and the bow stays selected');
+ step(Q.G.room.t[w*16+c]!==Q.RK&&Q.S.sel==='knives','the item button breaks the rock and the knives stay selected');
  Q.setTile(c,w,Q.RK);Q.G.ents=[Q.makeEnemy('skeleton',Q.P.x+30,Q.P.y,1)];T(2);step(!Q.G.smart,'with a foe close by, the item button keeps the selected item');Q.G.ents=[];
  Q.S.items.pick=0;Q.S.items.bombs=1;Q.S.bombs=3;Q.setTile(c,w,Q.CR);T(2);step(Q.G.smart&&Q.G.smart.k==='bombs','no Pick-Shovel: a cracked wall picks bombs');Q.S.bombs=0;T(2);step(!Q.G.smart,'with no bombs left, nothing is suggested');
  Q.S.items.flame=1;Q.setTile(c,w,Q.GR);Q.setTile(c,w-2,Q.TH);T(2);step(Q.G.smart&&Q.G.smart.k==='flame','thorns a few tiles ahead pick the Flame Rod');
- Q.S.sel='flame';T(2);step(!Q.G.smart,'no hint when the right tool is already selected');Q.setTile(c,w-2,Q.GR);Q.S.sel='bow'}
+ Q.S.sel='flame';T(2);step(!Q.G.smart,'no hint when the right tool is already selected');Q.setTile(c,w-2,Q.GR);Q.S.sel='knives'}
 // consumables: every mushroom acts on pickup; each potion, scroll and mushroom does its own job
 {step(Object.values(Q.SHROOMS).every(m=>!m.bag)&&!Q.INV.some(k=>k.startsWith('m_')),'no mushroom goes in a pouch');step(!Q.CONS.s_storm&&!Q.SHROOMS.iron,'the Storm Scroll and Iron Cap are gone (they doubled Fire/Spore and Power)');
  fresh();go(18,23);Q.P.x=112;Q.P.y=100;Q.G.ents=[];Q.G.mode='play';Q.G.dlg=null;const at=t=>{Q.collectShroom({mt:t,x:Q.P.x,y:Q.P.y});Q.G.mode='play';Q.G.dlg=null};
@@ -425,6 +425,26 @@ fresh();go(18,23);Q.G.slicks=[];Q.gooAt(100,100,1);step(Q.G.slicks[0].r<=8,'a bi
  const map={atk:'a',item:'i',roll:'b',jump:'j',start:'st',cyc:'r',up:'y',left:'x'};for(const [k,f] of Object.entries(map)){TO[k]=1;Q.poll();step(!!Q.IN[f],'touch '+k+' works');TO[k]=0;Q.poll()}
  Q.G.mode='play';Q.G.ents=[];Q.G.npcs=[];Q.G.smart=null;Q.G.hitstop=0;Q.S.sel='disc_putt';Q.P.icd=0;Q.G.discOut=0;TO.item=1;T(Q.TUNE.curve.hold+3);step(Q.P.daim&&Q.P.daim.t>=Q.TUNE.curve.hold,'holding the touch item button aims a curve');TO.item=0;T(2);Q.G.shots=[];Q.G.discOut=0;
  Q.P.icd=0;TO.cyc=1;T(Q.TUNE.qbar.hold+3);step(Q.G.mode==='qbar','holding the touch item-cycle button opens the quick bar');TO.cyc=0;T(3);Q.G.mode='play'}
+// disc weapons (the bow is gone): putter free, midrange 1 gem, driver 2; nothing to fetch; each has its own strength; Tour Bag and the sponsor cut the cost
+{fresh();go(18,23);Q.P.x=112;Q.P.y=120;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;Q.G.ents=[];Q.G.npcs=[];Q.G.smart=null;Q.G.hitstop=0;Q.P.dir=0;Q.G.discOut=0;
+ step(!Q.INV.includes('bow')&&!Q.ITEMS.bow,'the bow is gone');Q.S.items.disc_mid=1;Q.S.items.disc_drive=1;
+ step(Q.discCost('disc_putt')===0&&Q.discCost('disc_mid')===1&&Q.discCost('disc_drive')===2,'putter free, midrange 1 gem, driver 2');
+ Q.S.items.quiver=1;step(Q.discCost('disc_mid')===0&&Q.discCost('disc_drive')===1,'the Tour Bag takes a gem off');Q.S.items.quiver=0;
+ Q.S.items.sponsor=1;step(Q.discCost('disc_drive')===0&&Q.discCost('disc_mid')===0,'the sponsor makes every throw free');Q.S.items.sponsor=0;
+ Q.S.gems=0;Q.S.sel='disc_putt';Q.G.shots=[];Q.P.icd=0;Q.useItem();Q.P.icd=0;Q.useItem();step(Q.G.shots.filter(s=>s.wep).length===2&&!Q.G.discOut&&Q.S.gems===0,'two free putters in the air at once');
+ step(Q.P.icd===Q.TUNE.discWep.icd,'they leave as fast as arrows did');
+ for(let i=0;i<90;i++)T(1);step(!Q.G.picks.some(p=>p.kind==='discdrop')&&!Q.G.shots.some(s=>s.wep&&!s.dead),'a weapon disc leaves nothing to fetch');
+ Q.S.sel='disc_drive';Q.S.gems=1;Q.G.shots=[];Q.P.icd=0;Q.useItem();step(Q.G.shots.length===0&&Q.S.gems===1,'no driver throw without 2 gems');
+ Q.S.gems=5;Q.P.icd=0;Q.useItem();step(Q.S.gems===3&&Q.G.shots.length===1,'a driver throw costs 2 gems');Q.G.shots=[];
+ const mk=(t,hp)=>{const e=Q.makeEnemy(t,120,60,0);e.spawn=0;e.inv=0;e.hp=hp;Q.G.ents.push(e);return e};
+ const sh=w=>({wep:w,dmg:Q.ITEMS['disc_'+w].dmg,x:100,y:60,vx:1,vy:0,col:'#fff'});
+ let e=mk('skeleton',10);Q.discHit(sh('putt'),e);step(e.stun>0&&e.hp===9,'a putter dazes');e.inv=0;Q.discHit(sh('putt'),e);step(e.dead,'a putter on a dazed foe knocks it out');
+ e=mk('knight',10);Q.discHit(sh('putt'),e);step(e.stun===Q.TUNE.discWep.putt.stunHeavy,'heavies shake off a daze sooner');
+ e=mk('bat',10);Q.discHit(sh('mid'),e);step(e.hp===6,'the midrange hits fliers double');
+ e=mk('knight',20);Q.discHit(sh('drive'),e);const kd=20-e.hp;e=mk('knight',20);Q.discHit(sh('mid'),e);step(kd===6&&e.hp===19,'the driver cracks heavy armor, the midrange glances off');
+ e=mk('skeleton',20);Q.discHit(sh('drive'),e);const ed=20-e.hp;e=mk('skeleton',20);Q.discHit(sh('mid'),e);step(ed===4&&20-e.hp===2,'the driver hits hardest');
+ Q.G.ents=[];Q.S.shards=[];for(let i=1;i<=18;i++)Q.S.shards.push(Q.HD0+i);Q.S.beats=['first','nine','eighteen'];Q.storyBeat();step(Q.G.sponsorQ,'18 crown pieces bring the sponsor');
+ Q.G.sceneQ=null;Q.G.heartQ=null;Q.G.mode='play';for(let i=0;i<120&&Q.G.mode!=='hold';i++)T(1);step(Q.S.items.sponsor&&Q.G.mode==='hold'&&Q.discCost('disc_drive')===0,'the sponsor deal makes discs free');Q.G.mode='play';Q.S.shards=[]}
 // hole of the day: offered at a ruin once a hole is won; same layout all day, a new one tomorrow; first par each day pays, no crown or hearts at stake
 {fresh();Q.G.dayFix='2026-11-29T12:00:00';Q.S.shards=[];step(!Q.dailyHole(),'no hole of the day before a hole is won');for(let i=1;i<=6;i++)Q.S.shards.push(Q.HD0+i);
  const a=Q.dailyHole(),b=Q.dailyHole();step(a&&a.n===b.n&&a.n<=6,'the hole of the day is a won hole, the same all day');const ca=Q.golfCourse(a),cn=Q.golfCourse(Q.HOLES[a.n-1]);step(ca.tee.x!==cn.tee.x||ca.bk.x!==cn.bk.x,'with a fresh layout');
@@ -555,12 +575,14 @@ shot('quick bar open',()=>{worst();go(18,23);let b=null,bl=-1;for(const k of Q.u
 shot('quick bar scrolled',()=>{worst();go(18,23);const o=Q.usable();Q.S.sel=o[o.length-1]});
 shot('quick bar open last',()=>{worst();go(18,23);const o=Q.usable();Q.S.sel=o[o.length-1];Q.G.qb={rep:0};Q.G.mode='qbar'});
 shot('lenny cameo',()=>{worst();Q.S.lenny=1;Q.S.lennyOff=1;go(18,23);Q.G.floats=[];Q.lennyCameo('LENNY: HOLE 27 IS NORTH-WEST');Q.G.floats.push({x:128,y:40,s:'LENNY: NEEDS FLAME ROD, HOLE 3',t:170,c:'#a0d0ff'})});
-shot('smart tool icon',()=>{worst();go(18,23);Q.P.x=112;Q.P.y=40;Q.G.ents=[];Q.S.items.pick=1;Q.S.sel='bow';Q.P.dir=0;Q.setTile(7,1,Q.RK);Q.updSmart()});
+shot('smart tool icon',()=>{worst();go(18,23);Q.P.x=112;Q.P.y=40;Q.G.ents=[];Q.S.items.pick=1;Q.S.items.knives=1;Q.S.sel='knives';Q.P.dir=0;Q.setTile(7,1,Q.RK);Q.updSmart()});
 shot('elite foes',()=>{worst();go(18,23);Q.G.ents=[];['tough','split','blink'].forEach((k,i)=>{const e=Q.makeEnemy('skeleton',60+i*50,60,5);e.spawn=0;e.elite=k;Q.G.ents.push(e)});Q.S.seen={}});
 shot('golf keeper guard',()=>{worst();Q.enterDungeon(Q.HD0+9);T(60);Q.G.mode='play';Q.G.dlg=null;const b=Q.G.dg.boss;b.t=Q.dunTiles(b);Q.setRoom(b);Q.P.x=112;Q.P.y=124;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;Q.G.bossPending=1;Q.G.pendingShut=0;T(2);Q.G.mode='play';Q.G.dlg=null});
 shot('king glass talk',()=>{worst();Q.S.shards=[];for(let i=1;i<=20;i++)Q.S.shards.push(Q.HD0+i);const h=Q.HOLES[20],[x,y]=h.key.split(',').map(Number);go(x,y);Q.P.x=8;Q.P.y=150;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;const k=Q.G.npcs.find(n=>n.kingGlass);if(k){Q.P.x=k.x+10;Q.P.y=k.y+10;T(2);for(let i=0;i<200;i++)T(1)}});
 shot('pause help top',()=>{worst();go(18,23);Q.G.mode='pause';Q.G.ppage=3;Q.G.hscr=0});
 shot('pause help end',()=>{worst();go(18,23);Q.G.mode='pause';Q.G.ppage=3;Q.G.hscr=Q.HELP.length-Q.HELP_ROWS});
+shot('pause help discs',()=>{worst();go(18,23);Q.G.mode='pause';Q.G.ppage=3;Q.G.hscr=Q.HELP.findIndex(l=>l[1]==='DISCS')});
+shot('sponsor deal',()=>{worst();go(18,23);Q.S.items.sponsor=0;Q.sponsorDeal()});
 shot('daily intro',()=>{worst();go(18,23);Q.G.dayFix='2026-11-29T12:00:00';for(let i=1;i<=27;i++)Q.S.shards.push(Q.HD0+i);Q.S.daily={d:Q.dayNum(),best:12,paid:1};Q.startDaily();T(2)});
 shot('daily warp menu',()=>{worst();go(18,23);for(let i=1;i<=27;i++)Q.S.shards.push(Q.HD0+i);Q.openWarp()});
 shot('pro shop upgrades',()=>{worst();const ps=Object.entries(Q.CAVES).find(([k,c])=>c.type==='proshop');const [x,y]=ps[0].split(',').map(Number);go(x,y);Q.setRoom(Q.caveRoom(ps[1],ps[0]));Q.P.x=112;Q.P.y=140;Q.onEnter();Q.G.mode='play';Q.G.dlg=null});
@@ -661,7 +683,7 @@ Q.newGame();Q.G.scene=null;clear();Q.P.x=112;Q.P.y=120;Q.onEnter();clear();
 if(onTee())for(let i=0;i<200&&Q.G.mode!=='golf';i++)T(1);
 if(step(Q.G.golf&&Q.G.golf.tut,'the run starts with the practice hole')){const g=Q.G.golf;g.made=1;g.strokes=2;g.ph='done';g.t=120;K.KeyJ=1;T(1);K.KeyJ=0;T(2);drain()}
 {clear();Q.setRoom(Q.genScreen(Q.START[0],Q.START[1]));Q.onEnter();clear();Q.enterCave(7);for(let i=0;i<80&&Q.G.room.kind!=='cave';i++)T(1);drain();clear();Q.exitCave();for(let i=0;i<80&&Q.G.room.kind!=='over';i++)T(1);drain();clear()}
-step(Q.S.items.sword&&Q.S.items.bow&&Q.S.items.shield,'the groundskeeper hands over sword, shield and bow');
+step(Q.S.items.sword&&!Q.S.items.bow&&Q.S.items.shield,'the groundskeeper hands over sword and shield (no bow)');
 for(let h=1;h<=27;h++){const H=Q.HOLES[h-1],[hx,hy]=H.key.split(',').map(Number);clear();Q.setRoom(Q.genScreen(hx,hy));Q.P.x=112;Q.P.y=120;Q.onEnter();calm();
   const tee=Q.G.tee;if(!step(!!tee,'hole '+h+' has a tee'))break;const gate=tee.gate;
   if(gate){const need=NEED[gate];if(!step(Q.S.items[need]&&(gate!=='obsidian'||Q.S.items.inferno),'hole '+h+' ('+gate+' gate): the '+(gate==='obsidian'?'inferno':need)+' was handed out by an earlier hole'))break;
