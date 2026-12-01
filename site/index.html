@@ -168,7 +168,8 @@ const TUNE={
   // index 3 is the honest King's match at the end of the Night Round (hole 27, mirrored)
   rival:{holes:[9,18,27],powerSd:[0.07,0.05,0.035,0.03],releaseSd:[0.22,0.16,0.1,0.08],puttMiss:[0.4,0.3,0.2,0.15],landSd:[12,10,8,6],maxOver:3,driveFt:30,puttWide:1.35},              // share of moat islands that become Ember thorn rings / Crystal seal rings
   charm:{chance:0.3,chanceOwed:0.6},           // Marebear charm duel chance (owed = while she holds one of your hearts)
-  folk:0.22                                     // share of eligible overworld screens with a wandering person
+  folk:0.22,                                    // share of eligible overworld screens with a wandering person
+  combat:{arena:0.05,duel:0.02,duelGap:7200},  // ambush arenas (share of screens), random champion duel chance per new screen and the frames between them (fewer, by request: side quests over fight screens)
 };
 'use strict';
 // ================= CORE =================
@@ -538,7 +539,7 @@ const NHOLE=27,HOLES=[],HOLEOF={};
     const before=md(a,b)+md(c,d),after=md(a,c)+md(b,d);if(after<before-0.01){const seg=tour.slice(i,j+1).reverse();tour.splice(i,seg.length,...seg);imp=1}}}
   tour.forEach((p,i)=>{const k=p[0]+','+p[1],q=h2(p[0],p[1],27),h={key:k,n:i+1,par:i===0?3:q<TUNE.golf.par4Base+(i+1)*TUNE.golf.par4PerHole?4:3,nm:CEN[regMap[p[1]][p[0]]][3],kp:kq[bio(p)].shift()};HOLES.push(h);HOLEOF[k]=h})})();
 const BASKETS=new Set(HOLES.map(h=>h.key));
-const ARENA=new Set();for(let y=0;y<WH;y++)for(let x=0;x<WW;x++){const k=x+','+y;if(k!==START.join(',')&&!DSCR[k]&&!CAVES[k]&&!BASKETS.has(k)&&regMap[y][x]!==0&&h2(x,y,99)<0.12)ARENA.add(k)}
+const ARENA=new Set();for(let y=0;y<WH;y++)for(let x=0;x<WW;x++){const k=x+','+y;if(k!==START.join(',')&&!DSCR[k]&&!CAVES[k]&&!BASKETS.has(k)&&regMap[y][x]!==0&&h2(x,y,99)<TUNE.combat.arena)ARENA.add(k)}
 const CAVN=['Burrow Hollow','Glimmerdeep','Rootcellar Run','Mole Warren','Echo Grotto','Crystal Vein','Spider Gallery','Sunken Mine','Wisplight Caverns','Gemfall Hollow','Deepdark Passage',"Old King's Mine",'Fungal Depths','Magma Tubes','Frozen Underway','Bonepit Tunnels','The Long Dark'];
 const CAVR=['pick','lamp','heartc','geode','stash','heartc','silk','geode','oremail','heartc','stash','geode','stash','heartc','geode','elix3','heartc'];
 const CAVM=[1,1,2,1,1,1,2,1,1,1,3,1,1,2,1,1,2];
@@ -1171,7 +1172,7 @@ const FOLK_KIND=[['talk',30],['sage',10],['trader',14],['gift',10],['thief',14],
 // Link hurries past now and then. He is too busy to talk; he has to save Hyrule.
 const LINK_TALK=['Sorry, can\'t stop. Hyrule needs saving.','Still busy. Still Hyrule.','Is this the way to Hyrule? ...Never mind. No time!','Ask me after I save Hyrule. It\'s a whole thing.'];
 function pickFolk(u){let t=0;for(const k of FOLK_KIND)t+=k[1];let r=(u==null?R():u)*t;for(const k of FOLK_KIND){r-=k[1];if(r<=0)return k[0]}return'talk'}
-function spawnFolk(rm,avoid){const fr=rng(SEED+rm.x*7741+rm.y*131),fp=a=>a[Math.floor(fr()*a.length)];const sp=placeSpot(rm,300+Math.floor(fr()*200),avoid);if(!sp)return;let kind=pickFolk(fr()),pi=Math.floor(fr()*FOLK_PAL.length);
+function spawnFolk(rm,avoid){const fr=rng(SEED+rm.x*7741+rm.y*131),fp=a=>a[Math.floor(fr()*a.length)];const sp=placeSpot(rm,300+Math.floor(fr()*200),avoid);if(!sp)return;let kind=pickFolk(fr()),pi=Math.floor(fr()*FOLK_PAL.length);if((kind==='thief'||kind==='bandit')&&S.souls&&S.souls['f:'+rm.key]&&S.souls['f:'+rm.key].calm)kind='talk';
   const n={wand:1,kind,id:'folk',sid:'f:'+rm.key,name:fp(FOLK_N1)+' '+fp(FOLK_N2),x:sp[0],y:sp[1],ox:2,oy:2,w:12,h:12,spr:'hd',pal:FOLK_PAL[pi],pk:'folk'+pi,solid:1,t:30+ri(60),dir:ri(4),talk:pick(FOLK_TALK),tk:0,lvl:rm.lvl};
   if(kind==='trader'){const it=fp(CONSK);n.item=it;n.price=Math.max(15,Math.round(CONS[it].price*0.8))}
   if(kind==='busy'){n.name='Link';n.pal={h:'#7a5a3a',d:'#4a3420',r:'#6080c0'};n.pk='folklink'}
@@ -1213,7 +1214,11 @@ function talkSecrets(){const [ox,oy]=overXY(),c=[];const add=(id,key,what)=>{con
 // small jobs a character can hand out, built from places that exist
 function talkJobs(){const [ox,oy]=overXY(),j=[];for(const [dx,dy,w] of [[0,-1,'north'],[1,0,'east'],[0,1,'south'],[-1,0,'west']]){const x=ox+dx,y=oy+dy;if(x<0||y<0||x>=WW||y>=WH||BASKETS.has(x+','+y)||DSCR[x+','+y])continue;j.push({kind:'clear',target:'s:'+x+','+y,what:'clear every foe on the screen just '+w})}
   LMS.forEach((L,i)=>{const [x,y]=L.key.split(',').map(Number);if(!(S.lm||[]).includes(i)&&Math.abs(x-ox)+Math.abs(y-oy)<=6)j.push({kind:'visit',target:'lm:'+i,what:'go and read '+(L.kind==='warden'?'the Warden Stone':L.nm)+', '+wayTo(x,y)})});
-  j.push({kind:'gems',target:'loan',what:'lend this person gems now, to be paid back with interest next time'});return j.slice(0,6)}
+  let nd=0;for(let r=1;r<=6&&nd<2;r++)for(let dy=-r;dy<=r&&nd<2;dy++)for(const dx of [r-Math.abs(dy),-(r-Math.abs(dy))]){const x=ox+dx,y=oy+dy;if(!folkScreen(x,y)||(dx===0&&dy===0))continue;const f=folkPeek(x,y);if(f.kind==='thief'||f.kind==='bandit'||f.kind==='busy')continue;
+    j.push({kind:'deliver',target:'f:'+x+','+y,what:'carry a message to '+f.name+', who stands '+wayTo(x,y)});nd++;if(dx===0)break}
+  talkSecrets().slice(0,2).forEach(c=>j.push({kind:'find',target:c.id,what:'find '+c.what+', '+c.where}));
+  const want=pick([['p_heal','a Health Potion'],['p_vigor','a Vigor Potion'],['bombs','five bombs'],['p_stone','a Stone Potion']]);j.push({kind:'fetch',target:'item:'+want[0],what:'bring them '+want[1]});
+  j.push({kind:'gems',target:'loan',what:'lend this person gems now, to be paid back with interest next time'});return j.slice(0,9)}
 
 // ---- the people: a seeded card per stranger, filled in by Claude the first time you meet ----------------
 const SOUL={trade:['ferry widow','charcoal burner','toll-keeper','retired caddie','mushroom forager','gravedigger','glassblower','tin miner','miller','estate steward','fence for stolen goods','wandering preacher of the Course','debt collector','mapmaker','beekeeper','disgraced champion','child courier','deserter from the King\'s marshals','caddie who never got paid','tavern keeper','smuggler','hermit','bookmaker','gem assayer','rat catcher','retired keeper of a dungeon','pie seller','night watchman','basket-chain smith','widowed groundskeeper'],
@@ -1226,16 +1231,18 @@ function soulSeed(id){const s=soulOf(id);if(s.trade)return s;let h=0;for(const c
   s.trade=p(SOUL.trade);s.temper=p(SOUL.temper);s.want=p(SOUL.want);s.secret=p(SOUL.secret);s.voice=p(SOUL.voice);return s}
 function folkCard(n){const s=soulSeed(n.sid),k={name:n.name,kind:n.kind,trade:s.trade,temper:s.temper,want:s.want,secret:s.secret,voice:s.voice};
   if(s.title)k.title=s.title;if(s.gist)k.gist=s.gist;else k.new=true;
+  if(s.calm)k.past='used to rob travellers on this road until Wren talked them down';
   k.role={talk:'a local',sage:'knows things and likes to be paid or flattered for them',trader:'a peddler with one thing to sell',gift:'generous today, for their own reasons',thief:'a pickpocket sizing Wren up',bandit:'a robber who controls this road',challenge:'a sword fighter looking for a duel'}[n.kind]||'a local';return k}
 
 // ---- running a conversation ------------------------------------------------------------------------
 // spec: {sid, name, title, card, kind, npc, sells:[{item,name,price}], beat, must, onEnd(T), legacy()}
 function startTalk(spec){if(!TALK.live||!TALK.url){spec.legacy&&spec.legacy();return}
-  const s=soulOf(spec.sid);s.met=(s.met||0)+1;P.atk=0;P.atkHeld=0;P.charge=0;
-  G.talk={spec,hist:[],turn:null,sel:0,pg:0,wait:true,turns:0,tok:Math.random(),rap:0,secrets:talkSecrets(),jobs:talkJobs()};G.mode='talk';
+  const s=soulOf(spec.sid);s.met=(s.met||0)+1;P.atk=0;P.atkHeld=0;P.charge=0;s.delivery=null;
+  for(const id in S.souls){const j=S.souls[id].job;if(j&&j.kind==='deliver'&&!j.done&&j.target===spec.sid){j.done=1;s.delivery='Wren has just brought you a message from '+j.from+(j.msg?': "'+j.msg+'"':'')+'. React to it.';G.floats.push({x:P.x+8,y:P.y-14,s:'MESSAGE DELIVERED',t:100,c:'#ffe060'})}}
+  G.talk={spec,hist:[],turn:null,sel:0,pg:0,wait:true,turns:0,tok:Math.random(),rap:0,secrets:talkSecrets(),jobs:spec.kind==='place'?[]:talkJobs()};G.mode='talk';
   jobReturn(spec);talkAsk('(Wren walks up to '+spec.name+')')}
 function talkPacket(said){const T=G.talk,sp=T.spec,s=soulOf(sp.sid);
-  return{speaker:Object.assign({name:sp.name},sp.card||{}),memory:{times_met:s.met,feeling:s.r,notes:s.mem.slice(-6),job:s.job||null,told:s.told||null},world:talkWorld(),
+  return{speaker:Object.assign({name:sp.name},sp.card||{}),memory:{times_met:s.met,feeling:s.r,notes:s.mem.slice(-6),job:s.job?{what:s.job.what,reward:s.job.reward,done:!!s.job.done}:null,told:s.told||null,delivery:s.delivery||null,said_before:(s.said||[]).slice(-6)},world:talkWorld(),
     secrets:T.secrets,sells:sp.sells||[],jobs:T.jobs,beat:sp.beat||null,history:T.hist.slice(-8),said}}
 function talkAsk(said){const T=G.talk,tok=T.tok;T.wait=true;T.waitT=0;
   talkPost('/talk',talkPacket(said)).then(t=>{if(G.talk&&G.talk.tok===tok)talkTurn(t)},()=>{if(G.talk&&G.talk.tok===tok)talkLost()})}
@@ -1245,7 +1252,7 @@ function talkTurn(t){const T=G.talk,sp=T.spec,s=soulOf(sp.sid);T.wait=false;T.tu
   t.line=asc(t.line)||'...';t.replies=(t.replies||[]).slice(0,3).map(r=>({text:asc(r.text).slice(0,60),act:r.act}));
   if(t.soul&&!s.gist){if(t.soul.title)s.title=asc(t.soul.title).slice(0,22);if(t.soul.gist)s.gist=asc(t.soul.gist).slice(0,220)}
   s.r=clamp((s.r||0)+(t.rapport|0),-10,10);T.rap+=(t.rapport|0);if(t.note){s.mem.push(asc(t.note).slice(0,100));s.mem=s.mem.slice(-8)}
-  T.hist.push({who:sp.name,text:t.line});if(T.turns>=TALK.turnMax)t.end=true;
+  T.hist.push({who:sp.name,text:t.line});s.said=(s.said||[]).concat([t.line.slice(0,120)]).slice(-6);if(T.turns>=TALK.turnMax)t.end=true;
   T.turn=t;T.after=null;talkAct(t.act||{type:'none'});save()}
 // what the character does on their own; anything not allowed here is quietly dropped
 function talkAct(a){const T=G.talk,sp=T.spec,s=soulOf(sp.sid),n=sp.npc,kind=sp.kind;
@@ -1258,9 +1265,9 @@ function talkAct(a){const T=G.talk,sp=T.spec,s=soulOf(sp.sid),n=sp.npc,kind=sp.k
     else{const g=clamp(a.amount|0,1,40);S.gems=Math.min(999,S.gems+g);m='+'+g+' GEMS'}
     sfx('gem');G.floats.push({x:P.x+8,y:P.y-12,s:m,t:90,c:'#7fffd4'});break}
   case'hint':{if(!T.secrets.some(x=>x.id===a.id))return;S.hinted=S.hinted||[];if(!S.hinted.includes(a.id))S.hinted.push(a.id);T.hinted=1;break}
-  case'steal':if(kind==='thief'&&n)T.after=()=>folkSteal(n);break;
-  case'fight':if(n&&(kind==='bandit'||kind==='thief'||s.r<=-4))T.after=()=>{s.gone=1;const e=folkFoe(n,'bandit',3+ri(4));e.inv=20;sfx('roar')};break;
-  case'duel':if(n&&(kind==='challenge'||kind==='bandit'||s.r<=-4)&&swordLv())T.after=()=>{G.npcs=G.npcs.filter(o=>o!==n);const pool=(n.lvl||1)>=4?['duelist','brute','witch','shadow']:['duelist','brute','witch'];startDuel(pick(pool),{lvl:Math.max(1,n.lvl||1)})};break;
+  case'steal':if(kind==='thief'&&n){T.hostile=1;T.after=()=>folkSteal(n)}break;
+  case'fight':if(n&&(kind==='bandit'||kind==='thief'||s.r<=-4))T.hostile=1,T.after=()=>{s.gone=1;const e=folkFoe(n,'bandit',3+ri(4));e.inv=20;sfx('roar')};break;
+  case'duel':if(n&&(kind==='challenge'||kind==='bandit'||s.r<=-4)&&swordLv())T.hostile=1,T.after=()=>{G.npcs=G.npcs.filter(o=>o!==n);const pool=(n.lvl||1)>=4?['duelist','brute','witch','shadow']:['duelist','brute','witch'];startDuel(pick(pool),{lvl:Math.max(1,n.lvl||1)})};break;
   case'leave':T.turn.end=true;if(n&&n.wand)T.after=()=>{G.npcs=G.npcs.filter(o=>o!==n);puff(n.x+8,n.y+8,'#c8c0d8',8,1)};break}}
 // the choices under the line: Claude's three replies, then LEAVE (no typing: it's played with a controller)
 function talkOpts(){const T=G.talk;if(!T||T.wait||!T.turn)return[];if(T.turn.end)return[{text:'[walk on]',leave:1}];return T.turn.replies.concat([{text:'LEAVE',leave:1}])}
@@ -1271,11 +1278,11 @@ function talkPick(o){const T=G.talk,sp=T.spec,s=soulOf(sp.sid);if(o.leave){talkE
       if(a.for==='item'){const it=(sp.sells||[]).find(x=>x.item===a.item)||(sp.sells||[])[0];if(it&&CONS[it.item]&&(S.inv[it.item]||0)<packCap()){S.inv[it.item]=(S.inv[it.item]||0)+1;G.floats.push({x:P.x+8,y:P.y-22,s:'+'+CONS[it.item].n,t:90,c:'#7fffd4'});if(sp.npc)sp.npc.sold=1}}
       if(a.for==='hint'&&T.secrets.some(x=>x.id===a.id)){S.hinted=S.hinted||[];if(!S.hinted.includes(a.id))S.hinted.push(a.id);T.hinted=1}}}
   if(a&&a.type==='job'&&!s.job){const j=T.jobs.find(x=>x.kind===a.kind&&(x.target===a.target||x.kind==='gems'))||T.jobs.find(x=>x.kind===a.kind);
-    if(j){const job={kind:j.kind,target:j.target,what:j.what,reward:clamp(a.reward|0,5,120),amount:clamp(a.amount|0,0,200),done:0};
+    if(j){const job={kind:j.kind,target:j.target,what:j.what,reward:clamp(a.reward|0,5,120),amount:clamp(a.amount|0,0,200),done:0,from:sp.name,home:overXY().join(','),msg:asc(a.msg||'').slice(0,100),heart:!!a.heart&&(j.kind==='deliver'||j.kind==='find')};
       if(j.kind==='gems'){job.amount=Math.max(5,Math.min(job.amount||20,S.gems));if(S.gems<5){said+=' [he has nothing to lend]'}else{S.gems-=job.amount;said+=' [lends '+job.amount+' gems]';s.job=job}}
       else{s.job=job;said+=' [agrees to '+j.what+']'}
       if(s.job)G.floats.push({x:P.x+8,y:P.y-12,s:'JOB: '+(j.kind==='gems'?'LOAN':j.kind==='clear'?'CLEAR A SCREEN':'VISIT'),t:100,c:'#ffe060'})}}
-  if(a&&(a.type==='fight'||a.type==='duel')&&sp.npc){const n=sp.npc;T.hist.push({who:'WREN',text:said});talkEnd(()=>{if(a.type==='duel'&&swordLv()){G.npcs=G.npcs.filter(q=>q!==n);startDuel(pick(['duelist','brute']),{lvl:Math.max(1,n.lvl||1)})}else{s.gone=1;const e=folkFoe(n,'bandit',2+ri(4));e.inv=20;sfx('roar')}});return}
+  if(a&&(a.type==='fight'||a.type==='duel')&&sp.npc){const n=sp.npc;T.hostile=1;T.hist.push({who:'WREN',text:said});talkEnd(()=>{if(a.type==='duel'&&swordLv()){G.npcs=G.npcs.filter(q=>q!==n);startDuel(pick(['duelist','brute']),{lvl:Math.max(1,n.lvl||1)})}else{s.gone=1;const e=folkFoe(n,'bandit',2+ri(4));e.inv=20;sfx('roar')}});return}
   if(a&&a.type==='leave'){T.hist.push({who:'WREN',text:said});talkEnd();return}
   T.hist.push({who:'WREN',text:said});sfx('sel');talkAsk(said)}
 function talkEnd(then){const T=G.talk;G.talk=null;G.mode='play';P.atkHeld=0;if(!T)return;const sp=T.spec;save();const after=T.after;
@@ -1285,9 +1292,13 @@ function talkEnd(then){const T=G.talk;G.talk=null;G.mode='play';P.atkHeld=0;if(!
 function jobReturn(sp){const s=soulOf(sp.sid),j=s.job;if(!j)return;
   if(j.kind==='gems'){const con=s.temper==='sly'||s.temper==='shrewd'?h2(s.met,j.amount,77)<0.5:false;s.told=con?'Wren lent you '+j.amount+' gems and you have no intention of paying it back':'Wren lent you '+j.amount+' gems; the game just paid him back '+(j.amount+j.reward);
     if(!con){S.gems=Math.min(999,S.gems+j.amount+j.reward);G.floats.push({x:P.x+8,y:P.y-12,s:'LOAN REPAID +'+(j.amount+j.reward),t:110,c:'#7fffd4'});sfx('gem')}s.job=null;return}
-  if(j.done){S.gems=Math.min(999,S.gems+j.reward);G.floats.push({x:P.x+8,y:P.y-12,s:'JOB DONE +'+j.reward+' GEMS',t:110,c:'#7fffd4'});sfx('gem');s.told='Wren finished your job ('+j.what+') and you just paid him '+j.reward+' gems';s.job=null}
+  if(j.kind==='fetch'&&!j.done){const it=j.target.slice(5);if(it==='bombs'?S.bombs>=5:(S.inv[it]||0)>0){if(it==='bombs')S.bombs-=5;else S.inv[it]--;j.done=1;G.floats.push({x:P.x+8,y:P.y-22,s:'HANDED OVER',t:90,c:'#ffe060'})}}
+  if(j.kind==='find'&&!j.done&&secretFound(j.target))j.done=1;
+  if(j.done){const heart=j.heart&&(S.jobHearts||0)<6;S.gems=Math.min(999,S.gems+j.reward);G.floats.push({x:P.x+8,y:P.y-12,s:'JOB DONE +'+j.reward+' GEMS',t:110,c:'#7fffd4'});sfx('gem');if(heart){S.jobHearts=(S.jobHearts||0)+1;heartPiece('A heart piece for a job well done!')}
+    s.told='Wren finished your job ('+j.what+') and you just paid him '+j.reward+' gems'+(heart?' and a heart piece':'');s.job=null;S.jobsDone=(S.jobsDone||0)+1}
   else s.told='Wren has not done the job you gave him yet: '+j.what}
 function jobsTick(ev,key){for(const id in (S.souls||{})){const j=S.souls[id].job;if(!j||j.done)continue;
+  if(ev==='scan'&&j.kind==='find'&&secretFound(j.target)){j.done=1;G.floats.push({x:128,y:50,s:'FOUND IT: GO BACK AND TELL THEM',t:150,c:'#ffe060'})}
   if(ev==='clear'&&j.kind==='clear'&&j.target==='s:'+key){j.done=1;G.floats.push({x:128,y:50,s:'JOB DONE: GO BACK TO '+(S.souls[id].title||'THEM').toUpperCase().slice(0,14),t:150,c:'#ffe060'})}
   if(ev==='visit'&&j.kind==='visit'&&j.target==='lm:'+key){j.done=1;G.floats.push({x:128,y:50,s:'JOB DONE: GO BACK AND TELL THEM',t:150,c:'#ffe060'})}}}
 
@@ -1323,6 +1334,60 @@ function scenePrefetch(name){if(!TALK.live||!SCENES[name]||SCENE_LIVE[name])retu
   talkPost('/scene',{scene:{name,pages:SCENES[name],must:SCENE_MUST[name]||[]},world:S?talkWorld():{}}).then(j=>{if(j&&Array.isArray(j.pages)&&j.pages.length===SCENES[name].length)SCENE_LIVE[name]=j.pages.map(asc);else delete SCENE_LIVE[name]},()=>{delete SCENE_LIVE[name]})}
 function scenePages(name){const L=SCENE_LIVE[name];if(Array.isArray(L)){delete SCENE_LIVE[name];return SCENES[name].map((p,i)=>[p[0],p[1],L[i]&&wrapTxt(L[i],28).length<=5?L[i]:p[2]])}return SCENES[name]}  // a page that wouldn't fit five lines keeps its written text
 
+// ---- everyone else who speaks: the fixed characters, cave keepers and the places themselves ----------------
+// Each has a card for live talk. Their written lines are the fallback, and (for tips, quest steps and payouts) the
+// "must" that the live version still has to get across. No one should say the same words twice.
+const CHAR={
+ granny:{name:'Granny',trade:'Granny, by the start',temper:'sharp, earthy, unshockable',voice:'sweet voice, terrible things said kindly',gist:'Outlived two husbands and a marsh fever, distills things in a shed, remembers when the fairways were common land and the village grazed goats on them. Her cat Mittens wanders.'},
+ mittens:{name:'Mittens',trade:'Granny\'s cat',voice:'does not speak: write her line as a deadpan bracketed description of what the cat does',temper:'menacing, affectionate on her terms',gist:'A cat. Lost in the dunes, or not lost, depending on who you ask.'},
+ barth:{name:'Bartholomew',trade:'graveyard ghost',voice:'apologetic, morbid, pun-prone',temper:'lonely',gist:'A dead gravedigger who dug for the King\'s family for forty years and was buried in a pauper\'s corner. Someone scattered his three favourite bones across the graveyards.'},
+ shroomer:{name:'Cap',trade:'talking mushroom',voice:'fast, high, family-obsessed, a bit high',temper:'frantic',gist:'A mushroom whose five glowmoss cousins wandered into the forests and swamps. Deals in spores on the side.'},
+ courier:{name:'Ribbs',trade:'frog postal courier',voice:'clipped, croaks between words',temper:'overworked',gist:'Glasswater Post\'s only courier. Paid per letter, fined per lost one. Dropped a letter in the western mountains meant for the hermit in the snowy north.'},
+ hermit:{name:'The Hermit',trade:'hermit of the snowy north',voice:'yells, then whispers',temper:'misanthropic, secretly soft',gist:'Moved up here to get away from people and now argues with the snow. Expecting no mail.'},
+ scholar:{name:'Ottilie Vance',trade:'scholar of the keepers',voice:'precise, lecturing, a little drunk',temper:'contemplative',gist:'Wrote the only book on the hole keepers. Nobody bought it. Knows their weaknesses: freezing, enraged below half health, and how the tee boxes work.'},
+ oldman:{name:'Old Fennick',trade:'retired cave digger',voice:'rambling, coughs',temper:'nostalgic, bitter about wages',gist:'Dug half the caves on the Course for a penny a yard. Knows cracked rocks hide caves and bombs open them.'},
+ vet:{name:'Sergeant Kade',trade:'veteran of the King\'s marshals',voice:'barked, clipped',temper:'haunted',gist:'Deserted the marshals after being ordered to clear a village off a fairway. Teaches sword craft: charged spins, shields against shots.'},
+ bard:{name:'Lute',trade:'wandering bard',voice:'sings badly, rhymes when it can',temper:'jovial, broke',gist:'Writes songs about every ambush and every crown piece and gets paid in soup. Has a song about the King nobody lets him finish.'},
+ liar:{name:'Honest Pete',trade:'liar',voice:'cheerful, confident, everything he says is false',temper:'sly',gist:'Lies about everything, constantly, cheerfully, including about lying. Any directions he gives are wrong. Occasionally lets one true thing slip and doesn\'t notice.'},
+ bridge:{name:'Morty Vale',trade:'seller of bridges and holes',voice:'salesman patter',temper:'shrewd',gist:'Sells things he doesn\'t own: bridges, holes, the view. Once sold the seventh fairway to three people at once.'},
+ digger:{name:'Dagny Spade',trade:'treasure digger',voice:'conspiratorial',temper:'obsessed',gist:'Has dug holes all over the Course with her face and a map she drew herself. Knows soft soil hides things.'},
+ pebble:{name:'A Pebble',trade:'a pebble',voice:'terse; extremely irritated at being talked to',temper:'stubborn',gist:'Just a pebble. Hates being bothered. Will crack if bothered enough times.'},
+ philo:{name:'Old Croak',trade:'philosopher frog',voice:'slow, profound, sometimes nonsense',temper:'contemplative',gist:'Has sat on this rock for three hundred years thinking about who owns a pond.'},
+ tourist:{name:'Mr. Brayle',trade:'skeleton tourist',voice:'chatty holidaymaker',temper:'cheerful, oblivious',gist:'A skeleton on holiday in the desert, working on his tan. Died here on a previous holiday.'},
+ hatslime:{name:'Blorp',trade:'a slime in an invisible hat',voice:'only says blorp; add a bracketed note of what it seems to mean',temper:'friendly',gist:'A pink slime wearing a very small invisible hat. Inexplicably well connected.'},
+ upbat:{name:'Flip',trade:'upside-down bat',voice:'dreamy, disoriented',temper:'mellow',gist:'Hangs upside down in the swamp and is convinced the world is the wrong way up. Might be right.'},
+ blueshroom:{name:'Indigo',trade:'blue mushroom',voice:'puns, constantly',temper:'jokey, paranoid about being eaten',gist:'A blue mushroom who does not want to be eaten and makes fungus puns to keep people distracted.'},
+ counter:{name:'Tally',trade:'counter of things',voice:'counting under the breath, loses count when interrupted',temper:'obsessive',gist:'Counts trees, screens, gems, debts. Knows the exact number of everything on the Course and who owns how much of it.'},
+ teller:{name:'Madame Oriel',trade:'fortune teller',voice:'theatrical, ominous, then practical',temper:'shrewd',gist:'Tells fortunes for coin. Half are nonsense, half come true, and she knows which half.'},
+ cultist:{name:'Brother Vex',trade:'conspiracy preacher',voice:'urgent whisper, sees patterns everywhere',temper:'paranoid',gist:'Believes the crown pieces are a hoax by Big Crown and the King is three slimes in a coat. Is accidentally right about who profits.'},
+ pale:{name:'The Pale One',trade:'ghost at a well',voice:'quiet, wrong, a little too close',temper:'eerie',gist:'Lost their reflection in a well. Wants Wren\'s. Vanishes after one meeting.'},
+ smile:{name:'The Smiling Man',trade:'?',voice:'calm, knowing, unsettling',temper:'eerie',gist:'Says Wren has been here before and doesn\'t remember. Warns him not to look at the trees too long.'},
+ lavabones:{name:'Cinders',trade:'skeleton by the lava',voice:'gravelly, darkly funny',temper:'resigned',gist:'Worked the King\'s forges until the lava took him. Still on shift. Nobody told him to stop.'},
+ mirror:{name:'Glass Mae',trade:'mirror seller',voice:'distracted, talks to her reflection',temper:'vain, lonely',gist:'Sells mirrors and keeps mistaking Wren for someone else. Knew the King when he was young and honest.'},
+ lakeghost:{name:'Wenna',trade:'ghost of the lake',voice:'cold, slow',temper:'sad',gist:'Drowned clearing reeds from the King\'s water hazard. Keeps telling people the water is cold. Nobody listens.'},
+ locked:{name:'Hob',trade:'man without a house',voice:'cheerful about terrible news',temper:'unlucky',gist:'Locked out of a house he no longer has: it was on a fairway that got sealed.'},
+ watcher:{name:'The Watcher',trade:'?',voice:'barely speaks',temper:'unknowable',gist:'A dark figure seen in high, cold places. Watches Wren. Nobody knows why.'},
+ // cave keepers
+ c_intro:{name:'Old Rowan',trade:'groundskeeper, Wren\'s teacher',voice:'gruff, dry, talks about soil and tools',temper:'sly, tender underneath',gist:'Kept the Course fifty years without ever being allowed to play it. Today he hands Wren his first real kit.'},
+ c_supply:{name:'The Quartermaster',trade:'keeper of a supply cache',voice:'bored bureaucrat',temper:'dry',gist:'Minds a cache the caddies stocked in secret for whoever plays honestly. Refills bombs, leaves a potion on the shelf.'},
+ c_shop:{name:'Pell',trade:'cave shopkeeper',voice:'mercantile, quick',temper:'shrewd',gist:'Runs a shop in a cave to dodge the King\'s tolls. Walk into an item to buy it.'},
+ c_smith:{name:'Hesta Brand',trade:'smith',voice:'loud, proud, no refunds',temper:'fierce',gist:'Forges the finest steel in the land, out of scrap the King\'s forges threw away. Walk into a weapon to buy it.'},
+ c_proshop:{name:'Dex Fairway',trade:'pro shop owner',voice:'slick, golf-obsessed',temper:'shrewd',gist:'Sells upgrades out of a hidden pro shop. Explains the tee boxes to anyone who will listen.'},
+ c_fount:{name:'The Fount',trade:'a healing spring with a voice',voice:'soft, old, plural',temper:'kind',gist:'A spring that heals whoever drinks. It remembers everyone who ever drank, including the King.'},
+ c_quest:{name:'The Bounty Clerk',trade:'clerk of the bounty board',voice:'officious',temper:'tired',gist:'Posts bounties on monsters and pays in gems and supplies when the count is met.'},
+ c_dojo:{name:'The Sensei',trade:'dojo master',voice:'calm, cryptic',temper:'patient',gist:'Trains fighters for the champions\' duels. Strike from the side; don\'t swing into a raised guard.'},
+ c_gift:{name:'Someone hiding',trade:'a person hiding in a cave',voice:'whispering',temper:'nervous, generous',gist:'Hid here from the King\'s marshals years ago and never left. Gives away what they can spare.'},
+ c_hint:{name:'A cave sage',trade:'old sage in a cave',voice:'slow, cryptic, occasionally rude',temper:'contemplative',gist:'Lives in a cave and gives travellers one piece of advice about how the Course works.'},
+ place:{name:'',trade:'a place, not a person',voice:'write the line as what Wren reads, sees or feels here, in the second person; replies are Wren\'s reactions out loud',temper:'',gist:'A landmark or stone on the Course.'}};
+// say something live if the relay is up, otherwise the written line. "must" is what the line has to get across.
+function liveSay(sid,card,must,after,o){o=o||{};const fb=o.fallback||must;if(!TALK.live||!card){say(fb,after);return}
+  startTalk({sid,name:card.name||o.name||'',card,kind:o.kind||'npc',npc:o.npc,sells:o.sells,beat:{about:o.about||null,must:must?'Get this across in your own words, keeping every fact: '+must:null,flavor:o.flavor||null},onEnd:after?()=>after():null,legacy:()=>say(fb,after)})}
+// who stands on a folk screen, without making the screen (same draws as spawnFolk)
+function folkPeek(x,y){const fr=rng(SEED+x*7741+y*131),fp=a=>a[Math.floor(fr()*a.length)];fr();const kind=pickFolk(fr());fr();return{kind,name:fp(FOLK_N1)+' '+fp(FOLK_N2)}}
+const folkScreen=(x,y)=>{const k=x+','+y;return x>=0&&y>=0&&x<WW&&y<WH&&!NPCAT[k]&&!ARENA.has(k)&&k!==START.join(',')&&h2(x,y,555)<TUNE.folk&&!(S.souls&&S.souls['f:'+k]&&S.souls['f:'+k].gone)};
+// is a secret found yet (for "find" jobs)
+function secretFound(id){const k=id.slice(2);if(id.startsWith('m:'))return S.opened.includes('m:'+k);if(id.startsWith('d:'))return (S.dug||[]).includes(k);if(id.startsWith('lm:'))return (S.lm||[]).includes(+id.slice(3));if(id.startsWith('cv:'))return cavDone(+id.slice(3));if(id.startsWith('c:'))return CAVES[k]&&S.caves.includes(CAVES[k].id);return false}
+
 // the people of the land: live when the relay answers, otherwise their written lines (folkSay)
 function folkTalk(n){if(n.kind!=='busy'&&TALK.live&&n.sid){const sells=n.kind==='trader'&&!n.sold?[{item:n.item,name:CONS[n.item].n,price:n.price,does:CONS[n.item].d}]:[];startTalk({sid:n.sid,name:n.name,card:folkCard(n),kind:n.kind,npc:n,sells,legacy:()=>folkSay(n)});return}folkSay(n)}
 function folkSay(n){const nm=n.name.toUpperCase()+': ';n.tk++;
@@ -1342,11 +1407,15 @@ function folkSay(n){const nm=n.name.toUpperCase()+': ';n.tk++;
   case'thief':say(nm+'Oh, what a lovely purse you have, friend! May I see?',()=>folkSteal(n));break;
   case'bandit':folkBandit(n);break;
   case'challenge':say(nm+(n.tk>1&&n.refused?'Back for more? Good. ':'')+'I have bested every fool from here to Cinderreach. Draw your sword!',()=>{G.npcs=G.npcs.filter(o=>o!==n);const pool=n.lvl>=4?['duelist','brute','witch','shadow']:n.lvl>=2?['duelist','brute','witch']:['duelist','brute'];startDuel(pick(pool),{lvl:Math.max(1,n.lvl)})});break}}
+// a thief's hand in Wren's purse, or a robber in the road: what Wren says decides whether it ends in a fight. Talked down, they stay talked down.
+function confront(n){const thief=n.kind==='thief';startTalk({sid:n.sid,name:n.name,card:folkCard(n),kind:n.kind,npc:n,
+  beat:{about:thief?'CONFRONTATION: this pickpocket has just sidled up with a hand near Wren\'s purse. Wren\'s reply decides it: he can catch them at it, bargain, threaten or charm them. Use act steal if they get away with it, fight if it turns violent, leave if they slink off. Make one reply risky, one generous, one clever.':'CONFRONTATION: this robber has stepped into the road and blocks Wren, demanding gems. Wren\'s reply decides it: one reply pays them off (a pay act), one picks a fight (a fight act), one tries to talk them down. Talked down, they might offer him work instead (a job).'},
+  onEnd:T=>{if(!T.hostile){soulOf(n.sid).calm=1;n.kind='talk'}},legacy:()=>thief?folkSteal(n):(n.fired=0,folkBandit(n))})}
 function folkBandit(n){if(n.fired)return;n.fired=1;const nm=n.name.toUpperCase()+': ';
   say(nm+pick(['Your gems or your life, stranger!','Nice sword. Mine now.','Nobody passes my road for free!']),()=>{if(R()<0.35&&swordLv()){G.npcs=G.npcs.filter(o=>o!==n);startDuel(pick(['brute','duelist']),{lvl:Math.max(1,n.lvl)})}else{const e=folkFoe(n,'bandit',3+ri(4));e.inv=20;sfx('roar')}})}
 function updFolk(n){const d=Math.hypot(n.x-P.x,n.y-P.y);
-  if(n.kind==='thief'&&d<90&&G.mode==='play'){if(d<14){folkSteal(n);return}const a=Math.atan2(P.y-n.y,P.x-n.x);const nx=n.x+Math.cos(a)*0.5,ny=n.y+Math.sin(a)*0.5;if(efree(n,nx,ny)){n.x=nx;n.y=ny}return}
-  if(n.kind==='bandit'&&d<52&&G.mode==='play'&&!n.fired){folkBandit(n);return}
+  if(n.kind==='thief'&&d<90&&G.mode==='play'){if(d<14){if(TALK.live&&n.sid&&!n.fired){n.fired=1;confront(n);return}folkSteal(n);return}const a=Math.atan2(P.y-n.y,P.x-n.x);const nx=n.x+Math.cos(a)*0.5,ny=n.y+Math.sin(a)*0.5;if(efree(n,nx,ny)){n.x=nx;n.y=ny}return}
+  if(n.kind==='bandit'&&d<52&&G.mode==='play'&&!n.fired){if(TALK.live&&n.sid){n.fired=1;confront(n);return}folkBandit(n);return}
   if(n.kind==='busy'){if(--n.t<=0){n.t=20+ri(40);n.dir=ri(4)}const dd=DIRS[n.dir],nx=n.x+dd[0]*1.1,ny=n.y+dd[1]*1.1;if(efree(n,nx,ny)&&Math.hypot(nx-P.x,ny-P.y)>=18){n.x=nx;n.y=ny}else n.t=0;return}
   if(n.stay||d<30)return;
   if(--n.t<=0){n.t=40+ri(90);n.dir=R()<0.3?-1:ri(4)}if(n.dir<0)return;const dd=DIRS[n.dir],nx=n.x+dd[0]*0.35,ny=n.y+dd[1]*0.35;if(efree(n,nx,ny)&&Math.hypot(nx-P.x,ny-P.y)>=30){n.x=nx;n.y=ny}else n.t=0}
@@ -1445,12 +1514,12 @@ function findSafe(rm){for(let r=0;r<9;r++)for(let w=5-r;w<=5+r;w++)for(let c=7-r
 function pInside(){const h=phb();return h.x>=17&&h.x+h.w<=239&&h.y>=17&&h.y+h.h<=159}
 function areaName(){const r=G.room;if(!r)return'';if(r.kind==='cav')return CAVS[r.cv].n.toUpperCase();if(r.kind==='over')return r.nm.toUpperCase();if(r.kind==='dun')return DUN[r.d].n.toUpperCase();return'CAVE'}
 function onEnter(){const rm=G.room;unstick();lennyEnter();
-  if(rm.kind==='over'){if(!S.visited.includes(rm.key))S.visited.push(rm.key);S.sx=rm.x;S.sy=rm.y;play('over');
+  if(rm.kind==='over'){jobsTick('scan');if(!S.visited.includes(rm.key))S.visited.push(rm.key);S.sx=rm.x;S.sy=rm.y;play('over');
     const nm=rm.nm;if(G.lastArea!==nm){G.banner={s:nm.toUpperCase(),t:110};G.lastArea=nm}
     if(rm.arena&&!S.arenas.includes(rm.key)){G.arena={wave:1};G.pendingArena=1;G.banner={s:'AMBUSH!',t:90};spawnList(rm.B.en,Math.min(5,rm.n+2),rm.lvl);G.needClear=1}
     else spawnList(rm.B.en,rm.n,rm.lvl);
     placeExtras(rm);
-    const bell=S.relics.silence?0.11:0.05;if(!rm.arena&&!rm.dn&&rm.lvl>=1&&swordLv()&&!NPCAT[rm.key]&&G.t-(G.lastDuelT||-1e9)>2400&&R()<bell){const pool=['duelist','witch','brute'];if(rm.lvl>=4||R()<0.2)pool.push('shadow');G.duelPending=pick(pool)}
+    const bell=TUNE.combat.duel*(S.relics.silence?2.2:1);if(!rm.arena&&!rm.dn&&rm.lvl>=1&&swordLv()&&!NPCAT[rm.key]&&G.t-(G.lastDuelT||-1e9)>TUNE.combat.duelGap&&R()<bell){const pool=['duelist','witch','brute'];if(rm.lvl>=4||R()<0.2)pool.push('shadow');G.duelPending=pick(pool)}
     save()}
   else if(rm.kind==='dun'){const ds=S.dun[rm.d],rk=rm.x+','+rm.y;if(!ds.vis.includes(rk))ds.vis.push(rk);G.puz=null;G.curveEye=null;if(rm.puz)initPuzzle(rm);if(rm.curve)initCurve(rm);
     if(rm.boss){if(!ds.boss&&ds.bossDown&&DUN[rm.d].hole){G.golfWait=50;play(null)}else if(!ds.boss){G.pendingShut=1;G.bossPending=80;play(null);if(rm.d===NDUN&&!(S.beats||[]).includes('throne')){(S.beats=S.beats||[]).push('throne');G.sceneQ='throne'}}else{play('dun');bossLoot(rm)}}
@@ -1473,7 +1542,10 @@ function vanish(n,perm){puff(n.x+8,n.y+8,'#c0c0d0',14,1.6);puff(n.x+8,n.y+8,'#40
 function giveHeart(msg){S.maxHp=Math.min(32,S.maxHp+2);S.hp=S.maxHp;save();giveItem('heartc',msg)}
 function npcNear(){const b=swordBox(),g={x:b.x-3,y:b.y-3,w:b.w+6,h:b.h+6};return G.npcs.find(n=>!n.fairy&&!n.watch&&ov(g,{x:n.x+2,y:n.y+2,w:12,h:14}))}
 function talkTo(n){P.atk=0;P.atkHeld=0;P.charge=0;if(n.sign){say(n.text);return}if(n.wand){folkTalk(n);return}if(n.cave){caveTalk();return}if(n.cast){castTalk(n);return}if(n.lenny){lennyTalk();return}if(n.lm){lmTalk(n.lm-1);return}if(n.shrine){sfx('secret');say('An old clubhouse door, sealed long ago. A blue rune hums on it: it will carry you to any tee you have stood on.',()=>openWarp());return}if(n.rivalMatch){rivalOffer(n.rivalMatch-1);return}const d=NPCM[n.id];let res=d.say?d.say(n):null;
-  if(!res){const i=S.tk[n.id]||0;S.tk[n.id]=i+1;res=d.lines[i%d.lines.length]}if(res.asked)return;if(typeof res==='string')say(res);else say(res[0],res[1])}
+  if(!res){const i=S.tk[n.id]||0;S.tk[n.id]=i+1;res=d.lines[i%d.lines.length]}if(res.asked)return;const tx=typeof res==='string'?res:res[0],af=typeof res==='string'?null:res[1];
+  // live: quest steps, tips and payouts are what they must get across; flavour characters just get their old lines as a sketch, never to repeat
+  const card=CHAR[n.id];if(TALK.live&&card){const must=d.say||['scholar','oldman','vet','digger'].includes(n.id);liveSay('npc:'+n.id+((d.n||1)>1?':'+G.room.key:''),card,must?tx:null,af,{fallback:tx,npc:n,flavor:d.lines?'Lines this character has said before (a sketch of them; never repeat these words): '+d.lines.join(' / '):null});return}
+  say(tx,af)}
 const BOUNTIES=[['slime',20,'SLIMES'],['bat',15,'BATS'],['skeleton',15,'SKELETONS'],['wolf',12,'WOLVES'],['knight',10,'KNIGHTS'],['ghost',10,'GHOSTS']];
 // ---- puzzles ----
 function initPuzzle(rm){const ds=S.dun[rm.d],hole=DUN[rm.d].hole;const riddle={block:'Heavy things long to rest upon the glowing stone. Push.',braziers:'Light every flame before the first one fades. Swords and fire both will do.',silence:'Treasure comes only to those who do nothing at all.',plates:'Four stones remember a footstep. Wake them all before they forget.'}[rm.puz]||('The '+['FIRE','SEA','LEAF','CROWN'][rm.seq[0]]+' wakes the '+['FIRE','SEA','LEAF','CROWN'][rm.seq[1]]+', the '+['FIRE','SEA','LEAF','CROWN'][rm.seq[1]]+' wakes the '+['FIRE','SEA','LEAF','CROWN'][rm.seq[2]]+', and last the '+['FIRE','SEA','LEAF','CROWN'][rm.seq[3]]+'. (Red, blue, green, gold.)');
@@ -1859,11 +1931,12 @@ function matchNext(){const g=G.golf,m=g.match;if(g.made){if(m.kin){matchResult()
   const go=()=>{g.disc=null;if(golfDist()<=PUTT_FT)startPutt();else{g.ph='aim';golfHome()}};if(m.kin)go();else rivalTurn(go)}
 function matchResult(){const g=G.golf,m=g.match;g.ph='mres';g.t=0;m.res=g.strokes<m.ks?'win':g.strokes===m.ks?'tie':'lose';sfx(m.res==='win'?'secret':'hurt')}
 function matchEnd(again){const g=G.golf,m=g.match;G.golf=null;G.mode='play';G.parts=[];areaMusic();S.rival=S.rival||{won:[],pend:[]};
-  if(m.idx===3){if(m.res==='win'){save();say('THE KING: ...Clean. Every throw. Thank you, caddie. I have waited a hundred years to lose like that.',()=>winGame())}else{save();startMatch(3)}return}
+  if(m.idx===3){if(m.res==='win'){save();liveSay('cast:king',Object.assign({name:'The Glass King'},CAST_CARD.king),'He has just lost the honest match to Wren, cleanly, every throw. He thanks Wren; he has waited a hundred years to lose like that.',()=>winGame(),{fallback:'THE KING: ...Clean. Every throw. Thank you, caddie. I have waited a hundred years to lose like that.'})}else{save();startMatch(3)}return}
   const st=castState('goose');
   if(m.res==='win'){S.rival.won.push(m.idx);S.rival.pend=S.rival.pend.filter(x=>x!==m.idx);S.upg=S.upg||{};S.upg[RIVAL_PRIZE[m.idx][0]]=1;st.r++;save();
-    say(["GOOSE: ...You beat me. Clean feet, clean card. Here. Take my old trick.","GOOSE: Again?! I watched every throw. Not one fault. ...Fine. You've earned this.","GOOSE: You beat me under a blood moon, by the book. I'll never forget it. Go fix the crown."][m.idx]+' '+RIVAL_PRIZE[m.idx][1]);return}
-  save();if(again){startMatch(m.idx);return}say("GOOSE: Good game. By the book. Come find me by the tee when you want another go.")}
+    const gw=["GOOSE: ...You beat me. Clean feet, clean card. Here. Take my old trick.","GOOSE: Again?! I watched every throw. Not one fault. ...Fine. You've earned this.","GOOSE: You beat me under a blood moon, by the book. I'll never forget it. Go fix the crown."][m.idx]+' '+RIVAL_PRIZE[m.idx][1];
+    liveSay('cast:goose',Object.assign({name:'Goose'},CAST_CARD.goose),'Wren just beat Goose in their match ('+['hole nine','hole eighteen','hole twenty-seven, under a blood moon'][m.idx]+'), with no foot faults. Goose hands over his old trick: '+RIVAL_PRIZE[m.idx][1],null,{fallback:gw});return}
+  save();if(again){startMatch(m.idx);return}liveSay('cast:goose',Object.assign({name:'Goose'},CAST_CARD.goose),'Goose won or tied their match. Good game, by the book; he will wait by the tee for another go whenever Wren wants one.',null,{fallback:"GOOSE: Good game. By the book. Come find me by the tee when you want another go."})}
 
 // ================= RECURRING CAST =================
 // Each cast member has beats: one short conversation each, met at the basket of a hole you haven't won yet once you hold `min` crown pieces.
@@ -2091,7 +2164,7 @@ function shopStock(cv,taken){if(cv.type==='hcshop')return taken?[{item:'p_heal',
   return[{item:'bombs',price:20},{item:a,price:CONS[a].price},{item:b,price:CONS[b].price}]}
 function caveTalk(){const cv=G.room.cv,taken=S.caves.includes(cv.id);let m;
   switch(cv.type){
-  case'intro':if(!taken){S.caves.push(cv.id);say(((S.beats||[]).includes('practice')?'There you are. I saw that last putt. The Course is waking, Wren.':'There you are. The Course is waking, Wren.')+' I can feel the seals on all twenty-seven holes. I am too old to play it. You are not. Take these.',()=>{S.items.sword=1;S.items.shield=1;S.items.bow=1;S.items.bombs=1;S.items.disc_putt=1;S.bombs=10;S.gems+=30;S.inv.p_heal=1;S.sel='disc_putt';save();giveItem('kit','You got a SWORD, SHIELD, BOW and BOMBS! The tee box for the first hole is right outside. Step on it and the ground will open onto its keeper. Holes go in order; the next one always glows. Swing with J/Z (A), jump with SPACE (Y), roll with SHIFT (B) and hold it to sprint. The green bar is your stamina. Use items with K/X (X). Tap Q/E to switch, or hold Q/E to see them all. Arrows cost 1 gem each. Open your inventory with ENTER.')});return}else m=HINTS[0];break;
+  case'intro':if(!taken){S.caves.push(cv.id);caveSay('c_intro',((S.beats||[]).includes('practice')?'There you are. I saw that last putt. The Course is waking, Wren.':'There you are. The Course is waking, Wren.')+' I can feel the seals on all twenty-seven holes. I am too old to play it. You are not. Take these.',()=>{S.items.sword=1;S.items.shield=1;S.items.bow=1;S.items.bombs=1;S.items.disc_putt=1;S.bombs=10;S.gems+=30;S.inv.p_heal=1;S.sel='disc_putt';save();giveItem('kit','You got a SWORD, SHIELD, BOW and BOMBS! The tee box for the first hole is right outside. Step on it and the ground will open onto its keeper. Holes go in order; the next one always glows. Swing with J/Z (A), jump with SPACE (Y), roll with SHIFT (B) and hold it to sprint. The green bar is your stamina. Use items with K/X (X). Tap Q/E to switch, or hold Q/E to see them all. Arrows cost 1 gem each. Open your inventory with ENTER.')});return}else m=HINTS[0];break;
   case'supply':m='Supply cache! Your bombs are full again, and there is a potion on the shelf.';S.bombs=bombMax();S.inv.p_heal=Math.min(packCap(),(S.inv.p_heal||0)+(S.caves.includes(cv.id)?0:1));if(!S.caves.includes(cv.id))S.caves.push(cv.id);sfx('key');save();break;
   case'shop':case'hcshop':m='Welcome, traveler! Walk into an item to buy it.';break;
   case'smith':m='Finest steel in the land! Walk into a weapon to buy it. No refunds. No exceptions. No crying.';break;
@@ -2101,11 +2174,12 @@ function caveTalk(){const cv=G.room.cv,taken=S.caves.includes(cv.id);let m;
     if(!st){S.bounty[cv.q]={base:k};save();m='BOUNTY BOARD: Defeat '+b[1]+' '+b[2]+' anywhere in the land, then come back for a reward.'}
     else if(st.done)m='No new bounties. The monsters are getting nervous.';
     else{const n=k-st.base;if(n>=b[1]){st.done=1;S.gems=Math.min(999,S.gems+120);heartPiece();S.bombs=bombMax();S.inv.p_heal=Math.min(packCap(),(S.inv.p_heal||0)+1);sfx('secret');save();m=b[1]+' '+b[2]+'! Impressive. Here are 120 gems, two Red Caps, a Health Potion and a full stock of bombs.'}else m=n+' of '+b[1]+' '+b[2]+' defeated. Keep hunting!'}break}
-  case'dojo':{const t=['duelist','witch','brute'][cv.dj%3];if(!G.room.met){G.room.met=1;m='Welcome to my dojo. When you are ready to face the '+CHAMPS[t].n+', speak to me.'}else{say('Then we begin! Do not swing into a raised guard. Strike from the side, use bombs or a spin, and punish them while they recover. Go!',()=>startDuel(t,{dojo:cv.id,lvl:Math.max(2,S.shards.length+1)}));return}break}
+  case'dojo':{const t=['duelist','witch','brute'][cv.dj%3];if(!G.room.met){G.room.met=1;m='Welcome to my dojo. When you are ready to face the '+CHAMPS[t].n+', speak to me.'}else{caveSay('c_dojo','Then we begin! Do not swing into a raised guard. Strike from the side, use bombs or a spin, and punish them while they recover. Go!',()=>startDuel(t,{dojo:cv.id,lvl:Math.max(2,S.shards.length+1)}));return}break}
   case'gift':m=taken?'Nothing left here but dust and good wishes.':'You found my hideout! Take this, and keep it quiet.';break;
   case'gems':m=taken?'An empty old stash.':'A forgotten stash of gems!';break;
   default:m=HINTS[cv.id%HINTS.length]}
-  say(m)}
+  caveSay({supply:'c_supply',shop:'c_shop',hcshop:'c_shop',smith:'c_smith',proshop:'c_proshop',fount:'c_fount',quest:'c_quest',dojo:'c_dojo',gift:'c_gift',gems:'place'}[cv.type]||'c_hint',m)}
+function caveSay(cid,m,after){const cv=G.room.cv,card=cid==='place'?Object.assign({},CHAR.place,{name:'A forgotten stash'}):CHAR[cid];liveSay('cave:'+cv.id,card,m,after,{kind:'npc'})}
 
 // ================= TRANSITIONS =================
 function fadeTo(cb,after){G.fade={t:0,cb,after};G.mode='fade'}
@@ -2476,7 +2550,7 @@ function drawQBar(){px(ctx,'#000',0,QB,W,H-QB);if(!S)return;const own=usable(),o
     head=nm+(cnt?' x'+cnt:''),bw=Math.max(head.length,hint.length,...lines.map(l=>l.length))*8+12,bh=30+lines.length*10,bx=clamp(x0+(si-o)*sw+8-bw/2,2,W-2-bw),by=QB-4-bh;
   px(ctx,'#ff7a2f',bx,by,bw,bh);px(ctx,'#140c1c',bx+1,by+1,bw-2,bh-2);txt(head,bx+6,by+5,'#ffe0b0');
   lines.forEach((l,i)=>txt(l,bx+6,by+16+i*10,'#a99db2'));txt(hint,bx+6,by+bh-12,'#7fffd4')}
-const HELP=[['#ff7a2f','CONTROLS'],['','ARROWS/WASD  MOVE'],['','J/Z  SWORD, HOLD TO SPIN'],['','K/X  USE ITEM'],['#a99db2','  HOLD WITH A DISC: CURVE IT'],['','L/C  ROLL, HOLD TO SPRINT'],['','SPACE  JUMP'],['','Q/E  NEXT ITEM'],['#a99db2','  HOLD FOR THE QUICK BAR'],['','ENTER  PAUSE    M  MUSIC'],['#a99db2','TOUCH: ITEM BUTTON IS E'],['#a99db2','PAD: A B X Y, BUMPERS Q/E'],['#ff7a2f','THE ROUND'],['','STEP ON A GLOWING TEE BOX'],['','BEAT THE KEEPER BELOW'],['','THEN PAR THE HOLE: A PIECE'],['','HOLES GO IN ORDER'],['','RINGS NEED EARLIER ITEMS'],['','RUINS WARP TO TEES'],['','  AND THE HOLE OF THE DAY'],['#ff7a2f','GOLF'],['','ARROWS MOVE THE MARKER'],['','B: HYZER/STRAIGHT/ANHYZER'],['','Q/E: PICK A DISC'],['','A: STANCE. A AGAIN TO PLANT'],['','PAST THE LINE: FOOT FAULT'],['','A: POWER, A: RELEASE'],['','30 FT: PUTT IN THE CHAINS'],['','PAR OR BETTER BREAKS A SEAL'],['#ff7a2f','FIGHTING'],['','GREEN BAR IS STAMINA'],['','SWING AT SHOTS TO PARRY'],['','FULL HEARTS: SWORD BEAM'],['','SWORD KILLS LEVEL IT UP'],['','BRACKETS MARK ELITE FOES'],['','KEEPERS OF 9 18 27 GUARD:'],['','  BEND A DISC INTO THEM'],['#ff7a2f','PACK'],['','POTIONS: DRINK WHEN YOU LIKE'],['','SCROLLS: MAGIC ON A SCREEN'],['','MUSHROOMS: WORK AT ONCE'],['','SMART TOOL PICKS THE RIGHT'],['','  ITEM FOR ROCKS AND RINGS'],['','CADDIE BELL: LENNY ON/OFF'],['','EYE ROOMS: CURVE A DISC'],['','PRO SHOPS SELL UPGRADES'],['#ff7a2f','PEOPLE'],['','A: TALK. PICK A REPLY'],['','B: WALK AWAY'],['','THEY REMEMBER YOU']];  // the HELP pause page, one line each (fits 30 characters)
+const HELP=[['#ff7a2f','CONTROLS'],['','ARROWS/WASD  MOVE'],['','J/Z  SWORD, HOLD TO SPIN'],['','K/X  USE ITEM'],['#a99db2','  HOLD WITH A DISC: CURVE IT'],['','L/C  ROLL, HOLD TO SPRINT'],['','SPACE  JUMP'],['','Q/E  NEXT ITEM'],['#a99db2','  HOLD FOR THE QUICK BAR'],['','ENTER  PAUSE    M  MUSIC'],['#a99db2','TOUCH: ITEM BUTTON IS E'],['#a99db2','PAD: A B X Y, BUMPERS Q/E'],['#ff7a2f','THE ROUND'],['','STEP ON A GLOWING TEE BOX'],['','BEAT THE KEEPER BELOW'],['','THEN PAR THE HOLE: A PIECE'],['','HOLES GO IN ORDER'],['','RINGS NEED EARLIER ITEMS'],['','RUINS WARP TO TEES'],['','  AND THE HOLE OF THE DAY'],['#ff7a2f','GOLF'],['','ARROWS MOVE THE MARKER'],['','B: HYZER/STRAIGHT/ANHYZER'],['','Q/E: PICK A DISC'],['','A: STANCE. A AGAIN TO PLANT'],['','PAST THE LINE: FOOT FAULT'],['','A: POWER, A: RELEASE'],['','30 FT: PUTT IN THE CHAINS'],['','PAR OR BETTER BREAKS A SEAL'],['#ff7a2f','FIGHTING'],['','GREEN BAR IS STAMINA'],['','SWING AT SHOTS TO PARRY'],['','FULL HEARTS: SWORD BEAM'],['','SWORD KILLS LEVEL IT UP'],['','BRACKETS MARK ELITE FOES'],['','KEEPERS OF 9 18 27 GUARD:'],['','  BEND A DISC INTO THEM'],['#ff7a2f','PACK'],['','POTIONS: DRINK WHEN YOU LIKE'],['','SCROLLS: MAGIC ON A SCREEN'],['','MUSHROOMS: WORK AT ONCE'],['','SMART TOOL PICKS THE RIGHT'],['','  ITEM FOR ROCKS AND RINGS'],['','CADDIE BELL: LENNY ON/OFF'],['','EYE ROOMS: CURVE A DISC'],['','PRO SHOPS SELL UPGRADES'],['#ff7a2f','PEOPLE'],['','A: TALK. PICK A REPLY'],['','B: WALK AWAY'],['','THEY REMEMBER YOU'],['','JOBS: YELLOW ON THE MAP'],['','DONE: WHITE, GO BACK'],['','PURPLE: A HINT'],['','TALK THIEVES DOWN'],['','  OR FIGHT, YOUR CHOICE']];  // the HELP pause page, one line each (fits 30 characters)
 function updPause(){if(IN.pst||IN.pb){G.mode='play';sfx('sel');return}if(IN.pl||IN.pr){G.ppage=((G.ppage||0)+(IN.pr?1:3))%4;G.dcur=G.dcur||0;sfx('sel')}
   if(G.ppage===3){const mx=HELP.length-HELP_ROWS;let h=G.hscr||0;if(IN.pu)h-=3;if(IN.pd)h+=3;h=clamp(h,0,mx);if(h!==(G.hscr||0)){G.hscr=h;sfx('text')}return}
   if(G.ppage===2){const N=GDISCS.length;if(IN.pL||IN.pu){G.dcur=(G.dcur+N-1)%N;sfx('text')}if(IN.pR||IN.pd){G.dcur=(G.dcur+1)%N;sfx('text')}return}
@@ -2710,14 +2784,15 @@ function drawLandmark(L,p){const X=p.c0*16,Y=p.w0*16,W=p.fw*16,H=p.fh*16,cx=X+W/
   case'WARDEN STONE':{const lit=S.lm&&S.lm.includes(L.id);sh(X+2,Y+H-5,W-4);px(ctx,K,X+5,Y-6,22,38);px(ctx,'#7a8a7a',X+6,Y-5,20,36);px(ctx,'#9aaa9a',X+6,Y-5,20,3);px(ctx,lit?'#ffd040':'#4a5a4a',X+11,Y+4,10,2);px(ctx,lit?'#ffd040':'#4a5a4a',X+13,Y+6,6,6);px(ctx,lit?'#ffd040':'#4a5a4a',X+15,Y+12,2,8);px(ctx,lit?'#ffd040':'#4a5a4a',X+11,Y+19,10,2);break}
   }}
 // walking up to a landmark and pressing A
+function lmSay(id,t,after){const L=LMS[id];liveSay('lm:'+id,Object.assign({},CHAR.place,{name:L.kind==='warden'?'Warden Stone':L.nm.charAt(0)+L.nm.slice(1).toLowerCase(),gist:L.kind==='warden'?'One of twelve Warden Stones that remember the land before kings, each carved with one piece of old lore.':'A landmark on the Course: the '+L.nm.toLowerCase()+' of '+L.rn+'.'}),t,after,{about:'Wren stops at this place. Write what he reads, sees or feels; the facts below are what is here and what just happened.',kind:'place'})}
 function lmTalk(id){const L=LMS[id];S.lm=S.lm||[];jobsTick('visit',id);const first=!S.lm.includes(id);if(first){S.lm.push(id);save()}
-  if(L.pay==='warden'){const got=LMS.filter(q=>q.kind==='warden'&&S.lm.includes(q.id)).length;say('WARDEN STONE ('+got+'/12): '+WARDEN_LORE[L.wi]+(first&&got===12?' ...All twelve stones glow at once. The Course remembers you.':''),()=>{if(first&&got===12){addSecret('wardens');G.heartQ='The twelve Warden Stones give you a HEART CONTAINER!'}});return}
+  if(L.pay==='warden'){const got=LMS.filter(q=>q.kind==='warden'&&S.lm.includes(q.id)).length;lmSay(id,'WARDEN STONE ('+got+'/12): '+WARDEN_LORE[L.wi]+(first&&got===12?' ...All twelve stones glow at once. The Course remembers you.':''),()=>{if(first&&got===12){addSecret('wardens');G.heartQ='The twelve Warden Stones give you a HEART CONTAINER!'}});return}
   const lore=LM_LORE[L.nm]||'',head=L.nm+' OF '+L.rn.toUpperCase()+'. ';
-  if(!first){say(head+lore);return}
-  if(L.pay==='chest'){const big=L.id%3===0;say(head+'Tucked behind it: '+(big?'a heart piece!':'a pouch of 40 gems.'),()=>{if(big)heartPiece('A heart piece at the '+L.nm+'!');else S.gems=Math.min(999,S.gems+40);save()});return}
-  if(L.pay==='vista'){const [x,y]=L.key.split(',').map(Number);let n=0;for(let yy=y-3;yy<=y+3;yy++)for(let xx=x-4;xx<=x+4;xx++){if(xx<0||yy<0||xx>=WW||yy>=WH)continue;const k=xx+','+yy;if(!S.visited.includes(k)){S.visited.push(k);n++}}save();say(head+'From up here you can see the land for miles. Your map fills in ('+n+' new screens).');return}
-  if(L.pay==='shrine'){S.hp=S.maxHp;P.st=stMax();G.bf.iron=1800;say(head+'You rest a moment. Hearts and stamina restored, and your blade feels heavy and sure (double damage for 30 s).');return}
-  say(head+lore)}
+  if(!first){lmSay(id,head+lore);return}
+  if(L.pay==='chest'){const big=L.id%3===0;lmSay(id,head+'Tucked behind it: '+(big?'a heart piece!':'a pouch of 40 gems.'),()=>{if(big)heartPiece('A heart piece at the '+L.nm+'!');else S.gems=Math.min(999,S.gems+40);save()});return}
+  if(L.pay==='vista'){const [x,y]=L.key.split(',').map(Number);let n=0;for(let yy=y-3;yy<=y+3;yy++)for(let xx=x-4;xx<=x+4;xx++){if(xx<0||yy<0||xx>=WW||yy>=WH)continue;const k=xx+','+yy;if(!S.visited.includes(k)){S.visited.push(k);n++}}save();lmSay(id,head+'From up here you can see the land for miles. Your map fills in ('+n+' new screens).');return}
+  if(L.pay==='shrine'){S.hp=S.maxHp;P.st=stMax();G.bf.iron=1800;lmSay(id,head+'You rest a moment. Hearts and stamina restored, and your blade feels heavy and sure (double damage for 30 s).');return}
+  lmSay(id,head+lore)}
 
 function drawWorld(){ctx.drawImage(G.bg,0,0);animTiles();drawTraps();drawPuzzle();if(G.room.kind==='cave')drawCaveDecor();
   drawGoo();if(G.room.lm)drawLandmark(LMS[G.room.lm.id],G.room.lm);drawTee();drawCavFlag();drawCurveEye();G.npcs.forEach(drawNpc);drawSmart();drawCurveAim();G.picks.forEach(drawPick);
@@ -2814,6 +2889,8 @@ function drawMap(x0,y0,big){const r=G.room;
   const nxt=S.items.sword?teeNext():null;
   const cw=big?6:2,chh=big?3:1,cur=r.kind==='over'?r.key:(G.caveRet?G.caveRet.x+','+G.caveRet.y:'');
   for(let y=0;y<WH;y++)for(let x=0;x<WW;x++){const k=x+','+y,vis=S.visited.includes(k);px(ctx,vis?'#4a4458':'#1c1824',x0+x*cw,y0+y*chh,cw-(big?1:0),chh-(big?1:0));if(BASKETS.has(k)){const hn=HOLEOF[k].n;if(teeWon(hn)){if(vis)px(ctx,holeDone(hn)?'#ffd040':'#7fe060',x0+x*cw+(big?1:0),y0+y*chh,big?4:2,big?2:1)}else if(nxt&&nxt.n===hn){if((G.t>>4)%2)px(ctx,'#ffd040',x0+x*cw-(big?0:1),y0+y*chh-(big?0:1),big?5:4,big?3:3)}else if(vis&&big)px(ctx,'#8a7aa0',x0+x*cw+2,y0+y*chh+1,1,1)}if(vis&&big&&LMAT[k]&&LMAT[k].id!==undefined)px(ctx,(S.lm||[]).includes(LMAT[k].id)?'#ffd040':'#c080ff',x0+x*cw+4,y0+y*chh+1,1,1);if(vis&&DSCR[k]===NDUN)px(ctx,S.shards.length>=NSH?'#7fffd4':'#a020ff',x0+x*cw,y0+y*chh,cw,chh);if(vis&&MOUTHAT[k]){const mo=MOUTHAT[k],m=CAVS[mo.cav].mouths[mo.mi];if(m.hide==='none'||S.opened.includes('m:'+k))px(ctx,cavDone(mo.cav)?'#7fe060':'#c08040',x0+x*cw,y0+y*chh+(big?1:0),big?3:1,big?2:1)}if(k===cur&&(G.t>>3)%2)px(ctx,'#ffffff',x0+x*cw,y0+y*chh,cw,chh)}
+  for(const id in (S.souls||{})){const j=S.souls[id].job;if(!j)continue;const tk=j.kind==='clear'?j.target.slice(2):j.kind==='visit'?LMS[+j.target.slice(3)].key:j.kind==='deliver'?j.target.slice(2):null;const on=(G.t>>3)%2;
+    if(tk&&!j.done&&on){const q=tk.split(',').map(Number);px(ctx,'#ffe060',x0+q[0]*cw,y0+q[1]*chh,cw-(big?1:0),chh-(big?1:0))}if(j.done&&j.home&&on){const q=j.home.split(',').map(Number);px(ctx,'#ffffff',x0+q[0]*cw,y0+q[1]*chh,cw-(big?1:0),chh-(big?1:0))}}
   if((S.hinted||[]).length&&(G.t>>4)%2)for(const id of S.hinted){const key=id.startsWith('cv:')?(c=>c.mouths[0].sx+','+c.mouths[0].sy)(CAVS[+id.slice(3)]):id.startsWith('lm:')?LMS[+id.slice(3)].key:id.slice(2);const q=key.split(',').map(Number);if(q.length===2&&!isNaN(q[0]))px(ctx,'#d0a0ff',x0+q[0]*cw,y0+q[1]*chh,cw-(big?1:0),chh-(big?1:0))}
   if(S.relics.lens||G.bf.sight>0){const dot=(k,c)=>{const q=k.split(',').map(Number);px(ctx,c,x0+q[0]*cw+(big?1:0),y0+q[1]*chh,big?cw-2:cw,big?chh-1:chh)};for(const k in CAVES){const cv=CAVES[k];if(cv.type==='secret')dot(k,'#ffe060');else if(cv.hidden&&!S.opened.includes(k))dot(k,'#ff60ff')}for(const k in QAT)if(!S.qgot.includes(QAT[k].id))dot(k,'#60e0ff');for(const k in MOUTHAT){const mo=MOUTHAT[k],m=CAVS[mo.cav].mouths[mo.mi];if(m.hide!=='none'&&!S.opened.includes('m:'+k))dot(k,'#c060ff')}if(big)for(const k of BASKETS)dot(k,S.bk[k]?'#a0e060':'#ffffff')}}
 function drawHUD(){px(ctx,'#000',0,0,W,HUD);if(!S)return;
