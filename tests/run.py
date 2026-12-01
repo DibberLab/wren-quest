@@ -506,6 +506,12 @@ fresh();go(18,23);Q.G.slicks=[];Q.gooAt(100,100,1);step(Q.G.slicks[0].r<=8,'a bi
   if(sj){Q.talkTo(f);Q.G.talk.turn.replies[0].act={type:'job',kind:'find',target:sj.target,reward:30};Q.G.talk.sel=0;press('KeyJ');endTalk();const id=sj.target;if(id.startsWith('m:'))Q.S.opened.push(id);else if(id.startsWith('d:'))(Q.S.dug=Q.S.dug||[]).push(id.slice(2));else if(id.startsWith('lm:'))(Q.S.lm=Q.S.lm||[]).push(+id.slice(3));else if(id.startsWith('c:'))Q.S.caves.push(Q.CAVES[id.slice(2)].id);else if(id.startsWith('cv:'))Q.S.cavr.push(+id.slice(3));
    Q.onEnter();step(fs.job&&fs.job.done===1||Q.secretFound(id)===false,'finding the secret finishes a find job')}}
  Q.TALK.live=false;Q.TALK.url='';Q.G.mode='play'}
+// the talk screen: a portrait replaces the minimap, replies are shown whole and scroll to keep the one you're on in view
+{fresh();Q.TALK.url='x';Q.TALK.live=true;const LR=[{text:'one '.repeat(30)},{text:'two '.repeat(30)},{text:'three '.repeat(25)}];Q.talkPost=()=>({then(ok){return ok({line:'Hm.',mood:'wary',act:{type:'none'},replies:LR,rapport:0,note:'',end:false})}});go(18,23);
+ Q.startTalk({sid:'f:2,2',name:'X',card:{},kind:'talk',npc:{spr:'hd',pal:{}},legacy:()=>{}});step(Q.portraitLook(Q.G.talk.spec).spr==='hd','a person gets a face');step(Q.portraitLook({sid:'lm:1'}).place&&Q.portraitLook({sid:'cast:king'}).king,'places get a stone, the King his own face');
+ step(Q.G.talk.turn.replies[0].text.length>100,'long replies arrive whole');const L=window.__frameText();step(L.some(x=>x.s.startsWith('ONE')||x.s.startsWith('one')),'the first reply is drawn');
+ press('ArrowDown');press('ArrowDown');window.__frameText();step(Q.G.talk.rsc>0,'moving to a reply below scrolls the list');press('ArrowUp');press('ArrowUp');window.__frameText();step(Q.G.talk.rsc===0,'and back up');
+ Q.G.talk.sel=3;press('KeyJ');Q.TALK.live=false;Q.TALK.url='';Q.G.mode='play'}
 // three save slots: each keeps its own game; the title loads the one you pick; erase empties it
 fresh();for(let i=0;i<3;i++)Q.eraseSave(i);Q.G.slot=1;Q.S.gems=111;Q.save();Q.G.slot=2;Q.S.gems=222;Q.save();
 step(!Q.slotInfo(0)&&Q.loadSave(1).gems===111&&Q.loadSave(2).gems===222,'two slots keep their own games and the third stays empty');
@@ -543,6 +549,10 @@ shot('upgrade ask',()=>{worst();Q.collect({kind:'shop',item:'u_towel',price:120,
 shot('golf hazard map',()=>{worst();Q.S.upg.map=1;go(18,23);Q.startGolf(8);T(3);const g=Q.G.golf;g.ph='aim';g.t=200;g.mk={x:g.c.tee.x-120,y:g.c.tee.y-200};g.pv=null});
 {const fakeT=o=>{Q.TALK.url='https://relay.test';Q.TALK.live=true;Q.talkPost=()=>({then(ok){return ok(Object.assign({line:'You want to know who owns the seventh fairway, apprentice? Same people who own the rain. Pay the toll or swim the bog, and the bog has opinions about strangers like you.',mood:'scheming',act:{type:'none'},replies:[{text:'The bog and I have an understanding, sir. Mostly.'},{text:'[falls into the toll booth] IS THIS THE TOLL?'},{text:'Who did you used to be, before the toll?'}],rapport:0,note:'',end:false,soul:{title:'toll-keeper of the bog road'}},o))}})};
  const talkShot=(name,o,f)=>shot('talk '+name,()=>{worst();go(18,23);fakeT(o);Q.startTalk({sid:'f:test',name:'Bartholomew Quince',card:{},kind:'talk',legacy:()=>{}});if(f)f()});
+ const LR=[{text:'The bog and I have an understanding, sir. Mostly a spiritual one, some of it legal, the rest of it damp and regrettable.'},{text:'[falls into the toll booth, comes out wearing it like a hat] IS THIS THE TOLL? IS THIS HOW I PAY? DO YOU TAKE COMPLIMENTS?'},{text:'Who did you used to be, before the toll and before the bog and before all of this, and do you miss them at all?'}];
+ talkShot('long replies first',{replies:LR},()=>{Q.G.talk.sel=0});talkShot('long replies scrolled',{replies:LR},()=>{Q.G.talk.sel=2});talkShot('long replies leave',{replies:LR},()=>{Q.G.talk.sel=3});
+ for(const [nm,sid,look,mood] of [['king','cast:king',null,'hostile'],['cat','npc:mittens',{spr:'cat',pal:{g:'#f0a040',w:'#40ff60',p:'#ff90a0'}},'amused'],['place','lm:3',null,'awed'],['drunk','f:5,5',{spr:'hd',pal:{h:'#8a6a4a',d:'#5a4030',r:'#c0a060'}},'drunk']])
+  shot('portrait '+nm,()=>{worst();go(18,23);fakeT({mood,soul:{title:'a title long enough to need two lines'}});Q.startTalk({sid,name:'Someone With A Long Name',card:{},kind:'talk',look,legacy:()=>{}})});
  talkShot('turn',{});talkShot('last reply',{},()=>{Q.G.talk.sel=2});talkShot('leave',{},()=>{Q.G.talk.sel=3});talkShot('ended',{end:true});
  talkShot('waiting',{},()=>{Q.G.talk.wait=true;Q.G.talk.waitT=200});talkShot('second page',{line:'word '.repeat(45)},()=>{});
  shot('adults only notice',()=>{worst();Q.ADULT=false;Q.G.mode='title';Q.G.t=16});Q.ADULT=true;Q.TALK.live=false;Q.TALK.url=''}
