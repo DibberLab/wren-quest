@@ -1959,7 +1959,7 @@ function drawGolf(){const g=G.golf,c=g.c;if(g.ph==='putt'&&g.pt){drawPutt();retu
   const aiming=g.ph==='aim'||g.ph==='swing';
   if(aiming){if(!g.pv){const s=golfAim(),e=golfPath(g.lie.x,g.lie.y,s.a,s.D,s.cv);g.pv=e.pts}const hm=S.upg&&S.upg.map;for(let i=0;i<g.pv.length;i+=8){const k=i/g.pv.length,q=Math.max(1,Math.round(1/z)),hx=g.pv[i],hy=g.pv[i+1],bad=hm&&(golfWet(c,hx,hy)||golfOB(c,hx,hy));px(ctx,bad?'rgba(255,80,60,'+(0.6+0.4*k)+')':'rgba(255,255,255,'+(0.35+0.5*k)+')',Math.round(hx),Y(hy),bad?q+1:q,bad?q+1:q)}
     ctx.strokeStyle='rgba(255,255,255,0.14)';ctx.lineWidth=1/z;ctx.beginPath();ctx.arc(g.lie.x,Y(g.lie.y),gDisc().max,0,6.29);ctx.stroke();
-    const mx=Math.round(g.mk.x),my=Y(g.mk.y),pul=(G.t>>3)%2,k=1/z,col=pul?'#ff7a2f':'#ffe060';ctx.strokeStyle=col;ctx.lineWidth=k;ctx.beginPath();ctx.arc(mx+0.5,my+0.5,5*k,0,6.29);ctx.stroke();px(ctx,col,mx-9*k,my,4*k,k);px(ctx,col,mx+5*k,my,4*k,k);px(ctx,col,mx,my-9*k,k,4*k);px(ctx,col,mx,my+5*k,k,4*k)}
+    const mx=Math.round(g.mk.x),my=Y(g.mk.y),pul=(G.t>>3)%2,k=1/z,col=pul?'#ff7a2f':'#ffe060';ctx.strokeStyle=col;ctx.lineWidth=k;ctx.beginPath();ctx.arc(mx+0.5,my+0.5,5*k,0,6.29);ctx.stroke();px(ctx,col,mx-9*k,my,4*k,k);px(ctx,col,mx+5*k,my,4*k,k);px(ctx,col,mx,my-9*k,k,4*k);px(ctx,col,mx,my+5*k,k,4*k);const tr=ctx.getTransform();g.mkScr={x:tr.a*mx+tr.c*my+tr.e,y:tr.b*mx+tr.d*my+tr.f}}
   for(const q of g.trail)px(ctx,'rgba(255,255,255,'+(q.t/40)+')',Math.round(q.x),Y(q.y),1,1);
   if(g.ph!=='intro'||g.t>70)ctx.drawImage(heroImg(P.dir,0),Math.round(g.lie.x)-8,Y(g.lie.y)-14);
   if(g.slide&&g.ph==='land'&&g.slide.t<20){const q=Math.min(1,g.slide.t/18),sl=g.slide,x=Math.round(sl.x0+(sl.x1-sl.x0)*q),y=Y(sl.y0+(sl.y1-sl.y0)*q);px(ctx,'#1a1020',x-4,y-2,9,5);px(ctx,'#ff5a3a',x-3,y-1,7,3)}
@@ -1971,7 +1971,9 @@ function drawGolf(){const g=G.golf,c=g.c;if(g.ph==='putt'&&g.pt){drawPutt();retu
   if(aiming){const by=GPH-30,W=TUNE.golf.swing,sw=g.ph==='swing'?g.sw:null,gd=gDisc();px(ctx,'rgba(0,0,0,0.72)',0,by,PW,30);
     const lie=g.lk==='rough'?'ROUGH -'+Math.round((1-TUNE.golf.hole.rough)*100)+'%':g.lk==='tee'?'TEE':'FAIRWAY',sh=SHAPES[g.shape][0];
     dtxt(gd.nm,5,by+2,discCol(g.bag[g.di]));const nw=(ctx.font=DFONT,ctx.measureText(gd.nm).width);dtxt(sh,12+nw,by+2,'#ffe060');dtxt(lie,19+nw+ctx.measureText(sh).width,by+2,g.lk==='rough'?'#d0c080':'#a0e0a0');
-    dtxt('THROW '+Math.round(Math.hypot(g.mk.x-g.lie.x,g.mk.y-g.lie.y))+'/'+gd.max+'  TO GO '+Math.round(golfDist()),251,by+2,'#a0d0ff','right');
+    dtxt('TO GO '+Math.round(golfDist()),251,by+2,'#a0d0ff','right');
+    // the throw's length rides on the marker (by request the strip stays one short line): MAX when the marker is at the disc's range
+    if(g.mkScr){const td=Math.round(Math.hypot(g.mk.x-g.lie.x,g.mk.y-g.lie.y)),lb=td+(td>=gd.max-1?' FT MAX':' FT'),up=g.mkScr.y-22>=15;ctx.save();ctx.setTransform(1,0,0,1,0,0);dtxt(lb,clamp(Math.round(g.mkScr.x),24,232),Math.round(up?g.mkScr.y-22:Math.min(by-12,g.mkScr.y+13)),'#ffffff','center');ctx.restore()}
     // the swing meter: release mark (green) at the left, 100% (white), past it the rip zone (orange) and the line (red: a foot fault)
     const x0=10,x1=246,lo=W.shankAt,hi=W.max,fx=v=>Math.round(x0+(x1-x0)*(v-lo)/(hi-lo)),cw=W.clean*(sw&&sw.p>W.rip?0.5:1),my=by+12;px(ctx,'#000',x0-1,my,x1-x0+2,7);px(ctx,'#3a3048',x0,my+1,x1-x0,5);
     px(ctx,'#2a7a5a',fx(-cw),my+1,Math.max(2,fx(cw)-fx(-cw)),5);px(ctx,'#5a2a14',fx(lo),my+1,fx(-W.full)-fx(lo),5);px(ctx,'#a05a20',fx(W.rip),my+1,fx(W.line)-fx(W.rip),5);px(ctx,'#a02020',fx(W.line),my+1,x1-fx(W.line),5);px(ctx,'#ffffff',fx(1),my,1,7);px(ctx,'#7fffd4',fx(0),my,1,7);
@@ -1993,17 +1995,32 @@ function drawGolf(){const g=G.golf,c=g.c;if(g.ph==='putt'&&g.pt){drawPutt();retu
 
 
 // ================= ADMIN (per device: ?admin turns it on, ?admin=off turns it off) =================
-const ADMIN=(()=>{try{const q=new URLSearchParams(location.search);if(q.has('admin')){if(q.get('admin')==='off')localStorage.removeItem('wrenquest-admin');else localStorage.setItem('wrenquest-admin','1')}return localStorage.getItem('wrenquest-admin')==='1'}catch(e){return false}})();
+const ADMIN=(()=>{try{const q=new URLSearchParams(location.search);if(q.has('admin')){if(q.get('admin')==='off')localStorage.removeItem('wrenquest-admin');else localStorage.setItem('wrenquest-admin','1');if(q.get('admin')==='sync')localStorage.setItem('wrenquest-sync','1')}return localStorage.getItem('wrenquest-admin')==='1'}catch(e){return false}})();
 function areaMusic(){const k=G.room&&G.room.kind;play(k==='over'?'over':k==='dun'?'dun':k==='cav'?'deep':k==='cave'?'cave':null)}
+// admin only (by request): bring a save up to the current game. Items the game no longer has go; anything your progress has earned under
+// the current rules is handed over (each taken hole item as it now works, keepers' discs, Lenny and his bell, the groundskeeper's kit,
+// the sponsor). Nothing is taken that the rules still give. ?admin=sync runs it on the next save you load; the admin menu has it too.
+const RETIRED=['bow'];
+function syncSave(){if(!S)return;const before=JSON.stringify(S.items),add=[],gone=[];S.items=S.items||{};
+  for(const k of RETIRED)if(S.items[k]){delete S.items[k];gone.push(k)}
+  const sel=S.sel,bombs=S.bombs;for(let n=1;n<=NHOLE;n++){const d=HD0+n,D=DUN[d],ds=S.dun[d]||{};if(D&&D.item&&ds.item&&ITEMS[D.item]&&ITEMS[D.item].give){const was=JSON.stringify(S.items);ITEMS[D.item].give();if(JSON.stringify(S.items)!==was)add.push(ITEMS[D.item].n)}
+    const dk=TUNE.golf.discAt[n];if(dk&&S.shards.includes(d)&&!S.items[dk]){S.items[dk]=1;add.push(ITEMS[dk].n)}}S.sel=sel;S.bombs=Math.max(bombs||0,S.bombs||0);
+  if(S.beats.includes('practice'))for(const k of ['sword','shield','bombs'])if(!S.items[k]){S.items[k]=1;add.push(ITEMS[k]?ITEMS[k].n:k.toUpperCase())}
+  if(S.beats.includes('first')&&!S.lenny){S.lenny=1;add.push('LENNY')}if(S.lenny&&!S.items.bell){S.items.bell=1;add.push(ITEMS.bell?ITEMS.bell.n:'BELL')}
+  if(pieces()>=TUNE.discWep.sponsorAt&&!S.items.sponsor){S.items.sponsor=1;add.push(ITEMS.sponsor.n)}
+  if(S.sel&&!INV.includes(S.sel)&&!(ITEMS[S.sel]&&S.items[S.sel]))S.sel=usable()[0]||null;
+  save();if(S.lenny&&!S.lennyOff)lennyEnter();const nm=k=>(ITEMS[k]&&ITEMS[k].n)||k.toUpperCase();
+  say(add.length||gone.length?'ADMIN: SAVE UPDATED.'+(add.length?' ADDED: '+add.join(', ')+'.':'')+(gone.length?' REMOVED: '+gone.map(nm).join(', ')+'.':''):'ADMIN: THIS SAVE IS ALREADY UP TO DATE.');return{add,gone,changed:JSON.stringify(S.items)!==before}}
 function openAdmin(){if(!ADMIN||!S||!['play','pause'].includes(G.mode)||G.duel||G.bossDie)return;G.adm=G.adm||{i:0,col:1};G.mode='admin';sfx('sel')}
 function adminRet(){return G.room&&G.room.kind==='over'?{x:G.room.x,y:G.room.y,px:P.x,py:P.y}:{x:S.sx,y:S.sy,px:112,py:110}}
-function updAdmin(){const a=G.adm,N=NHOLE+1;if(IN.pu)a.i=(a.i+N-1)%N;if(IN.pd)a.i=(a.i+1)%N;if(IN.pL||IN.pR){a.col^=1;sfx('sel')}if(IN.pu||IN.pd)sfx('text');
+function updAdmin(){const a=G.adm,N=NHOLE+2;if(IN.pu)a.i=(a.i+N-1)%N;if(IN.pd)a.i=(a.i+1)%N;if(IN.pL||IN.pR){a.col^=1;sfx('sel')}if(IN.pu||IN.pd)sfx('text');
   if(IN.pb||IN.pst){G.mode='play';sfx('sel');return}
-  if(IN.pa){G.mode='play';G.duelPending=0;G.holeEnter=null;if(a.i===NHOLE){G.holeRet=null;enterDungeon(NDUN);return}const n=a.i+1;
+  if(IN.pa){G.mode='play';G.duelPending=0;G.holeEnter=null;if(a.i===NHOLE+1){syncSave();return}if(a.i===NHOLE){G.holeRet=null;enterDungeon(NDUN);return}const n=a.i+1;
     if(a.col===0){G.holeRet=adminRet();enterDungeon(HD0+n)}else{startGolf(n)}}}
 function drawAdmin(){const a=G.adm;px(ctx,'rgba(8,10,24,0.95)',8,HUD+4,240,PH-8);txt('ADMIN: FAST TRAVEL',128,HUD+8,'#ff7a2f','center');
   txt('DUNGEON',162,HUD+19,a.col===0?'#ffffff':'#5a6a8a','center');txt('GOLF',220,HUD+19,a.col===1?'#ffffff':'#5a6a8a','center');
-  const rows=12,st=Math.max(0,Math.min(a.i-5,NHOLE+1-rows));for(let j=0;j<rows;j++){const i=st+j;if(i>NHOLE)break;const y=HUD+31+j*10,sel=i===a.i;
+  const rows=12,st=Math.max(0,Math.min(a.i-5,NHOLE+2-rows));for(let j=0;j<rows;j++){const i=st+j;if(i>NHOLE+1)break;const y=HUD+31+j*10,sel=i===a.i;
+    if(i===NHOLE+1){txt('UPDATE SAVE',18,y,sel?'#ffffff':'#ffb070');if(sel)txt('>',9,y,'#7fffd4');txt('RUN',166,y,sel?'#7fffd4':'#5a6a8a','center');continue}
     if(i===NHOLE){txt('OBSIDIAN THRONE',18,y,sel?'#ffffff':'#a080c0');if(sel)txt('>',9,y,'#7fffd4');txt('ENTER',166,y,sel&&a.col===0?'#7fffd4':'#5a6a8a','center');continue}
     const h=HOLES[i],won=S.shards.includes(HD0+h.n),b=S.bk[h.key];txt((h.n<10?' ':'')+h.n+' '+h.nm.toUpperCase().slice(0,7),18,y,sel?'#ffffff':won?'#7fffd4':'#a0a8c0');if(sel)txt('>',9,y,'#7fffd4');
     txt('P'+h.par+(b?' '+b.s:''),134,y,won?'#7fffd4':'#8a8aa0','right');txt(sel&&a.col===0?'[GO]':'GO',162,y,sel&&a.col===0?'#7fffd4':'#5a6a8a','center');txt(sel&&a.col===1?'[PLAY]':'PLAY',220,y,sel&&a.col===1?'#7fffd4':'#5a6a8a','center')}
@@ -2754,7 +2771,7 @@ function poll(){let x=0,y=0,a=0,b=0,it=0,st=0,l=0,r=0;
 function newGame(){S=newState();G.bf={};if(G.konami){S.gold=1;S.secrets.push('konami')}G.lastArea=null;const rm=genScreen(START[0],START[1]);setRoom(rm);const f=findSafe(rm);P.x=f[0];P.y=f[1]+16;if(!freeP(P.x,P.y))P.y=f[1];P.dir=0;P.inv=0;G.mode='play';onEnter();
   S.items.disc_putt=1;S.sel='disc_putt';S.gems=10;
   playScene('opening',()=>say('Wren! You overslept again. The groundskeeper wants to see you throw before anything else. Your putter is in your hand: step onto the glowing tee box to play a practice hole.'))}
-function startLoaded(){G.lastArea=null;if(S.sel&&!INV.includes(S.sel)&&!(ITEMS[S.sel]&&S.items[S.sel]))S.sel=usable()[0]||null;
+function startLoaded(){G.lastArea=null;try{if(ADMIN&&localStorage.getItem('wrenquest-sync')==='1'){localStorage.removeItem('wrenquest-sync');setTimeout(()=>{if(G.mode==='play'||G.mode==='dialog')syncSave();else G.syncQ=1},0)}}catch(e){}if(S.sel&&!INV.includes(S.sel)&&!(ITEMS[S.sel]&&S.items[S.sel]))S.sel=usable()[0]||null;
   if(S.relics&&S.relics.echo&&S.echoLeft===undefined)S.echoLeft=10;G.bf={};if(G.konami&&!S.gold){S.gold=1;if(!S.secrets.includes('konami'))S.secrets.push('konami')}const rm=genScreen(S.sx,S.sy);setRoom(rm);const f=findSafe(rm);P.x=f[0];P.y=f[1];P.dir=2;P.inv=60;if(S.hp<=0)S.hp=S.maxHp;G.mode='play';onEnter()}
 function titleOpts(){return[0,1,2]}
 // adults only: one notice per device before the title menu
@@ -2815,6 +2832,7 @@ function updatePlay(){updTraps();
 if(G.reveal>0)G.reveal--;shroomAuras();for(const b of G.bolts)b.t--;G.bolts=G.bolts.filter(b=>b.t>0);
   if(G.heartQ&&G.mode==='play'){const m=G.heartQ;G.heartQ=null;giveHeart(m);return}
   if(G.sponsorQ&&!G.sceneQ&&G.mode==='play'){G.sponsorQ=0;sponsorDeal();return}
+  if(G.syncQ&&G.mode==='play'){G.syncQ=0;syncSave();return}
   if(G.replayQ&&!G.sceneQ&&!G.heartQ&&!G.rivalQ&&G.mode==='play'){const n=G.replayQ;G.replayQ=0;replayOffer(n);return}
   if(G.rivalQ&&!G.sceneQ&&!G.heartQ&&G.mode==='play'){const i=G.rivalQ-1;G.rivalQ=0;rivalOffer(i);return}
   if(G.sceneQ&&G.mode==='play'){const b=G.sceneQ;G.sceneQ=null;playScene(b,b==='nine'?()=>say('Dusk falls over the land. Foes see better in the dark than you do.'):b==='eighteen'?()=>say('Night covers the land. Only the tee boxes still glow.'):null);return}
