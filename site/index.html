@@ -160,9 +160,22 @@ const TUNE={
   smart:{on:1,reach:4,foeClear:64},           // ...and it stands down when a foe is this close (px), so fights use the selected item                        // smart tool: on/off, and how many tiles ahead a ranged target (thorns, obsidian, crystal eye) counts
   lenny:{trail:26,cameo:200,critWind:0.08},  // trail px; frames he stays when he jogs in while put away; while away he still calls out wind this strong (and weather at the tee)                             // how far behind Wren Lenny walks (px), so A in front of Wren doesn't talk to him
   // holes keep growing: from hole 5 each hole adds grow3/grow4 x the best disc's reach; par 4s get likelier along the course
-  golf:{grow3:0.011,grow4:0.014,par4Base:0.12,par4PerHole:0.012,foot:{speed:0.024,speedPerHole:0.012,zone:0.3,zoneMin:0.14,shrink:0.006,over:1.15,offBalance:0.85}, // stance: foot speed (faster on later holes), green zone width (narrower later), off-balance power
-        maxThrow:210,puttFt:30,par3Reach:1.33,par4Reach:2.09,powerSpeed:0.03,releaseSpeed:0.06,releaseAim:0.28,releaseCurve:0.35,
-        puttZone:0.22,puttZonePerFt:0.0055,puttZoneMin:0.05,puttSpeed:0.02,puttSpeedPerFt:0.0008,failsPerHeart:3,heartsPerHole:1,
+  golf:{grow3:0.011,grow4:0.014,par4Base:0.12,par4PerHole:0.012,
+        maxThrow:210,puttFt:30,par3Reach:1.33,par4Reach:2.09,releaseAim:0.28,releaseCurve:0.35,failsPerHeart:3,heartsPerHole:1,pickUp:3,
+        // the swing (NES Golf style, by request): one meter, three presses. A starts the run-up and the needle climbs at speed (+perHole);
+        // A sets power (1 = the marker); past rip it flies up to ripGain farther but the release window halves; at line the run-up crosses
+        // the lie: a foot fault, +1; at max it sets itself. The needle comes back at back x speed; A on the mark (0) releases: within clean
+        // is clean, otherwise early pulls left and late pushes right (full at full); past shankAt it is a shank (pushed, shankPow distance).
+        swing:{speed:0.0105,perHole:0.00022,back:1.3,rip:1,line:1.1,max:1.15,ripGain:1,clean:0.035,full:0.22,shankAt:-0.28,shankPow:0.7},
+        // holes: fairway half-width (narrower later), rough cuts range and skid, OB from obFrom, tree rows with a gap, chutes off the tee,
+        // guards round the basket, island/peninsula greens, mandos. Chances are per hole (seeded).
+        hole:{fw:34,fwPerHole:0.42,fwEasy:40,rough:0.75,obFrom:3,ob:0.38,obM:18,rowFrom:3,row:0.5,gap:34,gapPerHole:0.3,chuteFrom:2,chute:0.35,
+              guardFrom:4,guard:0.5,islandFrom:7,island:0.24,islandR:20,islandW:26,mandoFrom:5,mando:0.3},
+        skid:{fair:0.08,tee:0.08,green:0.05,rough:0.02,hyzer:0.5,anhyzer:1.5},   // after landing a disc skids on: share of the throw, by lie and shape
+        // putting (NES style): aim left/right for the wind, then one meter in feet; uphill needs elevK more per foot of rise.
+        // lateral tolerance tol and how far long still catches longWin go from 0 ft to 30 ft; short by more than short falls short;
+        // a long one past spitAt of the window may spit out; a miss rolls away downhill (roll ft, by slope); within tapIn it is a tap-in.
+        putt:{frames:70,aimStep:0.12,aimMax:9,elevK:1.5,elevMax:5,windK:1,tol:[1.9,1.05],longWin:[5,2.5],short:1,spitAt:0.7,spit:0.3,roll:[2,12],tapIn:3},
         // max = longest throw in ft, cv = how much the shape bends, wind = wind drift, turn = extra right turn, ric = glances off trees
         discs:{disc_putt:{nm:'PUTTER',max:120,cv:0.3,wind:1},disc_mid:{nm:'MIDRANGE',max:210,cv:1,wind:1},disc_drive:{nm:'DRIVER',max:280,cv:1.4,wind:1.3},
                disc_crystal:{nm:'CRYSTAL',max:240,cv:1,wind:1,turn:0.3,ric:1},disc_glow:{nm:'EMBER',max:250,cv:0.9,wind:0.3},
@@ -189,7 +202,7 @@ const TUNE={
 };
 'use strict';
 // ================= CORE =================
-const W=256,H=252,HUD=56,PW=256,PH=176,QB=HUD+PH;
+const W=256,H=252,HUD=56,PW=256,PH=176,QB=HUD+PH,GPH=PH+HUD;
 const cvs=document.getElementById('game'),ctx=cvs.getContext('2d');
 ctx.imageSmoothingEnabled=false;
 const DIRS=[[0,-1],[1,0],[0,1],[-1,0]];
@@ -1710,114 +1723,177 @@ function holeBiome(h){if(!h||!h.key)return'meadow';if(!h.bn){const [x,y]=h.key.s
 function holeCourse(h){return COURSES[holeBiome(h)]}
 // Holes are sized to the longest disc a player can have by then (1.33x it for par 3, 2.09x for par 4: 340/500 ft with the Midrange).
 function holeReach(n){let m=TUNE.golf.discs.disc_putt.max;for(const k in TUNE.golf.discAt)if(+k<=n)m=Math.max(m,TUNE.golf.discs[TUNE.golf.discAt[k]].max);return m}
-function golfCourse(h){const r=rng(SEED+h.n*7717+(h.daily||0)%100000*13),th=holeCourse(h),easy=h.n===1,par=h.par,L=Math.round(62+((par===3?TUNE.golf.par3Reach:TUNE.golf.par4Reach)+Math.max(0,h.n-4)*(par===3?TUNE.golf.grow3:TUNE.golf.grow4))*holeReach(h.n)),tee={x:128+(r()-0.5)*60,y:L-26},bk={x:easy?128:52+r()*152,y:36},mid=par>=4?{x:r()<0.5?40+r()*30:186+r()*30,y:L*0.52}:null;
-  const path=mid?[tee,mid,bk]:[tee,bk],sd=(p,a,b)=>{const dx=b.x-a.x,dy=b.y-a.y,l=dx*dx+dy*dy,t=clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/l,0,1);return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy)};
-  const near=(x,y,m)=>{for(let i=0;i<path.length-1;i++)if(sd({x,y},path[i],path[i+1])<m)return true;return false};
-  const trees=[];let g=0;const nt=Math.round(L/15*(0.55+0.45*h.n/27)*(easy?0.45:th.dens));while(trees.length<nt&&g++<600){const x=10+r()*236,y=18+r()*(L-36);if(near(x,y,24)||Math.hypot(x-tee.x,y-tee.y)<30||Math.hypot(x-bk.x,y-bk.y)<30||trees.some(t=>Math.hypot(t.x-x,t.y-y)<17))continue;trees.push({x,y,r:6+r()*3})}
-  if(mid)for(let k=1;k<=5;k++){const f=0.3+k*0.08,x=tee.x+(bk.x-tee.x)*f,y=tee.y+(bk.y-tee.y)*f;if(!near(x,y,20))trees.push({x,y,r:8})}
-  const water=[];if(easy){}else if(th.lay==='pits'||th.lay==='pools'){const k=th.lay==='pits'?3:2+Math.floor(r()*2);for(let i=0;i<k*6&&water.length<k;i++){const w=th.lay==='pits'?34:48,hh=th.lay==='pits'?24:30,x=8+r()*(240-w),y=40+r()*(L-110);if(Math.hypot(x+w/2-tee.x,y+hh/2-tee.y)<60||Math.hypot(x+w/2-bk.x,y+hh/2-bk.y)<55||(mid&&Math.hypot(x+w/2-mid.x,y+hh/2-mid.y)<40)||water.some(o=>Math.abs(o.x-x)<w+10&&Math.abs(o.y-y)<hh+10))continue;water.push({x,y,w,h:hh})}}
-  else if(r()<(th.lay==='two'?1:0.7)){let y=Math.round(L*(0.42+r()*0.16));const hh=16+Math.round(r()*10);if(mid&&y<mid.y+28&&y+hh>mid.y-28)y=Math.round(mid.y+30);water.push({x:0,y,w:256,h:hh})}else if(r()<0.5){const x=r()<0.5?8:190,y=Math.round(L*0.3+r()*L*0.3);water.push({x,y,w:58,h:40})}
-  if(th.lay==='two'&&!easy&&water.length){const y=Math.round(L*0.22),x=r()<0.5?8:190;if(!(mid&&Math.abs(mid.y-y)<50))water.push({x,y,w:58,h:34})}
-  const a=r()*6.28,ws=easy?0.02:(0.03+r()*0.12)*Math.min(1,0.4+h.n/27)*th.wind;
-  const wr=rng(SEED+h.n*9311+(h.daily||0)%100000*17),W=TUNE.weather,kinds=W.kinds[th===COURSES.meadow?'meadow':holeBiome(h)]||[],wx=easy||!kinds.length||wr()>=W.base+h.n*W.perHole?'clear':kinds[Math.floor(wr()*kinds.length)];
-  if(S&&S.ng){const fx=p=>{if(p)p.x=256-p.x};fx(tee);fx(bk);fx(mid);for(const t of trees)t.x=256-t.x;for(const w of water)w.x=256-w.x-w.w}
-  return{L,tee,bk,mid,path,trees,water,wind:{x:Math.cos(a)*ws,y:Math.sin(a)*ws,s:ws,a},par,weather:wx,rangeK:wx==='rain'||wx==='snow'?W.range:1,gust:wx==='gusts'?W.gust:0,gph:wr()*6.28}}
+function golfCourse(h){const r=rng(SEED+h.n*7717+(h.daily||0)%100000*13),th=holeCourse(h),easy=h.n===1,par=h.par,n=h.n,GH=TUNE.golf.hole,L=Math.round(62+((par===3?TUNE.golf.par3Reach:TUNE.golf.par4Reach)+Math.max(0,n-4)*(par===3?TUNE.golf.grow3:TUNE.golf.grow4))*holeReach(n)),tee={x:128+(r()-0.5)*60,y:L-26},bk={x:easy?128:52+r()*152,y:36},mid=par>=4?{x:r()<0.5?40+r()*30:186+r()*30,y:L*0.52}:null;
+  const path=mid?[tee,mid,bk]:[tee,bk],fw=easy?GH.fwEasy:Math.round(GH.fw-n*GH.fwPerHole+(r()-0.5)*8),c={L,tee,bk,mid,path,fw,trees:[],water:[],ob:[],tags:[],par};
+  const near=(x,y,m)=>Math.abs(golfLat(c,x,y))<m,awayFrom=(x,y,p,m)=>Math.hypot(x-p.x,y-p.y)>=m,trees=c.trees,water=c.water;
+  const isl=!easy&&n>=GH.islandFrom&&r()<GH.island,pen=isl&&r()<0.5,ap=Math.atan2((mid||tee).y-bk.y,(mid||tee).x-bk.x);
+  if(isl){water.push({ring:1,x:bk.x,y:bk.y,ri:GH.islandR,ro:GH.islandR+GH.islandW,gap:pen?{a:ap,w:0.34}:null});c.tags.push(pen?'PENINSULA':'ISLAND')}
+  else if(!easy){if(th.lay==='pits'||th.lay==='pools'){const k=th.lay==='pits'?3:2+Math.floor(r()*2);for(let i=0;i<k*6&&water.length<k;i++){const w=th.lay==='pits'?34:48,hh=th.lay==='pits'?24:30,x=8+r()*(240-w),y=40+r()*(L-110);if(Math.hypot(x+w/2-tee.x,y+hh/2-tee.y)<60||Math.hypot(x+w/2-bk.x,y+hh/2-bk.y)<55||(mid&&Math.hypot(x+w/2-mid.x,y+hh/2-mid.y)<40)||water.some(o=>Math.abs(o.x-x)<w+10&&Math.abs(o.y-y)<hh+10))continue;water.push({x,y,w,h:hh})}}
+    else if(r()<(th.lay==='two'?1:0.7)){let y=Math.round(L*(0.42+r()*0.16));const hh=16+Math.round(r()*10);if(mid&&y<mid.y+28&&y+hh>mid.y-28)y=Math.round(mid.y+30);water.push({x:0,y,w:256,h:hh})}else if(r()<0.5){const x=r()<0.5?8:190,y=Math.round(L*0.3+r()*L*0.3);water.push({x,y,w:58,h:40})}
+    if(th.lay==='two'&&water.length){const y=Math.round(L*0.22),x=r()<0.5?8:190;if(!(mid&&Math.abs(mid.y-y)<50))water.push({x,y,w:58,h:34})}}
+  const wetY=(y,m)=>water.some(w=>!w.ring&&y>w.y-m&&y<w.y+w.h+m);
+  // out of bounds: past a line of stakes beside the fairway, on one side (both, sometimes, late)
+  if(!easy&&n>=GH.obFrom&&r()<GH.ob+n*0.01){const sd=r()<0.5?-1:1,off=fw+GH.obM+Math.round(r()*14);c.ob.push({s:sd,off});if(n>=15&&r()<0.25){c.ob.push({s:-sd,off:off+10});c.tags.push('OB BOTH')}else c.tags.push(sd<0?'OB LEFT':'OB RIGHT')}
+  // a chute: tall trees down both edges of the fairway off the tee
+  if(!easy&&n>=GH.chuteFrom&&r()<GH.chute){const a=path[0],b=path[1],l=Math.hypot(b.x-a.x,b.y-a.y),ux=(b.x-a.x)/l,uy=(b.y-a.y)/l;for(let t=22;t<Math.min(110,l*0.45);t+=11)for(const sd of [-1,1]){const x=a.x+ux*t-uy*sd*(fw+3),y=a.y+uy*t+ux*sd*(fw+3);if(x>6&&x<250&&!wetY(y,4))trees.push({x,y,r:6,h:40})}c.tags.push('CHUTE')}
+  // a row of tall trees right across the hole with one gap to throw through
+  const rows=easy||n<GH.rowFrom?0:r()<GH.row?(n>=15&&par>=4&&r()<0.4?2:1):0;for(let k=0;k<rows;k++){const leg=mid&&k===1?1:0,a=path[leg],b=path[leg+1],f=0.38+r()*0.24,cx=a.x+(b.x-a.x)*f;let y=Math.round(a.y+(b.y-a.y)*f);
+    if(!awayFrom(cx,y,tee,60)||!awayFrom(cx,y,bk,56)||(mid&&!awayFrom(cx,y,mid,40))||wetY(y,12))continue;if(c.mando&&Math.abs(c.mando.y-y)<30)continue;
+    const gw=Math.max(24,GH.gap-n*GH.gapPerHole),gx=clamp(cx+(r()-0.5)*fw*1.2,gw/2+8,248-gw/2);for(let x=6;x<=250;x+=9)if(Math.abs(x-gx)>gw/2&&!trees.some(t=>Math.hypot(t.x-x,t.y-y)<8))trees.push({x,y,r:6,h:40});c.tags.push('GAP')}
+  // the corner of a dogleg: a wall the straight line can't cut
+  if(mid)for(let k=1;k<=6;k++){const f=0.28+k*0.075,x=tee.x+(bk.x-tee.x)*f,y=tee.y+(bk.y-tee.y)*f;if(!near(x,y,fw*0.8)&&!wetY(y,4))trees.push({x,y,r:8,h:40})}
+  // guards: tall trees either side of the line in, leaving the front open
+  if(!easy&&!isl&&n>=GH.guardFrom&&r()<GH.guard){for(const sd of [-1,1]){const a=ap+sd*(0.95+r()*0.45),d=24+r()*6,x=bk.x+Math.cos(a)*d,y=bk.y+Math.sin(a)*d;if(x>8&&x<248&&y>10)trees.push({x,y,r:6,h:40})}c.tags.push('GUARDED')}
+  // a mando: pass the post on the side it shows
+  if(!easy&&n>=GH.mandoFrom&&r()<GH.mando){const a=path[0],b=path[1],f=0.42+r()*0.12,x=a.x+(b.x-a.x)*f,y=Math.round(a.y+(b.y-a.y)*f);if(!trees.some(t=>t.h>13&&Math.abs(t.y-y)<26)&&!wetY(y,10)){c.mando={x,y,side:r()<0.5?-1:1};c.tags.push(c.mando.side<0?'MANDO: PASS LEFT':'MANDO: PASS RIGHT')}}
+  // scattered trees out in the rough
+  let g=0;const nt=Math.round(L/15*(0.55+0.45*n/27)*(easy?0.45:th.dens)*0.75);for(let i=0;i<nt&&g++<600;){const x=10+r()*236,y=18+r()*(L-36);if(near(x,y,fw+8)||!awayFrom(x,y,tee,30)||!awayFrom(x,y,bk,32)||trees.some(t=>Math.hypot(t.x-x,t.y-y)<17)||golfWet(c,x,y)||golfOB(c,x,y)){continue}trees.push({x,y,r:6+r()*3});i++}
+  if(easy)c.trees=trees.slice(0,10);
+  const a=r()*6.28,ws=easy?0.02:(0.03+r()*0.12)*Math.min(1,0.4+n/27)*th.wind;
+  const wr=rng(SEED+n*9311+(h.daily||0)%100000*17),W=TUNE.weather,kinds=W.kinds[th===COURSES.meadow?'meadow':holeBiome(h)]||[],wx=easy||!kinds.length||wr()>=W.base+n*W.perHole?'clear':kinds[Math.floor(wr()*kinds.length)];
+  c.gr={a:r()*6.28,s:easy?0.15:0.25+r()*0.75*Math.min(1,0.35+n/20)};
+  if(S&&S.ng){const fx=p=>{if(p)p.x=256-p.x};fx(tee);fx(bk);fx(mid);for(const t of c.trees)t.x=256-t.x;for(const w of water){if(w.ring){w.x=256-w.x;if(w.gap)w.gap.a=Math.PI-w.gap.a}else w.x=256-w.x-w.w}for(const o of c.ob)o.s=-o.s;if(c.mando){c.mando.x=256-c.mando.x;c.mando.side=-c.mando.side}c.gr.a=Math.PI-c.gr.a;c.tags=c.tags.map(t=>t.replace('LEFT','L#').replace('RIGHT','LEFT').replace('L#','RIGHT'))}
+  c.wind={x:Math.cos(a)*ws,y:Math.sin(a)*ws,s:ws,a};c.weather=wx;c.rangeK=wx==='rain'||wx==='snow'?W.range:1;c.gust=wx==='gusts'?W.gust:0;c.gph=wr()*6.28;
+  c.obCells=[];if(c.ob.length)for(let y=4;y<L;y+=8)for(let x=4;x<256;x+=8)if(c.ob.some(o=>o.s*golfLat(c,x,y)>o.off))c.obCells.push(x,y);
+  return c}
+// signed distance from the line of play (+ right of the way to the basket); where a lie is; water, OB
+function golfLat(c,x,y){let best=1e9,lat=0;for(let i=0;i<c.path.length-1;i++){const a=c.path[i],b=c.path[i+1],dx=b.x-a.x,dy=b.y-a.y,l2=dx*dx+dy*dy||1,t=clamp(((x-a.x)*dx+(y-a.y)*dy)/l2,0,1),qx=a.x+dx*t,qy=a.y+dy*t,d=Math.hypot(x-qx,y-qy);if(d<best){best=d;lat=(dx*(y-a.y)-dy*(x-a.x)>=0?1:-1)*d}}return lat}
+function golfWet(c,x,y){for(const w of c.water){if(w.ring){const d=Math.hypot(x-w.x,y-w.y);if(d>w.ri&&d<w.ro){if(w.gap){let da=Math.atan2(y-w.y,x-w.x)-w.gap.a;da=Math.atan2(Math.sin(da),Math.cos(da));if(Math.abs(da)<w.gap.w)continue}return true}}else if(x>=w.x&&x<=w.x+w.w&&y>=w.y&&y<=w.y+w.h)return true}return false}
+function golfOB(c,x,y){if(x<4||x>252||y<4||y>c.L-4)return true;for(const o of c.ob)if(o.s*golfLat(c,x,y)>o.off)return true;return false}
+function golfLieAt(c,x,y){if(Math.hypot(x-c.tee.x,y-c.tee.y)<10)return'tee';if(Math.hypot(x-c.bk.x,y-c.bk.y)<=PUTT_FT)return'green';return Math.abs(golfLat(c,x,y))<=c.fw?'fair':'rough'}
+// a spot to stand on: off any trunk, out of the water (and the island ring), inside the stakes
+function lieFix(c,x,y){for(const t of c.trees){const q=Math.hypot(x-t.x,y-t.y);if(q<t.r+4){x=t.x+(x-t.x)/(q||1)*(t.r+5);y=t.y+(y-t.y)/(q||1)*(t.r+5)}}
+  for(const w of c.water){if(w.ring){const d=Math.hypot(x-w.x,y-w.y);if(golfWet(c,x,y)){const k=d-w.ri<w.ro-d?(w.ri-3)/(d||1):(w.ro+3)/(d||1);x=w.x+(x-w.x)*k;y=w.y+(y-w.y)*k}}else if(x>=w.x&&x<=w.x+w.w&&y>=w.y&&y<=w.y+w.h)y=y<w.y+w.h/2?w.y-3:w.y+w.h+3}
+  return{x:clamp(x,8,248),y:clamp(y,8,c.L-8)}}
 function tutCourse(){const L=170,tee={x:128,y:L-26},bk={x:128,y:36};return{L,tee,bk,mid:null,path:[tee,bk],trees:[{x:60,y:90,r:8},{x:196,y:70,r:8},{x:40,y:40,r:7},{x:214,y:120,r:7}],water:[],wind:{x:0,y:0,s:0,a:0},par:3}}
-function startGolf(hn,tut){const h=tut?{n:0,par:3,key:null,nm:'PRACTICE'}:HOLES[(hn||DUN[G.dn].hole)-1],c=tut?tutCourse():golfCourse(h);G.shake=0;G.golf={admin:!!hn,tut:!!tut,h,c,lie:{x:c.tee.x,y:c.tee.y},prev:{x:c.tee.x,y:c.tee.y},strokes:0,tries:1,fails:0,ph:'intro',t:0,shape:1,pw:0,pd:1,rel:-1,rd:1,disc:null,msg:null,trail:[],held:0};golfHome();G.mode='golf';play('title')}
-function golfReset(){const g=G.golf,c=g.c;g.lie={x:c.tee.x,y:c.tee.y};g.prev={x:c.tee.x,y:c.tee.y};g.strokes=0;g.made=0;g.failed=0;g.heartLost=0;g.disc=null;g.trail=[];g.pt=null;g.tries++;g.ph='aim';g.t=0;golfHome();golfMsg('TRY '+g.tries+'  -  PAR '+g.h.par,'#ffe060',90)}
+function startGolf(hn,tut){const h=tut?{n:0,par:3,key:null,nm:'PRACTICE'}:HOLES[(hn||DUN[G.dn].hole)-1],c=tut?tutCourse():golfCourse(h);G.shake=0;G.golf={admin:!!hn,tut:!!tut,h,c,lie:{x:c.tee.x,y:c.tee.y},prev:{x:c.tee.x,y:c.tee.y},strokes:0,tries:1,fails:0,ph:'intro',t:0,shape:1,lk:'tee',sw:null,disc:null,msg:null,trail:[],held:0};golfHome();G.mode='golf';play('title')}
+function golfReset(){const g=G.golf,c=g.c;g.lie={x:c.tee.x,y:c.tee.y};g.prev={x:c.tee.x,y:c.tee.y};g.strokes=0;g.made=0;g.over=0;g.failed=0;g.heartLost=0;g.disc=null;g.slide=null;g.trail=[];g.pt=null;g.lk='tee';g.towel=0;g.tries++;g.ph='aim';g.t=0;golfHome();golfMsg('TRY '+g.tries+'  -  PAR '+g.h.par,'#ffe060',90)}
 function golfMsg(s,c,t){G.golf.msg={s,c:c||'#ffffff',t:t||90}}
 function golfDist(){const g=G.golf;return Math.hypot(g.c.bk.x-g.lie.x,g.c.bk.y-g.lie.y)}
 function rareGive(k){if(!k||S.items[k])return;S.items[k]=1;const d=TUNE.golf.discs[k];G.banner={s:'RARE DISC: '+d.nm,t:150};G.floats.push({x:P.x+8,y:P.y-16,s:d.nm+' DISC!',t:120,c:d.col});sfx('secret');save()}
 function golfBag(){const b=GDISCS.filter(k=>S.items[k]);return b.length?b:['disc_putt']}
 // a disc's golf flight after Goose-match upgrades (S.upg): Driver +30 ft, Midrange/Crystal half wind
 function discStat(k){const b=TUNE.golf.discs[k],u=S&&S.upg||{};if(!b)return b;const o=Object.assign({},b);if(u.drive&&k==='disc_drive')o.max+=TUNE.rival.driveFt;if(u.wind&&(k==='disc_mid'||k==='disc_crystal'))o.wind*=0.5;return o}
-function gDisc(){const g=G.golf,o=discStat(g.bag[g.di]);if(g.c.rangeK&&g.c.rangeK!==1)o.max=Math.round(o.max*g.c.rangeK);return o}
+function gDisc(){const g=G.golf,o=discStat(g.bag[g.di]),k=(g.c.rangeK||1)*(g.lk==='rough'?TUNE.golf.hole.rough:1);if(k!==1)o.max=Math.round(o.max*k);return o}
 // gusts: the wind rises and falls during a flight (same for the test bot)
 function gustK(c,t){return c.gust?1+c.gust*Math.sin(t*0.09+c.gph):1}
-function golfPick(){const g=G.golf,need=golfDist()-PUTT_FT*0.5,rk=g.c.rangeK||1;let best=g.bag.length-1,bm=1e9;g.bag.forEach((k,i)=>{const m=discStat(k).max*rk;if(m>=need&&m<bm){bm=m;best=i}});if(bm===1e9){let mx=0;g.bag.forEach((k,i)=>{if(discStat(k).max>mx){mx=discStat(k).max;best=i}})}g.di=best}
+function golfPick(){const g=G.golf,need=golfDist()-PUTT_FT*0.5,rk=(g.c.rangeK||1)*(g.lk==='rough'?TUNE.golf.hole.rough:1);let best=g.bag.length-1,bm=1e9;g.bag.forEach((k,i)=>{const m=discStat(k).max*rk;if(m>=need&&m<bm){bm=m;best=i}});if(bm===1e9){let mx=0;g.bag.forEach((k,i)=>{if(discStat(k).max>mx){mx=discStat(k).max;best=i}})}g.di=best}
 function golfHome(){const g=G.golf,c=g.c;if(!g.bag)g.bag=golfBag();golfPick();const GM=gDisc().max;let tx=c.bk.x,ty=c.bk.y;if(c.mid&&g.lie.y>c.mid.y+20&&golfDist()>GM*0.9&&Math.hypot(c.mid.x-g.lie.x,c.mid.y-g.lie.y)>60){tx=c.mid.x;ty=c.mid.y}const d=Math.hypot(tx-g.lie.x,ty-g.lie.y)||1,k=Math.min(1,GM/d);g.mk={x:g.lie.x+(tx-g.lie.x)*k,y:g.lie.y+(ty-g.lie.y)*k};g.pv=null}
 function golfPath(x,y,a,D,cv,wind){const v0=Math.sqrt(2*0.05*Math.max(1,D));let v=v0;const pts=[];while(v>0){const sp=v/v0;a+=cv*0.022*(0.25+(1-sp)*1.2);x+=Math.cos(a)*v+(wind?wind.x:0);y+=Math.sin(a)*v+(wind?wind.y:0);v-=0.05;pts.push(x,y)}return{x,y,pts}}
 function golfAim(){const g=G.golf,gd=gDisc(),cv=SHAPES[g.shape][1]*gd.cv+(gd.turn||0),T=Math.hypot(g.mk.x-g.lie.x,g.mk.y-g.lie.y),base=Math.atan2(g.mk.y-g.lie.y,g.mk.x-g.lie.x);let a=base,D=T;
   for(let i=0;i<5;i++){const e=golfPath(g.lie.x,g.lie.y,a,D,cv),ch=Math.hypot(e.x-g.lie.x,e.y-g.lie.y)||1;a-=Math.atan2(e.y-g.lie.y,e.x-g.lie.x)-base;D*=T/ch}return{a,D,cv}}
 function updGolf(){const g=G.golf;if(!g)return;const c=g.c;g.t++;if(G.shake>0)G.shake--;if(g.msg&&--g.msg.t<=0)g.msg=null;
-  const aimC=g.ph==='aim'||g.ph==='power'||g.ph==='rel';let tz=1,ty=g.lie.y-10;
-  if(g.ph==='intro'){tz=Math.min(1,(PH-10)/c.L);ty=c.L/2}else if(aimC){const span=Math.abs(g.lie.y-g.mk.y)+70,spx=Math.abs(g.lie.x-g.mk.x)+50;tz=clamp(Math.min((PH-68)/span,PW/spx),0.36,1);ty=(g.lie.y+g.mk.y)/2+19/tz}else if(g.ph==='fly'&&g.disc){tz=Math.max(0.6,g.z);ty=g.disc.y}else if(g.ph==='rival'&&g.ra){const q=Math.min(g.ra.pts.length/2-1,Math.floor(g.ra.i));tz=0.7;ty=g.ra.pts[q*2+1]}
+  const aimC=g.ph==='aim'||g.ph==='swing';let tz=1,ty=g.lie.y-10;
+  if(g.ph==='intro'){tz=Math.min(1,(GPH-10)/c.L);ty=c.L/2}else if(aimC){const span=Math.abs(g.lie.y-g.mk.y)+70,spx=Math.abs(g.lie.x-g.mk.x)+50;tz=clamp(Math.min((GPH-68)/span,PW/spx),0.36,1);ty=(g.lie.y+g.mk.y)/2+19/tz}else if(g.ph==='fly'&&g.disc){tz=Math.max(0.6,g.z);ty=g.disc.y}else if(g.ph==='rival'&&g.ra){const q=Math.min(g.ra.pts.length/2-1,Math.floor(g.ra.i));tz=0.7;ty=g.ra.pts[q*2+1]}
   if(g.z===undefined){g.z=tz;g.cy=ty}g.z+=(tz-g.z)*0.1;g.cy+=(ty-g.cy)*(g.ph==='fly'?0.18:0.12);
   for(const p of G.parts){p.x+=p.vx;p.y+=p.vy;p.vy+=p.g;p.t--}G.parts=G.parts.filter(p=>p.t>0);
   switch(g.ph){
   case'intro':if(g.match){if(g.t>150||(g.t>30&&IN.pa)){g.t=0;rivalTurn(()=>{g.ph='aim';golfHome()})}break}if(!g.admin&&!g.tut&&g.t>20&&IN.pb){golfLeave();break}if(g.t>150||(g.t>30&&IN.pa)){g.ph=golfDist()<=PUTT_FT?'aim':'aim';g.t=0}break;
   case'aim':{lennyWind();if(IN.x||IN.y){g.held++;const sp=0.9+Math.min(2.6,g.held*0.06);let nx=clamp(g.mk.x+IN.x*sp,6,250),ny=clamp(g.mk.y+IN.y*sp,6,c.L-6);const dx=nx-g.lie.x,dy=ny-g.lie.y,dd=Math.hypot(dx,dy);const GM=gDisc().max;if(dd>GM){nx=g.lie.x+dx/dd*GM;ny=g.lie.y+dy/dd*GM}g.mk.x=nx;g.mk.y=ny;g.pv=null}else g.held=0;
     if(IN.pb){g.shape=(g.shape+1)%3;g.pv=null;sfx('text')}
-    if((IN.pl||IN.pr)&&g.bag.length>1){g.di=(g.di+(IN.pr?1:g.bag.length-1))%g.bag.length;const GM=gDisc().max,dx=g.mk.x-g.lie.x,dy=g.mk.y-g.lie.y,dd=Math.hypot(dx,dy);if(dd>GM){g.mk.x=g.lie.x+dx/dd*GM;g.mk.y=g.lie.y+dy/dd*GM}g.pv=null;sfx('sel')}if(IN.pa&&Math.hypot(g.mk.x-g.lie.x,g.mk.y-g.lie.y)>4){g.ph='plant';g.ft=0;g.offBal=0;sfx('sel')}break}
-  case'plant':{const F=TUNE.golf.foot;g.ft+=F.speed*(1+(g.h.n||0)*F.speedPerHole);const z=footZone();if(IN.pb){g.ph='aim';break}
-    if(IN.pa||g.ft>=F.over){if(g.ft>=1)footFault();else if(g.ft<1-z){g.offBal=1;golfMsg('OFF BALANCE','#ffb060',40)}else golfMsg('GOOD STANCE','#7fffd4',30);g.ph='power';g.pw=0;g.pd=1;sfx('sel')}break}
-  case'power':g.pw+=g.pd*TUNE.golf.powerSpeed;if(g.pw>=1.2){g.pw=1.2;g.pd=-1}if(g.pw<=0){g.pw=0;g.pd=1}if(IN.pb){g.ph='aim';break}if(IN.pa){g.ph='rel';g.rel=-1;g.rd=1;sfx('sel')}break;
-  case'rel':g.rel+=g.rd*TUNE.golf.releaseSpeed;if(g.rel>=1){g.rel=1;g.rd=-1}if(g.rel<=-1){g.rel=-1;g.rd=1}if(IN.pb){g.ph='aim';break}if(IN.pa)golfThrow();break;
+    if((IN.pl||IN.pr)&&g.bag.length>1){g.di=(g.di+(IN.pr?1:g.bag.length-1))%g.bag.length;const GM=gDisc().max,dx=g.mk.x-g.lie.x,dy=g.mk.y-g.lie.y,dd=Math.hypot(dx,dy);if(dd>GM){g.mk.x=g.lie.x+dx/dd*GM;g.mk.y=g.lie.y+dy/dd*GM}g.pv=null;sfx('sel')}if(IN.pa&&Math.hypot(g.mk.x-g.lie.x,g.mk.y-g.lie.y)>4){g.ph='swing';g.sw={st:'up',n:0,p:0,t:0};sfx('sel')}break}
+  case'swing':{const W=TUNE.golf.swing,sw=g.sw,spd=W.speed+(g.h.n||0)*W.perHole;sw.t++;
+    if(sw.st==='up'){if(IN.pb){g.ph='aim';break}sw.n+=spd;if(IN.pa&&sw.t>4){sw.p=sw.n;sw.st='back';sfx('sel')}else if(sw.n>=W.max){sw.n=sw.p=W.max;sw.st='back';sfx('tink')}}
+    else{sw.n-=spd*W.back;if(IN.pa){golfThrow();break}if(sw.n<=W.shankAt){sw.n=W.shankAt;golfThrow(1)}}break}
   case'fly':golfFly();break;
-  case'land':if(--g.lt<=0)golfAfter();break;
+  case'land':if(g.slide)g.slide.t++;if(--g.lt<=0)golfAfter();break;
   case'rival':updRival();break;
   case'mres':if(g.t>50&&IN.pa)matchEnd(g.match.res!=='win');else if(g.t>50&&(IN.pb||IN.pst)&&g.match.res!=='win'&&g.match.idx!==3){g.match.res='later';matchEnd(false)}break;
   case'putt':updPutt();break;
   case'retry':if(g.t>50&&IN.pa){golfReset();break}if(g.t>50&&(IN.pb||IN.pst)){if(g.tut){golfFinish();break}if(!g.admin){golfLeave();break}G.golf=null;G.mode='play';G.parts=[];areaMusic()}break;
-  case'done':if(g.t>100&&(IN.pa||g.t>260))golfFinish();break}}
-// stance: a foot slides toward the lie; plant it in the green just behind the line. Early = off balance (weaker); past the line = foot fault, +1
-function footZone(){const F=TUNE.golf.foot,n=G.golf.h.n||0;return Math.max(F.zoneMin,F.zone-n*F.shrink)}
+  case'done':if(g.t>100&&(IN.pa||g.t>260)){if(g.over)golfFail(SCORENM[String(g.strokes-g.c.par)]||'OVER PAR');else golfFinish()}break}}
+// foot fault: the swing went past the line on the meter (the run-up crossed the lie), +1
 function footFault(){const g=G.golf;if(g.tut){golfMsg('FOOT FAULT! NO PENALTY YET','#ff8070',70);return}if(S.upg&&S.upg.towel&&S.lenny&&!g.match&&!g.towel){g.towel=1;golfMsg('TOWEL! LENNY WIPES IT AWAY','#7fffd4',80);sfx('sel');return}g.strokes++;g.faults=(g.faults||0)+1;golfMsg(g.match?rivalNm()+': FOOT FAULT! +1':'FOOT FAULT! +1','#ff6050',70);sfx('tink')}
-function golfThrow(){const g=G.golf,s=golfAim(),clean=Math.abs(g.rel)<0.12;
-  const a=s.a+g.rel*TUNE.golf.releaseAim,cv=s.cv+g.rel*TUNE.golf.releaseCurve,D=s.D*g.pw*(g.offBal?TUNE.golf.foot.offBalance:1),v0=Math.sqrt(2*0.05*Math.max(1,D));
-  g.disc={x:g.lie.x,y:g.lie.y,a,v:v0,v0,cv,t:0,T:v0/0.05,zm:Math.min(18,6+12*D/GOLF_MAX),z:0,hitB:0,gd:gDisc()};g.ph='fly';g.trail=[];sfx('chak');
-  golfMsg(clean?'CLEAN RELEASE!':g.rel<0?'PULLED LEFT':'PUSHED RIGHT',clean?'#7fffd4':'#ffb060',50);
+function golfThrow(shank){const g=G.golf,W=TUNE.golf.swing,sw=g.sw,s=golfAim(),p=sw.p;let rel=0,msg,col='#7fffd4';
+  if(shank){rel=1;msg='SHANKED! PUSHED RIGHT';col='#ff6050'}else if(Math.abs(sw.n)<=W.clean*(p>W.rip?0.5:1)){msg=p>W.rip?'RIPPED IT CLEAN!':'CLEAN RELEASE!'}else{rel=clamp(-sw.n/W.full,-1,1);msg=sw.n>0?'EARLY: PULLED LEFT':'LATE: PUSHED RIGHT';col='#ffb060'}
+  const pw=(p<=W.rip?p:W.rip+(Math.min(p,W.line)-W.rip)*W.ripGain)*(shank?W.shankPow:1),a=s.a+rel*TUNE.golf.releaseAim,cv=s.cv+rel*TUNE.golf.releaseCurve;
+  g.disc=flyNew(g.c,g.lie,a,s.D*pw,cv,gDisc());g.ph='fly';g.trail=[];g.slide=null;sfx('chak');golfMsg(msg,col,50);if(p>=W.line)footFault();
   P.dir=Math.abs(Math.cos(a))>Math.abs(Math.sin(a))?(Math.cos(a)>0?1:3):(Math.sin(a)>0?2:0)}
-function golfFly(){const g=G.golf,c=g.c,d=g.disc;const sp=d.v/d.v0;d.a+=d.cv*0.022*(0.25+(1-sp)*1.2);const wk=(d.gd?d.gd.wind:1)*gustK(c,d.t);d.x+=Math.cos(d.a)*d.v+c.wind.x*wk;d.y+=Math.sin(d.a)*d.v+c.wind.y*wk;d.v-=0.05;d.t++;d.z=d.zm*Math.sin(Math.PI*Math.min(1,d.t/d.T));
-  if(d.t%3===0)g.trail.push({x:d.x,y:d.y-d.z,t:30});for(const q of g.trail)q.t--;g.trail=g.trail.filter(q=>q.t>0);
-  const bd=Math.hypot(d.x-c.bk.x,d.y-c.bk.y);
-  if(bd<7&&d.z<10){if(sp<0.85){golfEnd('in');return}if(!d.hitB){d.hitB=1;d.v*=0.3;d.a+=Math.PI*(0.7+R()*0.6);sfx('chains');golfMsg('CHAINS... SPIT OUT!','#ffe060',60)}}
-  for(const t of c.trees)if(d.z<13&&Math.hypot(d.x-t.x,d.y-t.y)<t.r+2){if(d.gd&&d.gd.pass&&(!d.passT||d.t<d.passT)){if(!d.passT){d.passT=d.t+14;golfMsg('THROUGH THE ROOTS!','#7fe060',50)}continue}if(d.gd&&d.gd.ric&&!d.ric){d.ric=1;const nx=d.x-t.x,ny=d.y-t.y,ta=Math.atan2(ny,nx);d.a=2*ta-d.a+Math.PI;d.v*=0.6;d.x=t.x+Math.cos(ta)*(t.r+3);d.y=t.y+Math.sin(ta)*(t.r+3);sfx('tink');golfMsg('CRYSTAL GLANCE!','#a0f0ff',50);break}d.x-=Math.cos(d.a)*4;d.y-=Math.sin(d.a)*4;sfx('tink');golfMsg('TREE!','#a0e060',50);for(let i=0;i<8;i++)part(t.x,t.y-6,pick(['#2f6a2a','#5aa84a']),(R()-0.5)*2,-R()*1.5,24,2,0.08);golfEnd('stop');return}
-  if(d.x<4||d.x>252||d.y<4||d.y>c.L-4){golfEnd('ob');return}
-  if(d.v<=0)golfEnd('stop')}
-function golfIn(){const g=G.golf,c=g.c;g.made=1;sfx('chains');jingle('get',null);G.shake=6;for(let i=0;i<30;i++)part(c.bk.x,c.bk.y-6,pick(['#ffe060','#ffffff','#7fffd4']),(R()-0.5)*4,(R()-0.5)*4-1,40,2,0.04);g.ph='done';g.t=0;if(g.match){g.ph='land';g.lt=40}}
-function golfEnd(how){const g=G.golf,c=g.c,d=g.disc;g.strokes++;
-  if(how==='in'){golfIn();return}
-  const inW=(x,y)=>c.water.some(w=>x>=w.x&&x<=w.x+w.w&&y>=w.y&&y<=w.y+w.h);let wet=inW(d.x,d.y);
-  if(wet&&how!=='ob'&&d.gd&&d.gd.skip){const nx=d.x+Math.cos(d.a)*34,ny=d.y+Math.sin(d.a)*34;if(!inW(nx,ny)&&nx>6&&nx<250&&ny>6&&ny<c.L-6){d.x=nx;d.y=ny;wet=false;golfMsg('SKIP!','#60c0ff',50);for(let i=0;i<8;i++)part(nx,ny,'#a0d0ff',(R()-0.5)*2,-R()*2,20,2,0.1)}}
-  if(how==='ob'||wet){g.strokes++;golfMsg(wet?(g.tut?'SPLASH!':holeCourse(g.h).msg)+' +1':'OUT OF BOUNDS! +1','#80c0ff',90);sfx(wet?'land':'tink');if(wet)for(let i=0;i<10;i++)part(d.x,d.y,'#a0d0ff',(R()-0.5)*2,-R()*2,20,2,0.1);g.lie={x:g.prev.x,y:g.prev.y}}
-  else golfLie(d.x,d.y);
+function flyNew(c,lie,a,D,cv,gd){const v0=Math.sqrt(2*0.05*Math.max(1,D));return{x:lie.x,y:lie.y,a,v:v0,v0,cv,t:0,T:v0/0.05,zm:Math.min(18,6+12*D/GOLF_MAX),z:0,hitB:0,gd,D,sy:lie.y,last:{x:lie.x,y:lie.y},mando:0}}
+// one frame of flight: null while flying, else 'in', 'tree', 'edge' or 'stop'. fx (the game's) shows what happened; bots pass none.
+function flyStep(c,d,fx){const sp=d.v/d.v0;d.a+=d.cv*0.022*(0.25+(1-sp)*1.2);const wk=(d.gd?d.gd.wind:1)*gustK(c,d.t),x0=d.x,y0=d.y;d.x+=Math.cos(d.a)*d.v+c.wind.x*wk;d.y+=Math.sin(d.a)*d.v+c.wind.y*wk;d.v-=0.05;d.t++;d.z=d.zm*Math.sin(Math.PI*Math.min(1,d.t/d.T));
+  const m=c.mando;if(m&&d.sy>m.y+8&&y0>m.y&&d.y<=m.y){const cx=x0+(d.x-x0)*(y0-m.y)/((y0-d.y)||1);if(m.side*(cx-m.x)<0)d.mando=1}
+  if(!golfWet(c,d.x,d.y)&&!golfOB(c,d.x,d.y))d.last={x:d.x,y:d.y};
+  if(Math.hypot(d.x-c.bk.x,d.y-c.bk.y)<7&&d.z<10){if(sp<0.85)return'in';if(!d.hitB){d.hitB=1;d.v*=0.3;d.a+=Math.PI*(0.7+(fx?R():0.5)*0.6);if(fx)fx('spit')}}
+  for(const t of c.trees)if(d.z<(t.h||13)&&Math.hypot(d.x-t.x,d.y-t.y)<t.r+2){if(d.gd&&d.gd.pass&&(!d.passT||d.t<d.passT)){if(!d.passT){d.passT=d.t+14;if(fx)fx('roots')}continue}
+    if(d.gd&&d.gd.ric&&!d.ric){d.ric=1;const ta=Math.atan2(d.y-t.y,d.x-t.x);d.a=2*ta-d.a+Math.PI;d.v*=0.6;d.x=t.x+Math.cos(ta)*(t.r+3);d.y=t.y+Math.sin(ta)*(t.r+3);if(fx)fx('glance');break}
+    d.x-=Math.cos(d.a)*4;d.y-=Math.sin(d.a)*4;if(fx)fx('tree',t);return'tree'}
+  if(d.x<4||d.x>252||d.y<4||d.y>c.L-4)return'edge';return d.v<=0?'stop':null}
+// where a throw ends up: it skids on after landing (more on the fairway and for an anhyzer), then the rules:
+// in the water or out of bounds = +1 and drop where it last flew over good ground; wrong side of a mando = +1 and throw again
+function golfLand(c,d,how){if(d.mando&&how!=='in')return{kind:'mando'};if(how==='in')return{kind:'in'};if(how==='edge')return{kind:'ob',x:(d.last||d).x,y:(d.last||d).y};
+  let x=d.x,y=d.y,kind='lie';
+  if(how==='stop'&&d.D&&!golfWet(c,x,y)&&!golfOB(c,x,y)){const K=TUNE.golf.skid,lk=golfLieAt(c,x,y),sh=d.cv<-0.2?K.hyzer:d.cv>0.2?K.anhyzer:1;let n=Math.round(d.D*(K[lk]||K.fair)*sh);const ux=Math.cos(d.a||0),uy=Math.sin(d.a||0);
+    while(n-->0){const nx=x+ux,ny=y+uy;if(c.trees.some(t=>Math.hypot(nx-t.x,ny-t.y)<t.r+2)||Math.hypot(nx-c.bk.x,ny-c.bk.y)<4)break;x=nx;y=ny;if(golfWet(c,x,y)||golfOB(c,x,y))break;d.last={x,y}}}
+  if(golfWet(c,x,y)){if(d.gd&&d.gd.skip&&!d.skipped){const a=d.a||-Math.PI/2,nx=x+Math.cos(a)*34,ny=y+Math.sin(a)*34;if(!golfWet(c,nx,ny)&&!golfOB(c,nx,ny)){d.skipped=1;return{kind:'lie',x:nx,y:ny,skip:1}}}return{kind:'wet',x:d.last?d.last.x:x,y:d.last?d.last.y:y}}
+  if(golfOB(c,x,y))return{kind:'ob',x:d.last?d.last.x:x,y:d.last?d.last.y:y};return{kind,x,y}}
+// a whole throw at once, for Goose and the test bots (no messages, the spit-out goes straight back)
+function golfSim(c,lie,a,D,cv,gd,keep){const d=flyNew(c,lie,a,D,cv,gd),pts=keep?[]:null;let how=null,k=0;while(!how&&k++<3000){how=flyStep(c,d,null);if(pts)pts.push(d.x,d.y)}const res=golfLand(c,d,how||'stop');res.pts=pts;res.how=how;if(res.kind==='lie'||res.kind==='wet'||res.kind==='ob'){const f=lieFix(c,res.x,res.y);res.x=f.x;res.y=f.y}return res}
+function golfFly(){const g=G.golf,d=g.disc,how=flyStep(g.c,d,golfFx);if(d.t%3===0)g.trail.push({x:d.x,y:d.y-d.z,t:30});for(const q of g.trail)q.t--;g.trail=g.trail.filter(q=>q.t>0);if(how)golfEnd(how)}
+function golfFx(k,t){if(k==='spit'){sfx('chains');golfMsg('CHAINS... SPIT OUT!','#ffe060',60)}else if(k==='roots')golfMsg('THROUGH THE ROOTS!','#7fe060',50);else if(k==='glance'){sfx('tink');golfMsg('CRYSTAL GLANCE!','#a0f0ff',50)}else if(k==='tree'){sfx('tink');golfMsg('TREE!','#a0e060',50);for(let i=0;i<8;i++)part(t.x,t.y-6,pick(['#2f6a2a','#5aa84a']),(R()-0.5)*2,-R()*1.5,24,2,0.08)}}
+function golfIn(){const g=G.golf,c=g.c;g.made=1;g.over=!g.daily&&!g.match&&g.strokes>c.par;sfx('chains');jingle('get',null);G.shake=6;for(let i=0;i<30;i++)part(c.bk.x,c.bk.y-6,pick(['#ffe060','#ffffff','#7fffd4']),(R()-0.5)*4,(R()-0.5)*4-1,40,2,0.04);g.ph='done';g.t=0;if(g.match){g.ph='land';g.lt=40}}
+function golfEnd(how){const g=G.golf,c=g.c,d=g.disc,res=golfLand(c,d,how);g.strokes++;
+  if(res.kind==='in'){golfIn();return}
+  if(res.kind==='mando'){g.strokes++;golfMsg('MISSED THE MANDO! +1, THROW AGAIN','#ff8070',100);sfx('tink');g.lie={x:g.prev.x,y:g.prev.y};g.lk=golfLieAt(c,g.lie.x,g.lie.y)}
+  else if(res.kind==='wet'||res.kind==='ob'){const wet=res.kind==='wet';g.strokes++;golfMsg(wet?(g.tut?'SPLASH!':holeCourse(g.h).msg)+' +1, DROP':'OUT OF BOUNDS! +1, DROP','#80c0ff',90);sfx(wet?'land':'tink');if(wet)for(let i=0;i<10;i++)part(d.x,d.y,'#a0d0ff',(R()-0.5)*2,-R()*2,20,2,0.1);golfLie(res.x,res.y,1)}
+  else{if(res.skip){golfMsg('SKIP!','#60c0ff',50);for(let i=0;i<8;i++)part(res.x,res.y,'#a0d0ff',(R()-0.5)*2,-R()*2,20,2,0.1)}if(Math.hypot(res.x-d.x,res.y-d.y)>2)g.slide={x0:d.x,y0:d.y,x1:res.x,y1:res.y,t:0};golfLie(res.x,res.y)}
   g.ph='land';g.lt=50}
-function golfLie(x,y){const g=G.golf,c=g.c;for(const t of c.trees){const q=Math.hypot(x-t.x,y-t.y);if(q<t.r+4){x=t.x+(x-t.x)/(q||1)*(t.r+5);y=t.y+(y-t.y)/(q||1)*(t.r+5)}}
-  for(const w of c.water)if(x>=w.x&&x<=w.x+w.w&&y>=w.y&&y<=w.y+w.h){y=y<w.y+w.h/2?w.y-3:w.y+w.h+3}
-  g.lie={x:clamp(x,8,248),y:clamp(y,8,c.L-8)};g.prev={x:g.lie.x,y:g.lie.y};const left=Math.round(golfDist());if(!g.msg||g.msg.t<20)golfMsg(left<=PUTT_FT?left+' FT - PUTT!':left+' FT TO GO','#ffffff',70)}
+function golfLie(x,y,drop){const g=G.golf,c=g.c,f=lieFix(c,x,y);g.lie=f;g.prev={x:f.x,y:f.y};g.lk=golfLieAt(c,f.x,f.y);const left=Math.round(golfDist());if(!g.msg||g.msg.t<20)golfMsg(left<=PUTT_FT?left+' FT - PUTT!':(g.lk==='rough'?'ROUGH: ':'')+left+' FT TO GO',g.lk==='rough'?'#d0c080':'#ffffff',70)}
 function golfHeartsLeft(g){return g.admin||g.tut||g.replay?0:TUNE.golf.heartsPerHole-((S.golfLost||{})[g.h.n]||0)}
 // Walk away from a hole challenge: back to the surface; the keeper stays down and the basket waits in its chamber.
 function golfLeave(){const g=G.golf;if(g.replay){replayEnd();return}G.golf=null;G.mode='play';G.parts=[];S.hp=Math.max(S.hp,2);save();play(null);say('You walk away from hole '+g.h.n+' for now. The keeper stays down; the ghostly basket will wait in its chamber.',()=>exitDungeon())}
-function golfAfter(){const g=G.golf;if(g.match){matchNext();return}if(g.strokes>=g.c.par){g.fails++;g.failed=1;g.ph='retry';g.t=0;sfx('hurt');
-    if(!g.tut&&g.fails%TUNE.golf.failsPerHeart===0&&golfHeartsLeft(g)>0){const took=S.maxHp>6;S.maxHp=Math.max(6,S.maxHp-2);S.hp=Math.min(Math.max(S.hp,2),S.maxHp);g.heartLost=took?1:2;if(took){S.golfLost=S.golfLost||{};S.golfLost[g.h.n]=(S.golfLost[g.h.n]||0)+1}save()}return}
-  g.disc=null;if(golfDist()<=PUTT_FT)startPutt();else{g.ph='aim';golfHome()}}
+function golfAfter(){const g=G.golf;if(g.match){matchNext();return}if(g.strokes>=g.c.par+TUNE.golf.pickUp){golfFail('PICKED UP');return}
+  g.disc=null;g.slide=null;if(golfDist()<=PUTT_FT)startPutt();else{g.ph='aim';golfHome()}}
+// a try that ends over par: replay from the tee; every third one costs a heart container (once per hole, never in practice or replays)
+function golfFail(why){const g=G.golf;g.fails++;g.failed=1;g.why=why;g.ph='retry';g.t=0;sfx('hurt');
+  if(!g.tut&&!g.replay&&g.fails%TUNE.golf.failsPerHeart===0&&golfHeartsLeft(g)>0){const took=S.maxHp>6;S.maxHp=Math.max(6,S.maxHp-2);S.hp=Math.min(Math.max(S.hp,2),S.maxHp);g.heartLost=took?1:2;if(took){S.golfLost=S.golfLost||{};S.golfLost[g.h.n]=(S.golfLost[g.h.n]||0)+1}save()}}
 // ---- putting mini-game ----
-function startPutt(){const g=G.golf,d=Math.max(1,golfDist()),hw=Math.max(TUNE.golf.puttZoneMin,TUNE.golf.puttZone-TUNE.golf.puttZonePerFt*d)*(S.upg&&S.upg.putt?TUNE.rival.puttWide:1);g.pt={d,ph:'x',x:-1,xd:1,y:-1,yd:1,ox:clamp((R()-0.5)*0.6+g.c.wind.x*1.5,-0.55,0.55),oy:clamp((R()-0.5)*0.4,-0.3,0.3),hw,hh:hw*1.3,v:TUNE.golf.puttSpeed+TUNE.golf.puttSpeedPerFt*d,t:0};g.ph='putt';sfx('sel')}
-function updPutt(){const g=G.golf,p=g.pt;p.t++;
-  if(p.ph==='x'){p.x+=p.xd*p.v;if(p.x>=1){p.x=1;p.xd=-1}if(p.x<=-1){p.x=-1;p.xd=1}if(IN.pa&&p.t>10){p.ph='y';p.t=0;sfx('sel')}}
-  else if(p.ph==='y'){p.y+=p.yd*p.v*1.15;if(p.y>=1){p.y=1;p.yd=-1}if(p.y<=-1){p.y=-1;p.yd=1}if(IN.pa&&p.t>6){p.ph='fly';p.t=0;sfx('chak')}}
-  else if(p.ph==='fly'){if(p.t>=36){const inX=Math.abs(p.x-p.ox)<=p.hw,inY=Math.abs(p.y-p.oy)<=p.hh;g.strokes++;
-      if(inX&&inY){p.ph='in';p.t=0;golfIn();if(!g.match)g.ph='done';else g.pt=null;return}
-      const u=(()=>{const dx=g.lie.x-g.c.bk.x,dy=g.lie.y-g.c.bk.y,l=Math.hypot(dx,dy)||1;return{x:dx/l,y:dy/l}})(),side={x:-u.y,y:u.x},ex=p.x-p.ox,ey=p.y-p.oy;let along,lat=inX?0:Math.sign(ex)*(3+Math.abs(ex)*14);
-      if(!inY&&ey>0){along=Math.max(2,p.d*0.3);p.res='SHORT! HITS THE CAGE'}else if(!inY){along=-(4+(Math.abs(ey)-p.hh)*30);p.res='HIGH! OVER THE TOP'}else{along=-(3+Math.random()*5);p.res=ex<0?'MISSED LEFT':'MISSED RIGHT'}
-      golfLie(g.c.bk.x+u.x*along+side.x*lat,g.c.bk.y+u.y*along+side.y*lat);g.msg=null;p.ph='miss';p.t=0;sfx('tink')}}
+function startPutt(){const g=G.golf,c=g.c,T=TUNE.golf.putt,d=Math.max(1,golfDist()),ux=(c.bk.x-g.lie.x)/d,uy=(c.bk.y-g.lie.y)/d,rx=-uy,ry=ux,gr=c.gr||{a:0,s:0};
+  // the basket is uphill when you stand on the downhill side of the green's tilt
+  const elev=clamp(-(ux*Math.cos(gr.a)+uy*Math.sin(gr.a))*gr.s*d*0.15,-T.elevMax,T.elevMax),drift=(c.wind.x*rx+c.wind.y*ry)*gustK(c,G.t)*T.windK*d,E=d+Math.max(0,elev)*T.elevK+Math.min(0,elev)*T.elevK*0.6,k=Math.min(1,d/PUTT_FT);
+  g.pt={d,elev,drift,E,ideal:-drift,aim:0,ph:d<=T.tapIn?'tap':'aim',pw:0,max:Math.max(15,Math.ceil((E+10)/5)*5),tol:(T.tol[0]+(T.tol[1]-T.tol[0])*k)*(S.upg&&S.upg.putt?TUNE.rival.puttWide:1),lw:T.longWin[0]+(T.longWin[1]-T.longWin[0])*k,u:{x:ux,y:uy},r:{x:rx,y:ry},t:0};g.ph='putt';sfx('sel');lennyPutt()}
+function updPutt(){const g=G.golf,c=g.c,p=g.pt,T=TUNE.golf.putt;p.t++;
+  if(p.ph==='tap'){if(IN.pa&&p.t>8){p.res='TAP IN';p.made=1;p.ph='fly';p.t=0;sfx('chak')}}
+  else if(p.ph==='aim'){if(IN.x)p.aim=clamp(p.aim+IN.x*T.aimStep,-T.aimMax,T.aimMax);if(IN.pa&&p.t>8){p.ph='pow';p.pw=0;p.t=0;sfx('sel')}}
+  else if(p.ph==='pow'){p.pw+=p.max/T.frames;if(IN.pa&&p.t>3||p.pw>=p.max){p.pw=Math.min(p.pw,p.max);puttResolve();p.ph='fly';p.t=0;sfx('chak')}}
+  else if(p.ph==='fly'){if(p.t>=32){g.strokes++;if(p.made){p.ph='in';p.t=0;golfIn();if(!g.match)g.ph='done';else g.pt=null;return}
+      if(p.wet){g.strokes++;golfMsg((g.tut?'SPLASH!':holeCourse(g.h).msg)+' +1','#80c0ff',90);sfx('land')}else{golfLie(p.land.x,p.land.y);g.msg=null}p.ph='miss';p.t=0;sfx('tink')}}
   else if(p.ph==='miss'){if(p.t>70){g.pt=null;golfAfter()}}}
-function drawPutt(){const g=G.golf,p=g.pt,bx=128+p.ox*88,by=78+p.oy*52,zw=p.hw*88,zh=p.hh*52;
-  for(let y=0;y<PH;y+=4)px(ctx,y<110?(y<50?'#3a5a8a':'#4a70a0'):'#3e7230',0,y,PW,4);px(ctx,'#2f5a28',0,110,PW,2);
-  px(ctx,'rgba(0,0,0,0.25)',bx-zw-4,150,zw*2+8,4);px(ctx,'#5a5a6a',bx-2,by+zh+10,4,150-by-zh-10);
-  px(ctx,'#1a1020',bx-zw-3,by-zh-10,zw*2+6,8);px(ctx,'#ffd040',bx-zw-2,by-zh-9,zw*2+4,6);px(ctx,'#fff0a0',bx-zw-2,by-zh-9,zw*2+4,1);
-  for(let i=0;i<=Math.max(4,Math.round(zw/3));i++){const cx=Math.round(bx-zw+i*(zw*2)/Math.max(4,Math.round(zw/3)));for(let y=by-zh-2;y<by+zh;y+=3)px(ctx,(i+((y>>2)&1))%2?'#c0c8d8':'#8890a0',cx,y,1,2)}
-  ctx.strokeStyle='rgba(127,255,212,0.5)';ctx.lineWidth=1;ctx.strokeRect(Math.round(bx-zw)+0.5,Math.round(by-zh)+0.5,Math.round(zw*2),Math.round(zh*2));
-  px(ctx,'#1a1020',bx-zw-6,by+zh,zw*2+12,12);px(ctx,'#8a92a6',bx-zw-5,by+zh+1,zw*2+10,10);for(let x=bx-zw-4;x<bx+zw+5;x+=4)px(ctx,'#5a6276',x,by+zh+2,1,8);px(ctx,'#b0b8c8',bx-zw-5,by+zh+1,zw*2+10,1);
-  const mx=v=>Math.round(128+v*88),my=v=>Math.round(78+v*52);
-  px(ctx,'#000',38,PH-18,182,9);px(ctx,'#3a3048',39,PH-17,180,7);px(ctx,'#2a7a5a',mx(p.ox-p.hw),PH-17,Math.max(2,Math.round(p.hw*176)),7);px(ctx,'#ffffff',mx(p.x)-1,PH-20,3,13);
-  px(ctx,'#000',232,24,9,110);px(ctx,'#3a3048',233,25,7,108);px(ctx,'#2a7a5a',233,my(p.oy-p.hh),7,Math.max(2,Math.round(p.hh*104)));if(p.ph!=='x')px(ctx,'#ffffff',229,my(p.y)-1,13,3);
-  if(p.ph!=='x'){px(ctx,'rgba(255,255,255,0.35)',mx(p.x),20,1,130)}
-  if(p.ph==='fly'||p.ph==='miss'||p.ph==='in'){const k=Math.min(1,p.t/36),x=Math.round(128+(mx(p.x)-128)*k),y=Math.round(PH+(my(p.y)-PH)*k),s=Math.max(3,Math.round(14-10*k));px(ctx,'#1a1020',x-s,y-Math.ceil(s/2),s*2,s);px(ctx,'#ff5a3a',x-s+1,y-Math.ceil(s/2)+1,s*2-2,s-2)}
-  if(p.ph==='y'||p.ph==='fly'||p.ph==='miss'){const x=mx(p.x),y=my(p.y);if(p.ph!=='y'){px(ctx,'#ff7a2f',x-4,y,9,1);px(ctx,'#ff7a2f',x,y-4,1,9)}}
-  px(ctx,'rgba(0,0,0,0.72)',0,0,PW,13);txt('PUTT  '+Math.round(p.d)+' FT',4,3,'#ffe060');txt('THROW '+(g.strokes+1)+' / PAR '+g.h.par,250,3,'#ffffff','right');
-  const hint=p.ph==='x'?'A: LOCK LEFT/RIGHT':p.ph==='y'?'A: LOCK UP/DOWN':'';if(hint)txt(hint,128,PH-30,'#ffffff','center');if(p.ph==='miss')txt(p.res,128,PH-30,'#ffb060','center')}
+// where the putt goes: off by the aim plus the wind's drift, long or short against what the slope asks; a miss rolls downhill
+function puttResolve(){const g=G.golf,c=g.c,p=g.pt,T=TUNE.golf.putt,lat=p.aim+p.drift,err=p.pw-p.E;
+  if(Math.abs(lat)<=p.tol&&err>=-T.short&&err<=p.lw){if(err>p.lw*T.spitAt&&R()<T.spit){p.res='CHAINS... SPIT OUT!';p.spit=1}else{p.res=err>p.lw*0.5?'SLAMMED THE CHAINS!':Math.abs(lat)<p.tol*0.35?'DEAD CENTRE!':'IN THE CHAINS!';p.made=1;return}}
+  else p.res=err<-T.short?'SHORT!':err>p.lw?'TOO HARD, FLIES PAST':lat<0?'MISSED LEFT':'MISSED RIGHT';
+  const gr=c.gr||{a:0,s:0},fly=p.pw-Math.max(0,p.elev)*T.elevK;let along=p.spit?p.d-3:fly,side=p.spit?(R()<0.5?-1:1)*(2+R()*3):lat*Math.min(1,fly/p.d);
+  let x=g.lie.x+p.u.x*along+p.r.x*side,y=g.lie.y+p.u.y*along+p.r.y*side;const roll=(err>p.lw||p.spit?T.roll[0]+gr.s*T.roll[1]*Math.min(2,1+Math.max(0,err-p.lw)/10):gr.s*3);
+  if(Math.hypot(x-c.bk.x,y-c.bk.y)<3){x+=p.u.x*3;y+=p.u.y*3}x+=Math.cos(gr.a)*roll;y+=Math.sin(gr.a)*roll;if(roll>4)p.res+=' ROLLS AWAY';
+  if(golfWet(c,x,y)||golfOB(c,x,y))p.wet=1;else p.land={x,y}}
+// Lenny reads the putt when he's with you: how far to aim off for the wind, and the slope
+function lennyPutt(){const g=G.golf,p=g.pt;if(!p||!S.lenny||S.lennyOff||g.tut||p.ph==='tap')return;const off=Math.round(-p.drift*2)/2,el=Math.round(p.elev);golfMsg('LENNY: '+(Math.abs(off)<0.5?'NO WIND, AIM DEAD ON':'AIM '+Math.abs(off)+' FT '+(off<0?'LEFT':'RIGHT'))+(el?(el>0?', UPHILL':', DOWNHILL'):''),'#a0d0ff',120)}
+function drawPutt(){const g=G.golf,c=g.c,p=g.pt,T=TUNE.golf.putt,th=g.tut?COURSES.meadow:holeCourse(g.h),gr=c.gr||{a:0,s:0};
+  // the green close up: the basket at the top, Wren at the bottom, feet to pixels by k; the tilt as arrows pointing downhill
+  const bx=128,by=46,k=clamp((GPH-by-52)/Math.max(p.d,6),1.4,8),ly=Math.round(by+p.d*k),sx=v=>Math.round(bx+v*k);
+  px(ctx,th.rough,0,0,PW,GPH);ctx.fillStyle=th.green;ctx.beginPath();ctx.ellipse(bx,(by+ly)/2+4,Math.min(124,p.d*k*0.7+60),(ly-by)/2+30,0,0,6.29);ctx.fill();
+  // the tilt is drawn in the putter's frame: downhill across (rx) and along (u) the line
+  const dax=Math.cos(gr.a)*p.r.x+Math.sin(gr.a)*p.r.y,day=-(Math.cos(gr.a)*p.u.x+Math.sin(gr.a)*p.u.y),al=2+Math.round(gr.s*5),ph=(G.t>>3)%6;
+  for(let yy=26;yy<GPH-34;yy+=22)for(let xx=18;xx<PW;xx+=26){const ox=xx+((yy/22)%2)*13,x0=ox+Math.round(dax*ph*0.6),y0=yy+Math.round(day*ph*0.6);px(ctx,'rgba(0,0,0,0.16)',x0,y0,1,1);for(let i=1;i<=al;i++)px(ctx,'rgba(0,0,0,0.16)',Math.round(x0+dax*i),Math.round(y0+day*i),1,1)}
+  if(c.water.some(w=>w.ring)){ctx.strokeStyle=(HZC[th.hz]||HZC.water)[1];ctx.lineWidth=6;ctx.beginPath();ctx.ellipse(bx,(by+ly)/2+4,Math.min(124,p.d*k*0.7+60)+3,(ly-by)/2+33,0,0,6.29);ctx.stroke()}
+  drawBasket({x:bx-8,y:by-5,cx:bx,cy:by,made:p.ph==='in'});
+  const tx=sx(p.aim);if(p.ph==='aim'||p.ph==='pow'){for(let i=0;i<24;i++){const f=i/24,x=Math.round(bx+(tx-bx)*f),y=Math.round(ly-8+(by-ly+8)*f);if(i%2===0)px(ctx,'rgba(255,255,255,0.7)',x,y,1,1)}px(ctx,'#ff7a2f',tx-3,by,7,1);px(ctx,'#ff7a2f',tx,by-3,1,7)}
+  if(p.ph!=='fly'&&p.ph!=='in'||p.t<2)ctx.drawImage(heroImg(0,0),bx-8,ly-14);
+  if(p.ph==='fly'||p.ph==='in'||p.ph==='miss'){const q=Math.min(1,p.t/32),e=p.made?{x:bx,y:by}:p.land?{x:bx+((p.land.x-g.lie.x)*p.r.x+(p.land.y-g.lie.y)*p.r.y)*k,y:ly-((p.land.x-g.lie.x)*p.u.x+(p.land.y-g.lie.y)*p.u.y)*k}:{x:tx,y:by+6},x=clamp(Math.round(bx+(e.x-bx)*q),6,250),y=Math.max(18,Math.round(ly-8+(e.y-ly+8)*q-Math.sin(Math.PI*q)*10)),sz=p.ph==='in'?2:3;
+    if(!(p.ph==='in'&&p.t>4)){px(ctx,'#1a1020',x-sz-1,y-2,sz*2+3,5);px(ctx,'#ff5a3a',x-sz,y-1,sz*2+1,3)}}
+  // the top line: distance, rise, wind
+  px(ctx,'rgba(0,0,0,0.72)',0,0,PW,13);txt('PUTT '+Math.round(p.d)+' FT',4,3,'#ffe060');const el=Math.round(p.elev);txt(el>0?'UP '+el:el<0?'DOWN '+(-el):'FLAT',128,3,el>0?'#ffb060':el<0?'#80c0ff':'#ffffff','center');
+  const w=c.wind;txt('WIND',206,3,'#a0d0ff','right');const wx=226,wy=6,wl=3+Math.round(w.s*60);px(ctx,'#a0d0ff',wx-1,wy-1,3,3);for(let i=0;i<wl;i++)px(ctx,'#a0d0ff',Math.round(wx+Math.cos(w.a)*i),Math.round(wy+Math.sin(w.a)*i),1,1);txt(''+Math.round(w.s*60),252,3,'#a0d0ff','right');
+  // the panel: aim, the meter in feet, the hint
+  const py=GPH-30;px(ctx,'rgba(0,0,0,0.75)',0,py,PW,30);dtxt('THROW '+(g.strokes+1)+' / PAR '+g.h.par,5,py+2,'#ffffff');dtxt(p.ph==='tap'?'TAP IN':'AIM '+(Math.abs(p.aim)<0.25?'CENTRE':Math.abs(Math.round(p.aim*2)/2)+' FT '+(p.aim<0?'LEFT':'RIGHT')),251,py+2,'#a0d0ff','right');
+  const x0=10,x1=246,fx=f=>Math.round(x0+(x1-x0)*f/p.max),my=py+12;px(ctx,'#000',x0-1,my,x1-x0+2,7);px(ctx,'#3a3048',x0,my+1,x1-x0,5);
+  for(let f=5;f<p.max;f+=5){px(ctx,f%10?'#5a5068':'#8a80a0',fx(f),my+1,1,f%10?2:5)}
+  if(p.ph==='pow'||p.ph==='fly'||p.ph==='miss'||p.ph==='in')px(ctx,'#ffe060',x0,my+2,Math.max(1,fx(p.pw)-x0),3);
+  px(ctx,'#7fffd4',fx(p.d),my-1,1,9);
+  const hint=p.ph==='tap'?'A: TAP IT IN':p.ph==='aim'?'LEFT/RIGHT AIM   A: PUTT':p.ph==='pow'?'A: STOP AT THE DISTANCE (GREEN TICK, MORE UPHILL)':'';if(hint)dtxt(hint,128,py+21,'#ffffff','center');
+  if(p.res&&(p.ph==='miss'||p.ph==='in'||p.ph==='fly'&&p.t>24))txt(p.res,128,py-12,p.made?'#7fffd4':'#ffb060','center');
+  if(g.msg)txt(g.msg.s,128,g.tut?57:18,g.msg.c,'center')}
 function golfFinish(){const g=G.golf,h=g.h,ds=S.dun[G.dn];G.golf=null;G.mode='play';G.parts=[];
   if(g.daily){dailyEnd(g);return}
   if(g.replay){areaMusic();const old=medalOf(h),r=recordScore(h,g.strokes),m=medalOf(h);save();G.floats.push({x:P.x+8,y:P.y-14,s:r==='best'?'NEW BEST: '+g.strokes:'BEST STAYS '+S.bk[h.key].s,t:120,c:r==='best'?'#7fffd4':'#ffe0b0'});if(m&&m!==old)G.banner={s:'HOLE '+h.n+': '+MEDAL[m][0]+' MEDAL!',t:180};return}
@@ -1833,15 +1909,24 @@ function golfFinish(){const g=G.golf,h=g.h,ds=S.dun[G.dn];G.golf=null;G.mode='pl
   if(dd<0)heartPiece('Under par!');storyBeat();swordXP(0);rivalQueue(h.n)}
 function rivalQueue(n){const i=TUNE.rival.holes.indexOf(n);S.rival=S.rival||{won:[],pend:[]};if(i<0||S.rival.won.includes(i))return;if(!S.rival.pend.includes(i))S.rival.pend.push(i);G.rivalQ=i+1}
 function storyBeat(){const n=S.shards.length;S.beats=S.beats||[];const b=n>=NSH?'all':n>=18?'eighteen':n>=9?'nine':n>=1?'first':null;if(b&&!S.beats.includes(b)){S.beats.push(b);G.sceneQ=b;scenePrefetch(b);save()}if(n>=TUNE.discWep.sponsorAt&&!S.items.sponsor)G.sponsorQ=1}
-function golfCoach(){const g=G.golf;if(!g||!g.tut)return;const L={aim:['MOVE THE MARKER WITH ARROWS','THEN PRESS A TO START'],plant:['PLANT YOUR FOOT: PRESS A','IN THE GREEN, NOT PAST IT'],power:['THE BAR FILLS UP. PRESS A','ON THE WHITE LINE (100%)'],rel:['PRESS A AGAIN WHEN THE','NEEDLE IS IN THE GREEN'],putt:['STOP EACH NEEDLE SO THE','DOT LANDS IN THE CHAINS']}[g.ph];if(!L)return;
+function golfCoach(){const g=G.golf;if(!g||!g.tut)return;const key=g.ph==='swing'?(g.sw&&g.sw.st==='up'?'up':'back'):g.ph==='putt'&&g.pt?(g.pt.ph==='pow'?'pow':'pa'):g.ph,L={aim:['MOVE THE MARKER WITH ARROWS','A STARTS YOUR SWING'],up:['A AGAIN TO SET POWER:','THE WHITE LINE IS 100%'],back:['NOW A WHEN THE NEEDLE','HITS THE GREEN MARK'],pa:['LEFT/RIGHT TO AIM','A STARTS THE PUTT'],pow:['STOP THE NEEDLE AT THE','DISTANCE (MORE UPHILL)']}[key];if(!L)return;
   // drawn over the HUD strip after drawHUD(), so the course stays clear
-  px(ctx,'#000',0,0,PW,HUD);px(ctx,'#7fffd4',6,6,2,HUD-12);txt('PRACTICE HOLE',14,6,'#ffe060');txt(L[0],14,22,'#7fffd4');txt(L[1],14,34,'#ffffff')}
+  px(ctx,'rgba(0,0,0,0.8)',0,13,PW,40);px(ctx,'#7fffd4',6,17,2,32);txt('PRACTICE HOLE',14,17,'#ffe060');txt(L[0],14,29,'#7fffd4');txt(L[1],14,40,'#ffffff')}
 const HZC={water:['#1a3a80','#2a5ab0','#6aa8f8'],bog:['#14200e','#4e5c26','#8a9a48'],chasm:['#0a0a10','#14141c','#3a3a4a'],sand:['#8a6a38','#b89458','#d8bc88'],ice:['#6a8ab0','#a8c8e8','#ffffff'],grave:['#120c10','#241a20','#4a3a30'],lava:['#6a1a08','#c03a10','#ffb030']};
 function drawHazard(kind,w,Y){const c=HZC[kind]||HZC.water,y=Y(w.y);px(ctx,c[0],w.x,y-1,w.w,w.h+2);px(ctx,c[1],w.x,y,w.w,w.h);
   if(kind==='sand'){for(let i=4;i<w.w-4;i+=8)for(let j=4;j<w.h-3;j+=6)px(ctx,c[2],w.x+i+((i+j+(G.t>>5))%5),y+j,3,1)}
   else if(kind==='ice'){for(let i=0;i<w.w;i+=12){px(ctx,c[2],w.x+i+2,y+2+(i%7),4,1);px(ctx,'#6a8ab0',w.x+i+5,y+4+(i%9),1,4)}}
   else if(kind==='grave'||kind==='chasm'){px(ctx,c[2],w.x,y,w.w,2);px(ctx,'#000',w.x+2,y+4,w.w-4,w.h-6)}
   else for(let i=0;i<w.w;i+=14)px(ctx,c[2],w.x+i+((G.t>>4)+i)%8,y+3+(i*7)%Math.max(1,w.h-5),kind==='lava'?3:5,1)}
+// an island (or peninsula) green: a ring of the course's hazard round the basket, with a bridge of fairway on a peninsula
+// the intro card's line about the hole: its features, two lines at most, each fitting the screen
+function golfTags(c){const out=[];let line='';for(const t of c.tags){const nx=line?line+'  '+t:t;if(nx.length<=30)line=nx;else{if(line)out.push(line);line=t}}if(line)out.push(line);return out.slice(0,2)}
+function drawRing(kind,w,Y,th){const c=HZC[kind]||HZC.water,y=Y(w.y);ctx.fillStyle=c[1];ctx.beginPath();ctx.arc(w.x,y,w.ro,0,6.29);ctx.arc(w.x,y,w.ri,0,6.29,true);ctx.fill('evenodd');ctx.strokeStyle=c[0];ctx.lineWidth=2;ctx.beginPath();ctx.arc(w.x,y,w.ro,0,6.29);ctx.stroke();
+  for(let i=0;i<10;i++){const a=i*0.63+(G.t>>5)*0.1,r=(w.ri+w.ro)/2+Math.sin(i*2.1)*6;px(ctx,c[2],Math.round(w.x+Math.cos(a)*r),Math.round(y+Math.sin(a)*r),kind==='lava'?3:4,1)}
+  if(w.gap){ctx.fillStyle=th.fair;ctx.beginPath();ctx.moveTo(w.x+Math.cos(w.gap.a-w.gap.w)*(w.ri-2),y+Math.sin(w.gap.a-w.gap.w)*(w.ri-2));ctx.arc(w.x,y,w.ro+2,w.gap.a-w.gap.w,w.gap.a+w.gap.w);ctx.arc(w.x,y,w.ri-2,w.gap.a+w.gap.w,w.gap.a-w.gap.w,true);ctx.fill()}}
+// a mando: a striped post, an arrow to the side to pass, and a red line out to the edge on the side you must not cross
+function drawMando(m,Y){const x=Math.round(m.x),y=Y(m.y);for(let i=0;i<14;i+=4)px(ctx,'#ff4040',x+(m.side<0?3:-3*14),y,10,1);ctx.strokeStyle='rgba(255,60,60,0.55)';ctx.lineWidth=1;ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(x,y+0.5);ctx.lineTo(m.side<0?256:0,y+0.5);ctx.stroke();ctx.setLineDash([]);
+  px(ctx,'#1a1020',x-2,y-15,5,17);for(let i=0;i<15;i+=3)px(ctx,(i/3)%2?'#ffffff':'#ff4040',x-1,y-14+i,3,3);const ax=x+m.side*6;px(ctx,'#ffe060',ax-(m.side<0?3:0),y-13,4,1);px(ctx,'#ffe060',ax+(m.side<0?-3:3),y-14,1,3);px(ctx,'#ffe060',ax+(m.side<0?-4:4),y-13,1,1)}
 function drawObstacle(kind,x,y,r){px(ctx,'rgba(0,0,0,0.25)',x-r,y+2,r*2,4);
   switch(kind){
   case'pine':case'snowpine':{const d=kind==='pine'?'#12301a':'#1e3a2a',m=kind==='pine'?'#24502a':'#2e5a3a';px(ctx,'#4a2a14',x-1,y-2,3,5);for(let k=0;k<3;k++){const w=r*2-k*4,yy=y-4-k*5;px(ctx,d,x-w/2-1,yy-1,w+2,5);px(ctx,m,x-w/2,yy,w,4)}if(kind==='snowpine'){px(ctx,'#ffffff',x-2,y-17,4,2);px(ctx,'#ffffff',x-r+2,y-5,4,1)}break}
@@ -1853,50 +1938,58 @@ function drawObstacle(kind,x,y,r){px(ctx,'rgba(0,0,0,0.25)',x-r,y+2,r*2,4);
 
 const WEATHER_NM={rain:'RAIN: DISCS FLY 8% SHORT',snow:'SNOW: DISCS FLY 8% SHORT',fog:'FOG: THE BASKET HIDES',gusts:'GUSTS: WIND RISES AND FALLS'};
 function drawWeather(g,z,Y){const c=g.c,w=c.weather;if(!w||w==='clear')return;const t=G.t;
-  if(w==='fog'){const see=g.bag&&g.bag[g.di]&&TUNE.golf.discs[g.bag[g.di]].fogSee?2:1,sx=PW/2+(g.lie.x-128)*z,sy=PH/2+(Y(g.lie.y)-g.cy)*z,gr=ctx.createRadialGradient(sx,sy,70*z*see,sx,sy,130*z*see);gr.addColorStop(0,'rgba(200,205,215,0)');gr.addColorStop(1,'rgba(200,205,215,0.93)');ctx.fillStyle=gr;ctx.fillRect(0,0,PW,PH);
+  if(w==='fog'){const see=g.bag&&g.bag[g.di]&&TUNE.golf.discs[g.bag[g.di]].fogSee?2:1,sx=PW/2+(g.lie.x-128)*z,sy=GPH/2+(Y(g.lie.y)-g.cy)*z,gr=ctx.createRadialGradient(sx,sy,70*z*see,sx,sy,130*z*see);gr.addColorStop(0,'rgba(200,205,215,0)');gr.addColorStop(1,'rgba(200,205,215,0.93)');ctx.fillStyle=gr;ctx.fillRect(0,0,PW,GPH);
     for(let i=0;i<5;i++){const x=((t*0.3+i*61)%(PW+60))-30,y=20+i*31;px(ctx,'rgba(230,232,240,0.12)',Math.round(x),y,50,8)}}
-  else if(w==='rain'){ctx.fillStyle='rgba(160,190,255,0.55)';for(let i=0;i<40;i++){const x=(h2(i,3,9)*PW+t*1.5)%PW,y=(h2(i,7,9)*PH+t*5)%PH;ctx.fillRect(Math.round(x),Math.round(y),1,4)}px(ctx,'rgba(40,60,90,0.12)',0,0,PW,PH)}
-  else if(w==='snow'){for(let i=0;i<34;i++){const x=(h2(i,3,8)*PW+Math.sin(t*0.03+i)*6+t*0.4)%PW,y=(h2(i,5,8)*PH+t*0.8)%PH;px(ctx,'#ffffff',Math.round(x),Math.round(y),i%3?1:2,i%3?1:2)}}
-  else if(w==='gusts'){const k=gustK(c,t),a=c.wind.a;ctx.strokeStyle='rgba(230,220,190,'+(0.15+0.25*Math.max(0,k-1))+')';ctx.lineWidth=1;for(let i=0;i<8;i++){const x=(h2(i,2,7)*PW+t*Math.cos(a)*2*k+PW*4)%PW,y=(h2(i,4,7)*PH+t*Math.sin(a)*2*k+PH*4)%PH;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+Math.cos(a)*10,y+Math.sin(a)*10);ctx.stroke()}}}
+  else if(w==='rain'){ctx.fillStyle='rgba(160,190,255,0.55)';for(let i=0;i<40;i++){const x=(h2(i,3,9)*PW+t*1.5)%PW,y=(h2(i,7,9)*GPH+t*5)%GPH;ctx.fillRect(Math.round(x),Math.round(y),1,4)}px(ctx,'rgba(40,60,90,0.12)',0,0,PW,GPH)}
+  else if(w==='snow'){for(let i=0;i<34;i++){const x=(h2(i,3,8)*PW+Math.sin(t*0.03+i)*6+t*0.4)%PW,y=(h2(i,5,8)*GPH+t*0.8)%GPH;px(ctx,'#ffffff',Math.round(x),Math.round(y),i%3?1:2,i%3?1:2)}}
+  else if(w==='gusts'){const k=gustK(c,t),a=c.wind.a;ctx.strokeStyle='rgba(230,220,190,'+(0.15+0.25*Math.max(0,k-1))+')';ctx.lineWidth=1;for(let i=0;i<8;i++){const x=(h2(i,2,7)*PW+t*Math.cos(a)*2*k+PW*4)%PW,y=(h2(i,4,7)*GPH+t*Math.sin(a)*2*k+GPH*4)%GPH;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+Math.cos(a)*10,y+Math.sin(a)*10);ctx.stroke()}}}
 function drawGolf(){const g=G.golf,c=g.c;if(g.ph==='putt'&&g.pt){drawPutt();return}const z=g.z||1,cy=0,Y=v=>Math.round(v);
-  const th=g.tut?COURSES.meadow:holeCourse(g.h);px(ctx,th.out,0,0,PW,PH);ctx.save();ctx.translate(PW/2,PH/2);ctx.scale(z,z);ctx.translate(-128,-Math.round(g.cy));
+  const th=g.tut?COURSES.meadow:holeCourse(g.h);px(ctx,th.out,0,0,PW,GPH);ctx.save();ctx.translate(PW/2,GPH/2);ctx.scale(z,z);ctx.translate(-128,-Math.round(g.cy));
   px(ctx,th.rough,-40,-60,336,c.L+120);px(ctx,'rgba(0,0,0,0.12)',-40,-60,44,c.L+120);px(ctx,'rgba(0,0,0,0.12)',252,-60,44,c.L+120);for(let i=0;i<60;i++){const x=Math.floor(h2(i,g.h.n,1)*256),y=Math.floor(h2(g.h.n,i,2)*c.L);px(ctx,th.fleck,x,y,3,1)}
-  ctx.fillStyle=th.fair;for(let i=0;i<c.path.length-1;i++){const a=c.path[i],b=c.path[i+1],n=Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/8);for(let k=0;k<=n;k++){const x=a.x+(b.x-a.x)*k/n,y=a.y+(b.y-a.y)*k/n;ctx.beginPath();ctx.ellipse(x,Y(y),24,20,0,0,6.29);ctx.fill()}}
-  ctx.fillStyle=th.green;ctx.beginPath();ctx.ellipse(c.bk.x,Y(c.bk.y),30,22,0,0,6.29);ctx.fill();ctx.strokeStyle='rgba(255,255,255,0.25)';ctx.lineWidth=1;ctx.beginPath();ctx.arc(c.bk.x,Y(c.bk.y),PUTT_FT,0,6.29);ctx.stroke();
-  for(const w of c.water)drawHazard(th.hz,w,Y);
+  const fw=c.fw||24;ctx.fillStyle=th.fair;for(let i=0;i<c.path.length-1;i++){const a=c.path[i],b=c.path[i+1],n=Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/8);for(let k=0;k<=n;k++){const x=a.x+(b.x-a.x)*k/n,y=a.y+(b.y-a.y)*k/n;ctx.beginPath();ctx.ellipse(x,Y(y),fw,fw*0.85,0,0,6.29);ctx.fill()}}
+  if(c.obCells)for(let i=0;i<c.obCells.length;i+=2)px(ctx,'rgba(10,0,20,0.3)',c.obCells[i]-4,Y(c.obCells[i+1])-4,8,8);
+  for(const o of c.ob||[])for(let i=0;i<c.path.length-1;i++){const a=c.path[i],b=c.path[i+1],l=Math.hypot(b.x-a.x,b.y-a.y)||1,nx=-(b.y-a.y)/l*o.s,ny=(b.x-a.x)/l*o.s;for(let t=0;t<=l;t+=14){const x=a.x+(b.x-a.x)*t/l-nx*o.off,y=a.y+(b.y-a.y)*t/l-ny*o.off;if(x>2&&x<254&&!golfWet(c,x,y)){px(ctx,'#1a1020',Math.round(x)-1,Y(y)-6,3,8);px(ctx,'#ffffff',Math.round(x),Y(y)-5,1,6)}}}
+  const isl=c.water.find(w=>w.ring);for(const w of c.water)if(!w.ring)drawHazard(th.hz,w,Y);if(isl)drawRing(th.hz,isl,Y,th);
+  ctx.fillStyle=th.green;ctx.beginPath();if(isl)ctx.arc(c.bk.x,Y(c.bk.y),isl.ri-1,0,6.29);else ctx.ellipse(c.bk.x,Y(c.bk.y),30,22,0,0,6.29);ctx.fill();ctx.strokeStyle='rgba(255,255,255,0.25)';ctx.lineWidth=1;ctx.beginPath();ctx.arc(c.bk.x,Y(c.bk.y),PUTT_FT,0,6.29);ctx.stroke();
+  if(c.mando)drawMando(c.mando,Y);
   px(ctx,'#1a1020',c.tee.x-9,Y(c.tee.y)-3,18,10);px(ctx,'#9a8a78',c.tee.x-8,Y(c.tee.y)-2,16,8);
   for(const t of c.trees)drawObstacle(th.ob,Math.round(t.x),Y(t.y),t.r);
   drawBasket({x:Math.round(c.bk.x)-8,y:Y(c.bk.y)-5,cx:c.bk.x,cy:Y(c.bk.y),made:g.made});
   if(g.match){const m=g.match;const kp=g.ra&&g.ra.from&&g.ra.i<g.ra.pts.length/2?g.ra.from:m.kl;if(!m.kin||g.ra)ctx.drawImage(gs('hd',CAST.goose.pal,'cgoose'),Math.round(kp.x)-8,Y(kp.y)-14);if(g.ra){const n=Math.min(g.ra.pts.length/2,Math.floor(g.ra.i));for(let i=Math.max(0,n-12);i<n;i++)px(ctx,'rgba(255,140,100,0.6)',Math.round(g.ra.pts[i*2]),Y(g.ra.pts[i*2+1]),1,1);if(n>0)disc(ctx,'#ff6040',Math.round(g.ra.pts[n*2-2]),Y(g.ra.pts[n*2-1])-3,3)}}
-  const aiming=g.ph==='aim'||g.ph==='plant'||g.ph==='power'||g.ph==='rel';
-  if(aiming){if(!g.pv){const s=golfAim(),e=golfPath(g.lie.x,g.lie.y,s.a,s.D,s.cv);g.pv=e.pts}const hm=S.upg&&S.upg.map;for(let i=0;i<g.pv.length;i+=8){const k=i/g.pv.length,q=Math.max(1,Math.round(1/z)),hx=g.pv[i],hy=g.pv[i+1],bad=hm&&(hx<4||hx>252||c.water.some(w=>hx>=w.x&&hx<=w.x+w.w&&hy>=w.y&&hy<=w.y+w.h));px(ctx,bad?'rgba(255,80,60,'+(0.6+0.4*k)+')':'rgba(255,255,255,'+(0.35+0.5*k)+')',Math.round(hx),Y(hy),bad?q+1:q,bad?q+1:q)}
+  const aiming=g.ph==='aim'||g.ph==='swing';
+  if(aiming){if(!g.pv){const s=golfAim(),e=golfPath(g.lie.x,g.lie.y,s.a,s.D,s.cv);g.pv=e.pts}const hm=S.upg&&S.upg.map;for(let i=0;i<g.pv.length;i+=8){const k=i/g.pv.length,q=Math.max(1,Math.round(1/z)),hx=g.pv[i],hy=g.pv[i+1],bad=hm&&(golfWet(c,hx,hy)||golfOB(c,hx,hy));px(ctx,bad?'rgba(255,80,60,'+(0.6+0.4*k)+')':'rgba(255,255,255,'+(0.35+0.5*k)+')',Math.round(hx),Y(hy),bad?q+1:q,bad?q+1:q)}
     ctx.strokeStyle='rgba(255,255,255,0.14)';ctx.lineWidth=1/z;ctx.beginPath();ctx.arc(g.lie.x,Y(g.lie.y),gDisc().max,0,6.29);ctx.stroke();
     const mx=Math.round(g.mk.x),my=Y(g.mk.y),pul=(G.t>>3)%2,k=1/z,col=pul?'#ff7a2f':'#ffe060';ctx.strokeStyle=col;ctx.lineWidth=k;ctx.beginPath();ctx.arc(mx+0.5,my+0.5,5*k,0,6.29);ctx.stroke();px(ctx,col,mx-9*k,my,4*k,k);px(ctx,col,mx+5*k,my,4*k,k);px(ctx,col,mx,my-9*k,k,4*k);px(ctx,col,mx,my+5*k,k,4*k)}
   for(const q of g.trail)px(ctx,'rgba(255,255,255,'+(q.t/40)+')',Math.round(q.x),Y(q.y),1,1);
   if(g.ph!=='intro'||g.t>70)ctx.drawImage(heroImg(P.dir,0),Math.round(g.lie.x)-8,Y(g.lie.y)-14);
+  if(g.slide&&g.ph==='land'&&g.slide.t<20){const q=Math.min(1,g.slide.t/18),sl=g.slide,x=Math.round(sl.x0+(sl.x1-sl.x0)*q),y=Y(sl.y0+(sl.y1-sl.y0)*q);px(ctx,'#1a1020',x-4,y-2,9,5);px(ctx,'#ff5a3a',x-3,y-1,7,3)}
   if(g.disc&&g.ph==='fly'){const d=g.disc;px(ctx,'rgba(0,0,0,0.3)',Math.round(d.x)-3,Y(d.y)+1,7,2);const sp=(d.t>>1)%2;px(ctx,'#1a1020',Math.round(d.x)-4,Y(d.y-d.z)-2,9,5);px(ctx,'#ff5a3a',Math.round(d.x)-3,Y(d.y-d.z)-1,7,3);px(ctx,'#ffffff',Math.round(d.x)+(sp?-2:1),Y(d.y-d.z)-1,2,1)}
   for(const p of G.parts)px(ctx,p.c,Math.round(p.x),Math.round(p.y),p.s,p.s);
   ctx.restore();drawWeather(g,z,Y);
-  px(ctx,'rgba(0,0,0,0.72)',0,0,PW,13);if(g.match)txt('YOU '+g.strokes+'  '+rivalNm()+' '+g.match.ks,4,3,'#ff9a70');else txt('PAR '+g.h.par+' TRY '+g.tries,4,3,'#ffe060');if(!g.match)txt('THROW '+(g.strokes+(g.ph==='done'||g.ph==='retry'?0:1)),136,3,'#ffffff','center');
+  px(ctx,'rgba(0,0,0,0.72)',0,0,PW,13);if(g.match)txt('YOU '+g.strokes+'  '+rivalNm()+' '+g.match.ks,4,3,'#ff9a70');else txt('PAR '+g.h.par+' TRY '+g.tries,4,3,'#ffe060');if(!g.match){const sc=g.strokes-g.c.par;txt('THROW '+(g.strokes+(g.ph==='done'||g.ph==='retry'?0:1)),136,3,g.strokes>=g.c.par&&!g.made?'#ffb060':'#ffffff','center')}
   const w=c.wind;txt('WIND',206,3,'#a0d0ff','right');const wx=226,wy=6,wl=3+Math.round(w.s*60);px(ctx,'#a0d0ff',wx-1,wy-1,3,3);for(let i=0;i<wl;i++)px(ctx,'#a0d0ff',Math.round(wx+Math.cos(w.a)*i),Math.round(wy+Math.sin(w.a)*i),1,1);txt(''+Math.round(w.s*60),252,3,'#a0d0ff','right');
-  if(aiming){const by=PH-28;px(ctx,'rgba(0,0,0,0.72)',0,by-25,PW,53);{const gd=gDisc();txt('DISC: '+gd.nm,6,by-22,discCol(g.bag[g.di]));txt('MAX '+gd.max+' FT',250,by-22,'#a0d0ff','right')}
-    const hint=g.ph==='aim'?(g.bag.length>1?'Q/E DISC  B SHAPE  A THROW':'ARROWS MARK  B SHAPE  A GO'):g.ph==='plant'?'A PLANT YOUR FOOT  B BACK':g.ph==='power'?'A LOCK POWER  B BACK':'A LOCK RELEASE  B BACK';txt(hint,128,by+20,'#ffffff','center');txt('SHAPE: '+SHAPES[g.shape][0],6,by-11,'#ffe060');
-    if(g.ph==='plant'){const z=footZone(),L=63+Math.round(110/TUNE.golf.foot.over);txt('STANCE',6,by,'#ffe060');px(ctx,'#000',62,by,112,7);px(ctx,'#3a3048',63,by+1,110,5);px(ctx,'#2a7a5a',L-Math.round(z*(L-63)),by+1,Math.round(z*(L-63)),5);px(ctx,'#7a2a2a',L,by+1,173-L,5);px(ctx,'#ffffff',L,by-1,1,9);px(ctx,'#ffe0b0',62+Math.round(g.ft*(L-63)),by-1,3,9)}else{
-    txt('POWER',6,by,'#ffe060');px(ctx,'#000',62,by,112,7);px(ctx,'#3a3048',63,by+1,110,5);const pf=g.ph==='aim'?0:Math.round(110*g.pw/1.2);px(ctx,g.pw>1.04?'#ff5040':g.pw>0.96?'#7fffd4':'#60d860',63,by+1,pf,5);px(ctx,'#ffffff',63+Math.round(110/1.2),by-1,1,9)}
-    txt('THROW '+Math.round(Math.hypot(g.mk.x-g.lie.x,g.mk.y-g.lie.y))+' FT',250,by-11,'#a0d0ff','right');txt('TO GO '+Math.round(golfDist()),250,by,'#8a7a9a','right');
-    txt('RELEASE',6,by+12,'#ffe060');px(ctx,'#000',62,by+12,112,7);px(ctx,'#3a3048',63,by+13,110,5);px(ctx,'#2a7a5a',118-7,by+13,14,5);px(ctx,'#ffffff',118,by+11,1,9);if(g.ph==='rel')px(ctx,'#ff7a2f',117+Math.round(g.rel*54),by+11,3,9);
+  if(aiming){const by=GPH-30,W=TUNE.golf.swing,sw=g.ph==='swing'?g.sw:null,gd=gDisc();px(ctx,'rgba(0,0,0,0.72)',0,by,PW,30);
+    const lie=g.lk==='rough'?'ROUGH -'+Math.round((1-TUNE.golf.hole.rough)*100)+'%':g.lk==='tee'?'TEE':'FAIRWAY',sh=SHAPES[g.shape][0];
+    dtxt(gd.nm,5,by+2,discCol(g.bag[g.di]));const nw=(ctx.font=DFONT,ctx.measureText(gd.nm).width);dtxt(sh,12+nw,by+2,'#ffe060');dtxt(lie,19+nw+ctx.measureText(sh).width,by+2,g.lk==='rough'?'#d0c080':'#a0e0a0');
+    dtxt('THROW '+Math.round(Math.hypot(g.mk.x-g.lie.x,g.mk.y-g.lie.y))+'/'+gd.max+'  TO GO '+Math.round(golfDist()),251,by+2,'#a0d0ff','right');
+    // the swing meter: release mark (green) at the left, 100% (white), past it the rip zone (orange) and the line (red: a foot fault)
+    const x0=10,x1=246,lo=W.shankAt,hi=W.max,fx=v=>Math.round(x0+(x1-x0)*(v-lo)/(hi-lo)),cw=W.clean*(sw&&sw.p>W.rip?0.5:1),my=by+12;px(ctx,'#000',x0-1,my,x1-x0+2,7);px(ctx,'#3a3048',x0,my+1,x1-x0,5);
+    px(ctx,'#2a7a5a',fx(-cw),my+1,Math.max(2,fx(cw)-fx(-cw)),5);px(ctx,'#5a2a14',fx(lo),my+1,fx(-W.full)-fx(lo),5);px(ctx,'#a05a20',fx(W.rip),my+1,fx(W.line)-fx(W.rip),5);px(ctx,'#a02020',fx(W.line),my+1,x1-fx(W.line),5);px(ctx,'#ffffff',fx(1),my,1,7);px(ctx,'#7fffd4',fx(0),my,1,7);
+    if(sw){if(sw.st==='back')px(ctx,'#ffe060',fx(sw.p)-1,my,3,7);const nx=fx(sw.n);px(ctx,'#1a1020',nx-2,my-1,5,9);px(ctx,sw.n>=W.line?'#ff5040':'#ffffff',nx-1,my,3,7)}
+    const hint=!sw?(g.bag.length>1?'ARROWS MARK   Q/E DISC   B SHAPE   A SWING':'ARROWS MARK   B SHAPE   A SWING'):sw.st==='up'?'A: SET POWER (WHITE LINE = 100%)   B: BACK':'A: RELEASE ON THE GREEN MARK';dtxt(hint,128,by+21,'#ffffff','center');
     }
   const big=(a,b,col,b2)=>{px(ctx,'rgba(0,0,0,0.7)',0,56,PW,b2?60:48);txt(a,128,62,col,'center',16);if(b)txt(b,128,84,'#ffffff','center');if(b2)txt(b2,128,98,'#a0d0ff','center')};
   if(g.ph==='intro'&&g.match)big(rivalNm()+' VS WREN','HOLE '+g.h.n+'  PAR '+g.h.par,'#ff9a70','LOWEST SCORE WINS');
   else if(g.ph==='mres'){const m=g.match,w=m.res==='win';big(w?'YOU WIN!':m.res==='tie'?'A TIE!':rivalNm()+' WINS',(g.strokes>=99?'YOU GAVE UP':'YOU '+g.strokes)+'  -  '+rivalNm()+' '+m.ks,w?'#7fffd4':'#ff9a70',g.t>50?(w?'A: CONTINUE':g.match.idx===3?'A: REMATCH':'A: REMATCH   B: LATER'):'')}
   if(g.ph==='intro'&&!g.tut&&c.weather&&c.weather!=='clear'){px(ctx,'rgba(0,0,0,0.7)',0,118,PW,14);txt(WEATHER_NM[c.weather],128,121,'#a0d0ff','center')}
+  if(g.ph==='intro'&&!g.tut&&c.tags&&c.tags.length){const tg=golfTags(c);px(ctx,'rgba(0,0,0,0.7)',0,134,PW,tg.length*11+3);tg.forEach((l,i)=>txt(l,128,137+i*11,'#ffb070','center'))}
   if(g.ph==='intro'&&g.match){}else if(g.ph==='intro')g.tut?big('PRACTICE HOLE','NOTHING TO LOSE HERE','#7fffd4'):big(g.daily?'DAILY  PAR '+g.h.par:'HOLE '+g.h.n+'  PAR '+g.h.par,holeCourse(g.h).nm,'#ffe060',g.admin?'SINK IT IN PAR OR BETTER':g.daily?'TODAY BEST '+(dailyBest()||'-')+'  B: LEAVE':g.replay?'REPLAY  BEST '+S.bk[g.h.key].s+'  B: LEAVE':'PAR OR BETTER  B: WALK AWAY');
-  if(g.ph==='retry'&&g.tut)big('OVER PAR','NO HARM DONE IN PRACTICE','#ff6040',g.t>50?'A: AGAIN   B: SKIP':'');
-  else if(g.ph==='retry'&&g.replay)big('OVER PAR','NO HEARTS AT STAKE ON A REPLAY','#ff6040',g.t>50?'A: AGAIN   B: LEAVE':'');
-  else if(g.ph==='retry'){const left=TUNE.golf.failsPerHeart-(g.fails%TUNE.golf.failsPerHeart);big('OVER PAR',g.heartLost===1?'YOU LOST A HEART CONTAINER!':g.heartLost===2?'3 MISSES, BUT YOUR HEART HOLDS':golfHeartsLeft(g)<=0?'NO MORE HEARTS AT STAKE HERE':left+' TR'+(left>1?'IES':'Y')+' LEFT, THEN A HEART','#ff6040',g.t>50?'A: PLAY IT AGAIN   B: '+(g.admin?'QUIT':'LEAVE'):'')}
-  if(g.ph==='done'&&g.tut)big('IN THE CHAINS!',g.strokes+' THROW'+(g.strokes>1?'S':'')+'  -  PRACTICE DONE','#7fffd4');
-  else if(g.ph==='done'){const dd=g.strokes-g.h.par;big(g.strokes===1?'ACE!!':(SCORENM[String(dd)]||'PAR'),g.strokes+' THROW'+(g.strokes>1?'S':'')+(g.replay?'  -  REPLAY':'  -  CROWN PIECE!'),'#7fffd4')}
-  if(g.msg)txt(g.msg.s,128,18,g.msg.c,'center')}
+  if(g.ph==='retry'&&g.tut)big(g.why||'OVER PAR','NO HARM DONE IN PRACTICE','#ff6040',g.t>50?'A: AGAIN   B: SKIP':'');
+  else if(g.ph==='retry'&&g.replay)big(g.why||'OVER PAR','NO HEARTS AT STAKE ON A REPLAY','#ff6040',g.t>50?'A: AGAIN   B: LEAVE':'');
+  else if(g.ph==='retry'){const left=TUNE.golf.failsPerHeart-(g.fails%TUNE.golf.failsPerHeart);big(g.why||'OVER PAR',g.heartLost===1?'YOU LOST A HEART CONTAINER!':g.heartLost===2?'3 MISSES, BUT YOUR HEART HOLDS':golfHeartsLeft(g)<=0?'NO MORE HEARTS AT STAKE HERE':left+' TR'+(left>1?'IES':'Y')+' LEFT, THEN A HEART','#ff6040',g.t>50?'A: PLAY IT AGAIN   B: '+(g.admin?'QUIT':'LEAVE'):'')}
+  if(g.ph==='done'&&g.tut)big('IN THE CHAINS!',g.strokes+' THROW'+(g.strokes>1?'S':'')+(g.over?'  -  OVER PAR':'  -  PRACTICE DONE'),g.over?'#ff9060':'#7fffd4');
+  else if(g.ph==='done'){const dd=g.strokes-g.h.par;big(g.strokes===1?'ACE!!':(SCORENM[String(dd)]||'+'+dd),g.strokes+' THROW'+(g.strokes>1?'S':'')+(g.over?'  -  OVER PAR':g.daily?'  -  DAILY':g.replay?'  -  REPLAY':'  -  CROWN PIECE!'),g.over?'#ff9060':'#7fffd4',g.over?'PAR OR BETTER WINS THE PIECE':'')}
+  if(g.msg)txt(g.msg.s,128,g.tut?57:18,g.msg.c,'center')}
 
 
 // ================= ADMIN (per device: ?admin turns it on, ?admin=off turns it off) =================
@@ -2023,11 +2116,7 @@ function rivalOffer(idx){const lines=["Hole nine, apprentice. You and me, right 
 const rivalNm=()=>G.golf&&G.golf.match&&G.golf.match.idx===3?'KING':'GOOSE';
 function startMatch(idx){const hn=idx===3?NHOLE:TUNE.rival.holes[idx];startGolf(hn);const g=G.golf;g.admin=false;g.match={idx,kl:{x:g.c.tee.x+12,y:g.c.tee.y},ks:0,kin:0,first:1}}
 function rivalAimFor(lie,mk,cv){const T=Math.hypot(mk.x-lie.x,mk.y-lie.y)||1,base=Math.atan2(mk.y-lie.y,mk.x-lie.x);let a=base,D=T;for(let i=0;i<5;i++){const e=golfPath(lie.x,lie.y,a,D,cv),ch=Math.hypot(e.x-lie.x,e.y-lie.y)||1;a-=Math.atan2(e.y-lie.y,e.x-lie.x)-base;D*=T/ch}return{a,D}}
-function rivalFly(c,x,y,a,D,cv){const v0=Math.sqrt(2*0.05*Math.max(1,D));let v=v0,t=0,hit=0;const T=v0/0.05,zm=Math.min(18,6+12*D/GOLF_MAX),pts=[];
-  while(v>0){const sp=v/v0;a+=cv*0.022*(0.25+(1-sp)*1.2);x+=Math.cos(a)*v+c.wind.x;y+=Math.sin(a)*v+c.wind.y;v-=0.05;t++;const z=zm*Math.sin(Math.PI*Math.min(1,t/T));pts.push(x,y);
-    if(Math.hypot(x-c.bk.x,y-c.bk.y)<7&&z<10){if(sp<0.85)return{pts,res:'in',x,y};if(!hit){hit=1;v*=0.3;a+=Math.PI}}
-    for(const tr of c.trees)if(z<13&&Math.hypot(x-tr.x,y-tr.y)<tr.r+2)return{pts,res:'stop',x:x-Math.cos(a)*4,y:y-Math.sin(a)*4};if(x<4||x>252||y<4||y>c.L-4)return{pts,res:'ob',x,y}}
-  return{pts,res:c.water.some(w=>x>=w.x&&x<=w.x+w.w&&y>=w.y&&y<=w.y+w.h)?'ob':'stop',x,y}}
+function rivalFly(c,x,y,a,D,cv){const r=golfSim(c,{x,y},a,D,cv,{wind:1},1);return{pts:r.pts,res:r.kind==='in'?'in':r.kind==='lie'?'stop':r.kind,x:r.x,y:r.y}}
 // one Goose throw: returns the animation and what happens to his lie
 function rivalShot(){const g=G.golf,m=g.match,c=g.c,R0=TUNE.rival,i=m.idx,L=m.kl,d=Math.hypot(c.bk.x-L.x,c.bk.y-L.y);m.ks++;
   if(d<=PUTT_FT){const miss=R0.puttMiss[i]*d/PUTT_FT;if(R()>miss){m.kin=1;return{pts:[L.x,L.y,(L.x+c.bk.x)/2,(L.y+c.bk.y)/2,c.bk.x,c.bk.y],msg:rivalNm()+' SINKS THE PUTT!'}}
@@ -2035,14 +2124,12 @@ function rivalShot(){const g=G.golf,m=g.match,c=g.c,R0=TUNE.rival,i=m.idx,L=m.kl
   const max=discStat('disc_drive').max;let tx=c.bk.x,ty=c.bk.y;if(c.mid&&L.y>c.mid.y+20&&d>max*0.9&&Math.hypot(c.mid.x-L.x,c.mid.y-L.y)>60){tx=c.mid.x;ty=c.mid.y}
   const dd=Math.hypot(tx-L.x,ty-L.y),k=Math.min(1,max/dd),mk={x:L.x+(tx-L.x)*k,y:L.y+(ty-L.y)*k},T=Math.sqrt(2*0.05*Math.max(1,dd*k))/0.05;mk.x-=c.wind.x*T*0.85;mk.y-=c.wind.y*T*0.85;
   // pick the cleanest line first (3 shapes x 7 angles x full or 60% length, no wobble), then throw it with his wobble
-  let best=null,bd=1e9;for(const sh of [0,-0.75,0.75])for(const da of [0,-0.25,0.25,-0.6,0.6,-1.1,1.1])for(const rf of [1,0.6]){const a0=Math.atan2(mk.y-L.y,mk.x-L.x)+da,r0=Math.hypot(mk.x-L.x,mk.y-L.y)*rf,m2={x:L.x+Math.cos(a0)*r0,y:L.y+Math.sin(a0)*r0},so=rivalAimFor(L,m2,sh),tf=rivalFly(c,L.x,L.y,so.a,so.D,sh);const q=tf.res==='in'?-1:tf.res==='ob'?1e8:Math.hypot(c.bk.x-tf.x,c.bk.y-tf.y);if(q<bd){bd=q;best={so,sh}}}
+  let best=null,bd=1e9;for(const sh of [0,-0.75,0.75])for(const da of [0,-0.25,0.25,-0.6,0.6,-1.1,1.1])for(const rf of [1,0.6]){const a0=Math.atan2(mk.y-L.y,mk.x-L.x)+da,r0=Math.hypot(mk.x-L.x,mk.y-L.y)*rf,m2={x:L.x+Math.cos(a0)*r0,y:L.y+Math.sin(a0)*r0},so=rivalAimFor(L,m2,sh),tf=rivalFly(c,L.x,L.y,so.a,so.D,sh);const q=tf.res==='in'?-1:tf.res!=='stop'?1e8:Math.hypot(c.bk.x-tf.x,c.bk.y-tf.y);if(q<bd){bd=q;best={so,sh}}}
   const sol=best.so,rel=gauss()*R0.releaseSd[i],pw=1+gauss()*R0.powerSd[i],D=Math.max(10,sol.D*pw+gauss()*R0.landSd[i]),f=rivalFly(c,L.x,L.y,sol.a+rel*TUNE.golf.releaseAim,D,best.sh+rel*TUNE.golf.releaseCurve);
   if(f.res==='in'){m.kin=1;return{pts:f.pts,msg:m.ks===1?rivalNm()+': ACE!!':rivalNm()+' HOLES OUT!'}}
-  if(f.res==='ob'){m.ks++;return{pts:f.pts,msg:rivalNm()+': '+holeCourse(g.h).msg+' +1'}}
-  // like Wren's lies: step clear of a tree he stopped against, and off any hazard edge
-  let lx=f.x,ly=f.y;for(const t of c.trees){const q=Math.hypot(lx-t.x,ly-t.y);if(q<t.r+4){lx=t.x+(lx-t.x)/(q||1)*(t.r+5);ly=t.y+(ly-t.y)/(q||1)*(t.r+5)}}
-  for(const w of c.water)if(lx>=w.x&&lx<=w.x+w.w&&ly>=w.y&&ly<=w.y+w.h)ly=ly<w.y+w.h/2?w.y-3:w.y+w.h+3;
-  m.kl={x:clamp(lx,8,248),y:clamp(ly,8,c.L-8)};return{pts:f.pts,msg:rivalNm()+': '+Math.round(Math.hypot(c.bk.x-m.kl.x,c.bk.y-m.kl.y))+' FT TO GO'}}
+  if(f.res==='mando'){m.ks++;return{pts:f.pts,msg:rivalNm()+': MISSED THE MANDO +1'}}
+  if(f.res==='wet'||f.res==='ob'){m.ks++;m.kl={x:f.x,y:f.y};return{pts:f.pts,msg:rivalNm()+': '+(f.res==='wet'?holeCourse(g.h).msg:'OUT OF BOUNDS!')+' +1'}}
+  m.kl={x:f.x,y:f.y};return{pts:f.pts,msg:rivalNm()+': '+Math.round(Math.hypot(c.bk.x-m.kl.x,c.bk.y-m.kl.y))+' FT TO GO'}}
 // Goose takes his turn (if he hasn't holed out), then `then` resumes Wren's turn
 function rivalTurn(then){const g=G.golf,m=g.match;if(m.kin||m.ks>=g.c.par+TUNE.rival.maxOver+1){m.kin=1;then();return}const from={x:m.kl.x,y:m.kl.y},r=rivalShot();g.ph='rival';g.ra={pts:r.pts,i:0,msg:r.msg,then,t:0,from}}
 function updRival(){const g=G.golf,ra=g.ra;if(!ra){g.ph='aim';return}const n=ra.pts.length/2;if(ra.i<n){ra.i=Math.min(n,ra.i+(n<10?0.25:1));if(Math.floor(ra.i)%10===0)sfx('chak');return}
@@ -2700,7 +2787,7 @@ function drawQBar(){px(ctx,'#000',0,QB,W,H-QB);if(!S)return;const own=usable(),o
     head=nm+(cnt?' x'+cnt:''),bw=Math.max(head.length,hint.length,...lines.map(l=>l.length))*8+12,bh=30+lines.length*10,bx=clamp(x0+(si-o)*sw+8-bw/2,2,W-2-bw),by=QB-4-bh;
   px(ctx,'#ff7a2f',bx,by,bw,bh);px(ctx,'#140c1c',bx+1,by+1,bw-2,bh-2);txt(head,bx+6,by+5,'#ffe0b0');
   lines.forEach((l,i)=>txt(l,bx+6,by+16+i*10,'#a99db2'));txt(hint,bx+6,by+bh-12,'#7fffd4')}
-const HELP=[['#ff7a2f','CONTROLS'],['','ARROWS/WASD  MOVE'],['','J/Z  SWORD, HOLD TO SPIN'],['','K/X  USE ITEM'],['#a99db2','  HOLD WITH A DISC: CURVE IT'],['','L/C  ROLL, HOLD TO SPRINT'],['','SPACE  JUMP'],['','Q/E  NEXT ITEM'],['#a99db2','  HOLD FOR THE QUICK BAR'],['','ENTER  PAUSE    M  MUSIC'],['#a99db2','TOUCH: ITEM BUTTON IS E'],['#a99db2','PAD: A B X Y, BUMPERS Q/E'],['#ff7a2f','THE ROUND'],['','STEP ON A GLOWING TEE BOX'],['','BEAT THE KEEPER BELOW'],['','THEN PAR THE HOLE: A PIECE'],['','HOLES GO IN ORDER'],['','RINGS NEED EARLIER ITEMS'],['','RUINS WARP TO TEES'],['','  AND THE HOLE OF THE DAY'],['#ff7a2f','GOLF'],['','ARROWS MOVE THE MARKER'],['','B: HYZER/STRAIGHT/ANHYZER'],['','Q/E: PICK A DISC'],['','A: STANCE. A AGAIN TO PLANT'],['','PAST THE LINE: FOOT FAULT'],['','A: POWER, A: RELEASE'],['','30 FT: PUTT IN THE CHAINS'],['','PAR OR BETTER BREAKS A SEAL'],['#ff7a2f','FIGHTING'],['','GREEN BAR IS STAMINA'],['','SWING AT SHOTS TO PARRY'],['','FULL HEARTS: SWORD BEAM'],['','SWORD KILLS LEVEL IT UP'],['','BRACKETS MARK ELITE FOES'],['#ff7a2f','DISCS'],['','PUTTER, FREE: DAZES'],['','  WEAK AND DAZED: PUTT KO'],['','MIDRANGE 1 GEM: FLIERS'],['','DRIVER 2 GEMS: HARDEST'],['','  PIERCES TWO FOES'],['','  CRACKS HEAVY ARMOR'],['','NO NEED TO FETCH THEM'],['','EACH DISC LEVELS UP:'],['','  HITS COUNT, MISSES COST'],['','  NEVER HARDER THAN A SWORD'],['','KEEPERS OF 9 18 27 GUARD:'],['','  BEND A DISC INTO THEM'],['#ff7a2f','PACK'],['','POTIONS: DRINK WHEN YOU LIKE'],['','SCROLLS: MAGIC ON A SCREEN'],['','MUSHROOMS: WORK AT ONCE'],['','SMART TOOL PICKS THE RIGHT'],['','  ITEM FOR ROCKS AND RINGS'],['','CADDIE BELL: LENNY ON/OFF'],['','EYE ROOMS: CURVE A DISC'],['','PRO SHOPS SELL UPGRADES'],['#ff7a2f','PEOPLE'],['','A: TALK. PICK A REPLY'],['','B: WALK AWAY'],['','THEY REMEMBER YOU'],['','JOBS: YELLOW ON THE MAP'],['','DONE: WHITE, GO BACK'],['','PURPLE: A HINT'],['','TALK THIEVES DOWN'],['','  OR FIGHT, YOUR CHOICE']];  // the HELP pause page, one line each (fits 30 characters)
+const HELP=[['#ff7a2f','CONTROLS'],['','ARROWS/WASD  MOVE'],['','J/Z  SWORD, HOLD TO SPIN'],['','K/X  USE ITEM'],['#a99db2','  HOLD WITH A DISC: CURVE IT'],['','L/C  ROLL, HOLD TO SPRINT'],['','SPACE  JUMP'],['','Q/E  NEXT ITEM'],['#a99db2','  HOLD FOR THE QUICK BAR'],['','ENTER  PAUSE    M  MUSIC'],['#a99db2','TOUCH: ITEM BUTTON IS E'],['#a99db2','PAD: A B X Y, BUMPERS Q/E'],['#ff7a2f','THE ROUND'],['','STEP ON A GLOWING TEE BOX'],['','BEAT THE KEEPER BELOW'],['','THEN PAR THE HOLE: A PIECE'],['','HOLES GO IN ORDER'],['','RINGS NEED EARLIER ITEMS'],['','RUINS WARP TO TEES'],['','  AND THE HOLE OF THE DAY'],['#ff7a2f','GOLF'],['','ARROWS MOVE THE MARKER'],['','B: HYZER/STRAIGHT/ANHYZER'],['','Q/E: PICK A DISC'],['','A: SWING. A: SET POWER'],['','  WHITE LINE = 100%'],['','  ORANGE: FARTHER, HARDER'],['','  RED: FOOT FAULT, +1'],['','A ON THE GREEN MARK: CLEAN'],['','  EARLY PULLS, LATE PUSHES'],['','ROUGH: 25% LESS RANGE'],['','DISCS SKID AFTER LANDING'],['','OB/WATER: +1, DROP WHERE'],['','  IT LEFT PLAY'],['','MANDO: PASS ON THE ARROW'],['','  SIDE OR +1 AND REDO'],['','30 FT: PUTT. AIM FOR WIND'],['','  STOP NEEDLE AT DISTANCE'],['','  UPHILL NEEDS MORE'],['','PLAY THE HOLE OUT:'],['','  PAR OR BETTER BREAKS A SEAL'],['','  PAR+3: YOU PICK UP'],['#ff7a2f','FIGHTING'],['','GREEN BAR IS STAMINA'],['','SWING AT SHOTS TO PARRY'],['','FULL HEARTS: SWORD BEAM'],['','SWORD KILLS LEVEL IT UP'],['','BRACKETS MARK ELITE FOES'],['#ff7a2f','DISCS'],['','PUTTER, FREE: DAZES'],['','  WEAK AND DAZED: PUTT KO'],['','MIDRANGE 1 GEM: FLIERS'],['','DRIVER 2 GEMS: HARDEST'],['','  PIERCES TWO FOES'],['','  CRACKS HEAVY ARMOR'],['','NO NEED TO FETCH THEM'],['','EACH DISC LEVELS UP:'],['','  HITS COUNT, MISSES COST'],['','  NEVER HARDER THAN A SWORD'],['','KEEPERS OF 9 18 27 GUARD:'],['','  BEND A DISC INTO THEM'],['#ff7a2f','PACK'],['','POTIONS: DRINK WHEN YOU LIKE'],['','SCROLLS: MAGIC ON A SCREEN'],['','MUSHROOMS: WORK AT ONCE'],['','SMART TOOL PICKS THE RIGHT'],['','  ITEM FOR ROCKS AND RINGS'],['','CADDIE BELL: LENNY ON/OFF'],['','EYE ROOMS: CURVE A DISC'],['','PRO SHOPS SELL UPGRADES'],['#ff7a2f','PEOPLE'],['','A: TALK. PICK A REPLY'],['','B: WALK AWAY'],['','THEY REMEMBER YOU'],['','JOBS: YELLOW ON THE MAP'],['','DONE: WHITE, GO BACK'],['','PURPLE: A HINT'],['','TALK THIEVES DOWN'],['','  OR FIGHT, YOUR CHOICE']];  // the HELP pause page, one line each (fits 30 characters)
 function updPause(){if(IN.pst||IN.pb){G.mode='play';sfx('sel');return}if(IN.pl||IN.pr){G.ppage=((G.ppage||0)+(IN.pr?1:3))%4;G.dcur=G.dcur||0;sfx('sel')}
   if(G.ppage===3){const mx=HELP.length-HELP_ROWS;let h=G.hscr||0;if(IN.pu)h-=3;if(IN.pd)h+=3;h=clamp(h,0,mx);if(h!==(G.hscr||0)){G.hscr=h;sfx('text')}return}
   if(G.ppage===2){const N=GDISCS.length;if(IN.pL||IN.pu){G.dcur=(G.dcur+N-1)%N;sfx('text')}if(IN.pR||IN.pd){G.dcur=(G.dcur+1)%N;sfx('text')}return}
@@ -3117,14 +3204,14 @@ function draw(){ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;
   if(G.mode==='title'){drawTitle();return}
   px(ctx,'#000',0,0,W,H);
   const sk=G.shake>0?Math.min(3,1+G.shake/4):0,sx=sk?Math.round((R()-0.5)*2*sk):0,sy=sk?Math.round((R()-0.5)*2*sk):0;
-  ctx.save();ctx.beginPath();ctx.rect(0,HUD,PW,PH);ctx.clip();ctx.translate(sx,HUD+sy);if(G.bf.flip>0&&G.mode!=='trans'){ctx.translate(0,PH);ctx.scale(1,-1)}if(G.bf.rainbow>0)ctx.filter='hue-rotate('+((G.t*4)%360)+'deg)';
+  const gv=G.mode==='golf'&&G.golf;ctx.save();ctx.beginPath();if(gv)ctx.rect(0,0,PW,GPH);else ctx.rect(0,HUD,PW,PH);ctx.clip();ctx.translate(sx,(gv?0:HUD)+sy);if(G.bf.flip>0&&G.mode!=='trans'){ctx.translate(0,PH);ctx.scale(1,-1)}if(G.bf.rainbow>0)ctx.filter='hue-rotate('+((G.t*4)%360)+'deg)';
   if(G.mode==='trans'){const tr=G.tr,k=tr.t/32,d=tr.dir;let ox=0,oy=0,nx=0,ny=0;
     if(d===1){ox=-k*PW;nx=(1-k)*PW}else if(d===3){ox=k*PW;nx=-(1-k)*PW}else if(d===2){oy=-k*PH;ny=(1-k)*PH}else{oy=k*PH;ny=-(1-k)*PH}
     ctx.drawImage(tr.old,Math.round(ox),Math.round(oy));ctx.drawImage(G.bg,Math.round(nx),Math.round(ny));drawPlayer(Math.round(nx),Math.round(ny))}
   else if(G.mode==='golf'&&G.golf)drawGolf();
   else drawWorld();
   ctx.filter='none';ctx.restore();
-  drawHUD();drawQBar();if(G.mode==='golf')golfCoach();
+  if(!(G.mode==='golf'&&G.golf))drawHUD();drawQBar();if(G.mode==='golf')golfCoach();
   if(G.mode==='pause')drawPause();
   if(G.mode==='over')drawOver();
   if(G.mode==='win')drawWin();

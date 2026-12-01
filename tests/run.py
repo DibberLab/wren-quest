@@ -76,19 +76,18 @@ return {checks:Q.WW*Q.WH+dl.length+Q.CAVS.length,bad};"""
 GOLF = PRE + r"""
 const bad=[],out=[];
 const aimFor=(lie,mk,cv)=>{const Tg=Math.hypot(mk.x-lie.x,mk.y-lie.y),base=Math.atan2(mk.y-lie.y,mk.x-lie.x);let a=base,D=Tg;for(let i=0;i<5;i++){const e=Q.golfPath(lie.x,lie.y,a,D,cv),ch=Math.hypot(e.x-lie.x,e.y-lie.y)||1;a-=Math.atan2(e.y-lie.y,e.x-lie.x)-base;D*=Tg/ch}return{a,D}};
-const fly=(c,lie,a,D,cv,gd)=>{const wk0=gd.wind;const v0=Math.sqrt(2*0.05*Math.max(1,D));let x=lie.x,y=lie.y,v=v0,t=0;const Tt=v0/0.05,zm=Math.min(18,6+12*D/Q.GOLF_MAX);let hit=0;
-  while(v>0){const sp=v/v0;a+=cv*0.022*(0.25+(1-sp)*1.2);const wk=wk0*Q.gustK(c,t);x+=Math.cos(a)*v+c.wind.x*wk;y+=Math.sin(a)*v+c.wind.y*wk;v-=0.05;t++;const z=zm*Math.sin(Math.PI*Math.min(1,t/Tt));
-    if(Math.hypot(x-c.bk.x,y-c.bk.y)<7&&z<10){if(sp<0.85)return{in:1};if(!hit){hit=1;v*=0.3;a+=Math.PI}}
-    for(const tr of c.trees)if(z<13&&Math.hypot(x-tr.x,y-tr.y)<tr.r+2){const sx=x-Math.cos(a)*4,sy=y-Math.sin(a)*4;if(c.water.some(w=>sx>=w.x&&sx<=w.x+w.w&&sy>=w.y&&sy<=w.y+w.h))return{ob:1};return{x:sx,y:sy}}if(x<4||x>252||y<4||y>c.L-4)return{ob:1}}
-  if(c.water.some(w=>x>=w.x&&x<=w.x+w.w&&y>=w.y&&y<=w.y+w.h))return{ob:1};return{x,y}};
-// the bot only carries the discs a player has by that hole (putter, plus each keeper's drop up to it)
+// the bot only carries the discs a player has by that hole (putter, plus each keeper's drop up to it), and throws through the game's own flight (golfSim)
 const bagFor=n=>['disc_putt'].concat(Object.entries(Q.TUNE.golf.discAt).filter(([k])=>+k<=n).map(([,d])=>d)).map(k=>Q.TUNE.golf.discs[k]);
-const choose=(c,lie,bag)=>{let best=null,bd=1e9;const dB=Math.hypot(c.bk.x-lie.x,c.bk.y-lie.y);
-  for(const gd of bag)for(let r=Math.min(gd.max*(c.rangeK||1),dB+10);r>=20;r-=Math.max(10,r*0.12))for(let da=-0.9;da<=0.9;da+=0.08){const ang=Math.atan2(c.bk.y-lie.y,c.bk.x-lie.x)+da,mk={x:lie.x+Math.cos(ang)*r,y:lie.y+Math.sin(ang)*r};
-    for(const sh of [-0.75,0,0.75]){const cv=sh*gd.cv+(gd.turn||0),s=aimFor(lie,mk,cv),res=fly(c,lie,s.a,s.D,cv,gd);if(res.ob)continue;const d=res.in?-1:Math.hypot(c.bk.x-res.x,c.bk.y-res.y);if(d<bd){bd=d;best=res}}}return best};
-for(const h of Q.HOLES){if(h.par<3||h.par>4)bad.push('hole '+h.n+' is par '+h.par);const c=Q.golfCourse(h);let lie={x:c.tee.x,y:c.tee.y},st=0,done=0;
-  while(st<h.par&&!done){if(Math.hypot(c.bk.x-lie.x,c.bk.y-lie.y)<=Q.PUTT_FT){st++;done=1;break}const r=choose(c,lie,bagFor(h.n));st++;if(!r){break}if(r.in){done=1;break}lie={x:r.x,y:r.y}}
-  out.push(h.n+':'+(done?st:'X')+'/'+h.par);if(!done||st>h.par)bad.push('hole '+h.n+' not makeable in par by perfect play')}
+const choose=(c,lie,bag)=>{let best=null,bd=1e9;const dB=Math.hypot(c.bk.x-lie.x,c.bk.y-lie.y),lk=Q.golfLieAt(c,lie.x,lie.y)==='rough'?Q.TUNE.golf.hole.rough:1;
+  for(const gd of bag)for(let r=Math.min(gd.max*(c.rangeK||1)*lk,dB+10);r>=20;r-=Math.max(10,r*0.12))for(let da=-1.1;da<=1.1;da+=0.07){const ang=Math.atan2(c.bk.y-lie.y,c.bk.x-lie.x)+da,mk={x:lie.x+Math.cos(ang)*r,y:lie.y+Math.sin(ang)*r};
+    for(const sh of [-0.75,0,0.75]){const cv=sh*gd.cv+(gd.turn||0),s=aimFor(lie,mk,cv),res=Q.golfSim(c,lie,s.a,s.D,cv,gd);if(res.kind!=='in'&&res.kind!=='lie')continue;const d=res.kind==='in'?-1:Math.hypot(c.bk.x-res.x,c.bk.y-res.y);if(d<bd){bd=d;best=res}}}return best};
+const feats={};
+for(const h of Q.HOLES){if(h.par<3||h.par>4)bad.push('hole '+h.n+' is par '+h.par);const c=Q.golfCourse(h);for(const t of c.tags)feats[t.split(':')[0]]=(feats[t.split(':')[0]]||0)+1;let lie={x:c.tee.x,y:c.tee.y},st=0,done=0;
+  if(Q.golfWet(c,c.tee.x,c.tee.y)||Q.golfOB(c,c.tee.x,c.tee.y)||Q.golfWet(c,c.bk.x,c.bk.y)||Q.golfOB(c,c.bk.x,c.bk.y))bad.push('hole '+h.n+': tee or basket in a hazard');
+  if(c.trees.some(t=>Math.hypot(t.x-c.bk.x,t.y-c.bk.y)<t.r+8||Math.hypot(t.x-c.tee.x,t.y-c.tee.y)<t.r+8))bad.push('hole '+h.n+': a tree on the tee or the basket');
+  while(st<h.par&&!done){if(Math.hypot(c.bk.x-lie.x,c.bk.y-lie.y)<=Q.PUTT_FT){st++;done=1;break}const r=choose(c,lie,bagFor(h.n));st++;if(!r){break}if(r.kind==='in'){done=1;break}lie={x:r.x,y:r.y}}
+  out.push(h.n+':'+(done?st:'X')+'/'+h.par);if(!done||st>h.par)bad.push('hole '+h.n+' not makeable in par by perfect play ('+c.tags.join(',')+')')}
+out.push('features '+Object.entries(feats).map(([k,v])=>k+' '+v).join(', '));
 return {checks:Q.HOLES.length,bad,info:out.join(' ')};"""
 
 FLOWS = PRE + r"""
@@ -103,13 +102,13 @@ step(!!Q.G.tee,'hole 1 tee box exists');if(onTee())waitDun()
 step(Q.G.room.kind==='dun'&&Q.G.dn===Q.HD0+1,'sinking hole 1 enters its dungeon');
 const b=Q.G.dg.boss;b.t=Q.dunTiles(b);Q.setRoom(b);Q.P.x=112;Q.P.y=124;Q.onEnter();Q.G.mode='play';T(200);const boss=Q.G.ents.find(e=>e.boss);step(!!boss,'boss spawns');
 if(boss){boss.inv=0;Q.hitEnemy(boss,99999,boss.x,boss.y);T(140);adv()}step(Q.G.mode==='golf'&&!Q.G.golf.admin,'boss death starts the golf challenge');step(Q.S.items.disc_mid===1,'hole 1 keeper drops the Midrange');
-let g=Q.G.golf;if(g){g.strokes=g.c.par;g.ph='land';g.lt=1;T(3);step(g.ph==='retry'&&!Q.G.ents.some(e=>e.boss&&!e.dead),'over par replays with no boss');T(60);press('KeyJ');step(g.ph==='aim'&&g.tries===2&&g.strokes===0,'replay restarts the hole');
+let g=Q.G.golf;if(g){g.strokes=g.c.par+Q.TUNE.golf.pickUp;g.ph='land';g.lt=1;T(3);step(g.ph==='retry'&&!Q.G.ents.some(e=>e.boss&&!e.dead),'picking up over par replays with no boss');T(60);press('KeyJ');step(g.ph==='aim'&&g.tries===2&&g.strokes===0,'replay restarts the hole');
   // three fails cost one heart container
-  const mh=Q.S.maxHp;for(let k=0;k<2;k++){g.strokes=g.c.par;g.ph='land';g.lt=1;T(3);T(60);press('KeyJ')}step(Q.S.maxHp===mh-2,'third failed try costs a heart container');
-  for(let k=0;k<3;k++){g.strokes=g.c.par;g.ph='land';g.lt=1;T(3);T(60);press('KeyJ')}step(Q.S.maxHp===mh-2,'a hole never takes a second heart container');
-  // putting mini-game: lock inside the chains
+  const mh=Q.S.maxHp;for(let k=0;k<2;k++){g.strokes=g.c.par+3;g.ph='land';g.lt=1;T(3);T(60);press('KeyJ')}step(Q.S.maxHp===mh-2,'third failed try costs a heart container');
+  for(let k=0;k<3;k++){g.strokes=g.c.par+3;g.ph='land';g.lt=1;T(3);T(60);press('KeyJ')}step(Q.S.maxHp===mh-2,'a hole never takes a second heart container');
+  // putting: aim off for the wind, stop the needle at the distance the slope asks for
   g.lie={x:g.c.bk.x,y:g.c.bk.y+20};g.strokes=0;g.ph='land';g.lt=1;T(3);step(g.ph==='putt','within 30 ft starts the putting mini-game');
-  const p=g.pt;T(12);p.x=p.ox;press('KeyJ');T(7);p.y=p.oy;press('KeyJ');T(45);step(g.made===1&&g.ph==='done','putt inside the chains is made');
+  const p=g.pt;T(12);p.aim=p.ideal;press('KeyJ');T(6);step(p.ph==='pow','A starts the putt meter');p.pw=p.E-0.2;press('KeyJ');T(45);step(g.made===1&&g.ph==='done','a putt aimed off for the wind at the right distance is made');
   T(270);adv();T(5)}
 step(Q.S.shards.includes(Q.HD0+1)&&[...Q.G.room.t].includes(Q.ST),'par gives the crown piece and opens the stairs');
 Q.exitDungeon();T(60);adv();step(Q.G.room.kind==='over'&&Q.G.room.key===h.key,'stairs return to the tee screen');
@@ -125,7 +124,7 @@ Q.G.golf=null;Q.G.mode='play';step(!Q.shopStock({type:'proshop'},0).some(o=>/^di
 fresh();{const h2=Q.HOLES[1],[x2,y2]=h2.key.split(',').map(Number);go(x2,y2);Q.P.x=112;Q.P.y=120;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;Q.G.banner=null;
  Q.S.shards=[Q.HD0+1];if(onTee())waitDun();const d=Q.G.dn,bb=Q.G.dg.boss;bb.t=Q.dunTiles(bb);Q.setRoom(bb);Q.P.x=112;Q.P.y=124;Q.onEnter();Q.G.mode='play';T(200);
  const bs=Q.G.ents.find(e=>e.boss);if(bs){bs.inv=0;Q.hitEnemy(bs,99999,bs.x,bs.y);T(140);adv()}step(Q.G.mode==='golf','hole 2 challenge starts');
- const g2=Q.G.golf;if(g2){g2.strokes=g2.c.par;g2.ph='land';g2.lt=1;T(3);T(60);press('KeyL');T(2);step(Q.G.mode==='dialog'&&!Q.G.golf,'B on the retry screen walks away');adv();T(80);adv()}
+ const g2=Q.G.golf;if(g2){g2.strokes=g2.c.par+3;g2.ph='land';g2.lt=1;T(3);T(60);press('KeyL');T(2);step(Q.G.mode==='dialog'&&!Q.G.golf,'B on the retry screen walks away');adv();T(80);adv()}
  step(Q.G.room.kind==='over'&&Q.G.room.key===h2.key,'walking away returns to the tee screen');step(!Q.S.shards.includes(Q.HD0+2),'walking away gives no crown piece');
  Q.enterDungeon(d);T(60);adv();Q.G.mode='play';const b3=Q.G.dg.boss;b3.t=Q.dunTiles(b3);Q.setRoom(b3);Q.P.x=112;Q.P.y=124;Q.onEnter();Q.G.mode='play';T(60);
  step(!Q.G.ents.some(e=>e.boss),'coming back: the keeper stays down');for(let i=0;i<300&&Q.G.mode!=='golf';i++){if(Q.G.mode==='dialog')adv();else T(1)}step(Q.G.mode==='golf'&&Q.G.golf.h.n===2,'coming back resumes the hole challenge (mode '+Q.G.mode+', hp '+Q.S.hp+', room '+Q.G.room.kind+(Q.G.dlg&&Q.G.dlg.pages?', dlg '+Q.G.dlg.pages.flat().join(' ').slice(0,50):'')+')');
@@ -136,7 +135,7 @@ Q.newGame();step(Q.G.mode==='scene'&&Q.G.scene.name==='opening','new game opens 
 Q.newGame();Q.G.scene=null;Q.G.mode='play';Q.G.dlg=null;step(Q.S.items.disc_putt===1&&Q.S.sel==='disc_putt'&&!Q.S.items.sword,'a new game starts with the putter in hand');
 Q.P.x=112;Q.P.y=120;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;Q.G.banner=null;step(!!Q.G.tee,'the first tee box is on the start screen');
 if(onTee())for(let i=0;i<200&&Q.G.mode!=='golf';i++)T(1);step(Q.G.mode==='golf'&&Q.G.golf.tut&&Q.G.room.kind==='over','stepping on it opens the practice hole, not the dungeon');
-if(Q.G.golf){const g=Q.G.golf,mh=Q.S.maxHp;for(let k=0;k<3;k++){g.strokes=3;Q.golfAfter();step(g.ph==='retry','practice over par replays');Q.golfReset()}step(Q.S.maxHp===mh,'missing practice three times costs no heart');
+if(Q.G.golf){const g=Q.G.golf,mh=Q.S.maxHp;for(let k=0;k<3;k++){g.strokes=6;Q.golfAfter();step(g.ph==='retry','practice: picking up replays');Q.golfReset()}step(Q.S.maxHp===mh,'missing practice three times costs no heart');
  g.made=1;g.strokes=2;g.ph='done';g.t=120;K.KeyJ=1;T(1);K.KeyJ=0;T(2);step(Q.G.mode==='dialog'&&Q.S.beats.includes('practice'),'finishing practice calls Wren to the groundskeeper')}
 Q.G.mode='play';Q.G.dlg=null;Q.setRoom(Q.genScreen(18,23));Q.P.x=112;Q.P.y=120;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;Q.G.banner=null;if(onTee())T(200);step(Q.G.mode!=='golf'&&Q.G.room.kind==='over','no sword yet: stepping on it again does not drop into the dungeon');
 Q.newGame();Q.G.scene=null;Q.G.mode='play';Q.G.dlg=null;Q.startGolf(0,1);T(3);if(step(!!Q.G.golf,'the practice hole opens again'+' (mode '+Q.G.mode+')')){Q.G.golf.ph='retry';Q.G.golf.t=60;K.KeyL=1;T(1);K.KeyL=0;T(2);step(Q.G.mode!=='golf'&&Q.S.beats.includes('practice'),'B skips the practice hole')}
@@ -234,7 +233,7 @@ fresh();go(18,23);Q.openAdmin();step(Q.G.mode!=='admin','admin menu needs ?admin
  step(Q.recordScore(h,h.par+1)===''&&Q.S.bk[h.key].s===h.par,'a worse score never replaces the best');step(Q.recordScore(h,h.par-1)==='best'&&Q.medalOf(h)==='silver','a birdie lifts it to silver');
  Q.recordScore(h,h.par-2);step(Q.medalOf(h)==='gold','an eagle is gold');const h2=Q.HOLES[1];Q.recordScore(h2,1);step(Q.medalOf(h2)==='gold','an ace is gold');
  fresh();go(18,23);Q.S.bk={};Q.S.shards=[Q.HD0+4];Q.recordScore(h,h.par);const mh=Q.S.maxHp;Q.startReplay(4);const g=Q.G.golf;step(g&&g.replay&&!g.admin,'a won hole can be replayed');
- if(g){g.ph='aim';for(let k=0;k<3;k++){g.strokes=g.c.par;Q.golfAfter();step(g.ph==='retry','over par on a replay asks to go again');Q.golfReset()}step(Q.S.maxHp===mh,'missing a replay three times costs no heart');
+ if(g){g.ph='aim';for(let k=0;k<3;k++){g.strokes=g.c.par+3;Q.golfAfter();step(g.ph==='retry','over par on a replay asks to go again');Q.golfReset()}step(Q.S.maxHp===mh,'missing a replay three times costs no heart');
  g.strokes=g.c.par-1;g.made=1;g.ph='done';g.t=120;press('KeyJ');step(!Q.G.golf&&Q.S.bk[h.key].s===h.par-1&&Q.G.banner&&/SILVER/.test(Q.G.banner.s),'a better replay sets the best and shows the new medal')}
  Q.startReplay(4);if(step(!!Q.G.golf,'the replay opens again'+' (mode '+Q.G.mode+')')){Q.G.golf.ph='retry';Q.G.golf.t=60;press('KeyL');step(!Q.G.golf&&Q.G.mode==='play','B leaves a replay')}
  fresh();Q.S.bk={};Q.S.cardGold=[];Q.G.heartQ=null;for(const hh of Q.HOLES.slice(0,8))Q.recordScore(hh,hh.par-1);step(!Q.G.heartQ,'eight birdies are not a full card');Q.recordScore(Q.HOLES[8],Q.HOLES[8].par-1);
@@ -311,13 +310,41 @@ step(Q.DUN[Q.HD0+1].lvl===1&&Q.DUN[Q.HD0+27].lvl===10&&Q.HOLES.every(h=>h.n===1|
 {fresh();const a=Q.makeEnemy('skeleton',0,0,Q.DUN[Q.HD0+1].lvl),b=Q.makeEnemy('skeleton',0,0,Q.DUN[Q.HD0+27].lvl);step(b.hp>a.hp*1.8&&b.tier===2&&a.tier===0,'a hole 27 skeleton is much tougher than a hole 1 one ('+a.hp+' vs '+b.hp+')')}
 fresh();go(18,23);Q.G.slicks=[];Q.gooAt(100,100,1);step(Q.G.slicks[0].r<=8,'a big goo slick is small now (r '+Q.G.slicks[0].r+')');
 {fresh();const h=Q.HOLES[0],d=Q.HD0+1;Q.S.shards=[d];Q.S.dun[d]={unl:[],keys:[],item:0,boss:1,hc:0,vis:[]};step(!Q.holeDone(1),'a won hole with treasure left is not done');Q.S.dun[d].item=1;Q.S.dun[d].hc=1;step(!Q.holeDone(1),'the puzzle chest is a secret too');Q.S.dun[d].hpc=1;step(Q.holeDone(1),'won with its item, heart and puzzle chest taken, the hole is done');step(Q.holeSecrets(2).some(q=>q[0]==='EYE'),'from hole 2 the curve-room chest counts')}
-// stance: A from aim plants the foot; green is a clean stance, early is off balance, past the line is a foot fault (+1)
-{fresh();go(18,23);Q.startGolf(5);T(3);const g=Q.G.golf;if(step(!!g,'the hole 5 challenge opens for the stance check')){g.ph='aim';g.t=200;g.mk={x:g.lie.x,y:g.lie.y-60};press('KeyJ');step(g.ph==='plant','A in aim goes to the stance');
-  const z=Q.footZone();g.ft=1-z/2;press('KeyJ');step(g.ph==='power'&&!g.offBal&&g.strokes===0,'planting in the green is a clean stance');
-  g.ph='plant';g.ft=0.1;press('KeyJ');step(g.ph==='power'&&g.offBal===1,'planting early is off balance');
-  g.ph='plant';g.ft=1.02;g.offBal=0;const s0=g.strokes;press('KeyJ');step(g.strokes===s0+1&&g.ph==='power','past the line is a foot fault: +1');
-  g.ph='plant';g.ft=0;const s1=g.strokes;for(let i=0;i<200&&g.ph==='plant';i++)T(1);step(g.strokes===s1+1,'waiting too long is a foot fault too');
-  step(Q.footZone()>Q.TUNE.golf.foot.zoneMin&&Q.TUNE.golf.foot.zone-27*Q.TUNE.golf.foot.shrink<Q.TUNE.golf.foot.zone,'the green zone narrows on later holes')}Q.G.golf=null;Q.G.mode='play'}
+// the swing (NES style): A starts, A sets power, A on the release mark; past the line is a foot fault (+1); early pulls, late pushes; never pressing is a shank
+{fresh();go(18,23);Q.startGolf(5);T(3);const g=Q.G.golf;if(step(!!g,'the hole 5 challenge opens for the swing check')){const W=Q.TUNE.golf.swing;
+  const aim=()=>{g.ph='aim';g.t=200;g.msg=null;g.lie={x:g.c.tee.x,y:g.c.tee.y};g.lk='tee';g.mk={x:g.lie.x,y:g.lie.y-60};g.pv=null},swing=(pw,rel)=>{aim();press('KeyJ');T(6);g.sw.n=pw;press('KeyJ');T(1);g.sw.n=rel;press('KeyJ')};
+  aim();press('KeyJ');step(g.ph==='swing'&&g.sw.st==='up','A in aim starts the swing');press('KeyL');step(g.ph==='aim','B backs out before power is set');
+  let s0=g.strokes;swing(0.98,0.005);step(g.ph==='fly'&&g.strokes===s0&&/CLEAN/.test(g.msg.s),'power by the white line and A on the mark is clean ('+(g.msg&&g.msg.s)+')');
+  s0=g.strokes;swing(W.line+0.02,0.005);step(g.strokes===s0+1&&/FOOT FAULT/.test(g.msg.s),'past the line is a foot fault: +1');
+  swing(0.9,0.15);step(/PULLED LEFT/.test(g.msg.s),'early pulls left');swing(0.9,-0.12);step(/PUSHED RIGHT/.test(g.msg.s),'late pushes right');
+  aim();s0=g.strokes;press('KeyJ');for(let i=0;i<500&&g.ph==='swing';i++)T(1);step(g.ph==='fly'&&g.strokes===s0+1,'never pressing: the meter maxes out past the line and the release is a shank');
+  {aim();const D0=Q.golfAim().D;press('KeyJ');T(6);g.sw.n=W.rip+0.05;press('KeyJ');T(1);g.sw.n=0.005;press('KeyJ');step(g.disc&&g.disc.D>D0*1.03,'the rip zone throws past the marker')}
+  step(W.speed+27*W.perHole>W.speed*1.4,'the needle is faster on later holes')}Q.G.golf=null;Q.G.mode='play'}
+// the par rule: the hole is played out; par or better wins; holing out over par replays; at par+3 you pick up
+{fresh();go(18,23);Q.startGolf(5);T(3);const g=Q.G.golf;if(g){g.ph='aim';g.strokes=g.c.par;g.lie={x:g.c.bk.x,y:g.c.bk.y+80};g.disc={x:g.lie.x,y:g.lie.y};Q.golfAfter();step(g.ph==='aim','reaching par without holing out plays on');
+  g.strokes=g.c.par+1;Q.golfIn();g.t=120;press('KeyJ');step(g.ph==='retry'&&/BOGEY/.test(g.why),'holing out over par is a bogey: try again');
+  Q.golfReset();g.strokes=g.c.par+Q.TUNE.golf.pickUp;Q.golfAfter();step(g.ph==='retry'&&g.why==='PICKED UP','at par+3 you pick up')}Q.G.golf=null;Q.G.mode='play'}
+// hole design: fairway and rough, OB, gaps, chutes, guards, islands, mandos; penalties drop where the disc left play
+{const cs=Q.HOLES.map(h=>Q.golfCourse(h)),has=t=>cs.filter(c=>c.tags.some(x=>x.startsWith(t))).length,flat=c=>Object.assign({},c,{trees:[],water:[],ob:[],mando:null,wind:{x:0,y:0,s:0,a:0},gust:0});
+  step(has('OB')>=5&&has('GAP')>=4&&has('CHUTE')>=4&&has('GUARDED')>=4&&has('ISLAND')+has('PENINSULA')>=2&&has('MANDO')>=2,'the course has OB, gaps, chutes, guards, islands and mandos ('+['OB','GAP','CHUTE','GUARDED','ISLAND','PENINSULA','MANDO'].map(t=>t+' '+has(t)).join(', ')+')');
+  step(cs[0].tags.length===0&&!cs[0].ob.length&&!cs[0].mando,'hole 1 stays plain');
+  step(cs.every(c=>Q.golfTags(c).every(l=>l.length<=30)),'every hole card line fits');
+  const ci=cs.find(c=>c.water.some(w=>w.ring)),ring=ci&&ci.water.find(w=>w.ring);if(step(!!ring,'there is an island or peninsula green')){step(Q.golfWet(ci,ring.x,ring.y-(ring.ri+ring.ro)/2)||Q.golfWet(ci,ring.x-(ring.ri+ring.ro)/2,ring.y),'the ring round the island is water');step(!Q.golfWet(ci,ring.x,ring.y),'the island itself is dry');const f=Q.lieFix(ci,ring.x+(ring.ri+3),ring.y);step(!Q.golfWet(ci,f.x,f.y),'a lie never ends in the ring')}
+  const cm=cs.find(c=>c.mando);if(step(!!cm,'a hole has a mando')){const m=cm.mando,c2=Object.assign(flat(cm),{mando:m});
+    const wrong=Q.golfSim(c2,{x:m.x-m.side*24,y:m.y+40},-Math.PI/2,90,0,{wind:0}),right=Q.golfSim(c2,{x:m.x+m.side*24,y:m.y+40},-Math.PI/2,90,0,{wind:0});step(wrong.kind==='mando'&&right.kind==='lie','passing a mando on the wrong side is a penalty, the right side is fine')}
+  const c3=flat(cs[4]),st={x:128,y:c3.L-30};c3.path=[st,{x:128,y:20}];c3.fw=30;const sk=Q.golfSim(c3,st,-Math.PI/2,150,0,{wind:0}),pe=Q.golfPath(st.x,st.y,-Math.PI/2,150,0);step(st.y-sk.y>st.y-pe.y+150*0.06,'a disc skids on after landing on the fairway');
+  const an=Q.golfSim(c3,st,-Math.PI/2,150,0.6,{wind:0}),hy=Q.golfSim(c3,st,-Math.PI/2,150,-0.6,{wind:0}),skid=(r,cv)=>{const e=Q.golfPath(st.x,st.y,-Math.PI/2,150,cv);return Math.hypot(r.x-e.x,r.y-e.y)};step(skid(an,0.6)>skid(hy,-0.6)*1.8,'an anhyzer skids farther than a hyzer');
+  fresh();go(18,23);const hn=cs.findIndex(c=>c.ob.length)+1;Q.startGolf(hn);T(3);const g=Q.G.golf;if(g){const c=g.c;g.ph='aim';g.strokes=0;let ob=null;for(let y=c.L-70;y>50&&!ob;y-=8)for(let x=8;x<248;x+=6)if(Q.golfOB(c,x,y)&&!Q.golfWet(c,x,y)&&!c.trees.some(t=>Math.hypot(t.x-x,t.y-y)<12)){ob={x,y};break}
+    g.disc={x:ob.x,y:ob.y,a:0,D:0,last:{x:c.tee.x,y:c.tee.y-30},gd:Q.gDisc()};Q.golfEnd('stop');step(g.strokes===2&&!Q.golfOB(c,g.lie.x,g.lie.y)&&/OUT OF BOUNDS/.test(g.msg.s),'out of bounds: +1 and a drop back in bounds');
+    g.lk='rough';const m0=Q.discStat(g.bag[g.di]).max;step(Q.gDisc().max===Math.round(m0*(g.c.rangeK||1)*Q.TUNE.golf.hole.rough),'the rough cuts the range');g.lk='fair'}Q.G.golf=null;Q.G.mode='play'}
+// putting: the slope asks for more uphill; long misses roll away downhill; Lenny reads it
+{fresh();go(18,23);Q.startGolf(12);T(3);const g=Q.G.golf;if(g){const c=g.c;c.gr={a:Math.PI/2,s:1};c.wind={x:0.1,y:0,s:0.1,a:0};g.lie={x:c.bk.x,y:c.bk.y+25};Q.startPutt();const p=g.pt;
+  step(p.elev>0&&p.E>p.d,'from below the basket the putt is uphill and needs more ('+p.elev.toFixed(1)+' ft up)');step(p.drift>0&&p.ideal<0,'a wind from the left drifts the putt right; aim left');
+  p.aim=p.ideal;p.pw=p.E-3;Q.puttResolve();step(!p.made&&/SHORT/.test(p.res),'short is short');
+  p.made=0;p.res='';p.land=null;p.spit=0;p.aim=p.ideal;p.pw=p.E+p.lw+6;Q.puttResolve();step(!p.made&&/PAST/.test(p.res)&&p.land&&p.land.y>c.bk.y+3,'too hard flies past and rolls away downhill');
+  p.made=0;p.aim=p.ideal+p.tol+1;p.pw=p.E;Q.puttResolve();step(!p.made&&/RIGHT/.test(p.res),'aimed too far right misses right');
+  g.lie={x:c.bk.x,y:c.bk.y+2};Q.startPutt();step(g.pt.ph==='tap','from 2 ft it is a tap-in');
+  Q.S.lenny=1;Q.S.lennyOff=0;g.lie={x:c.bk.x,y:c.bk.y+25};g.msg=null;Q.startPutt();step(g.msg&&/LENNY: AIM/.test(g.msg.s),'Lenny reads the putt when he is with you');Q.S.lenny=0}Q.G.golf=null;Q.G.mode='play'}
 // Lenny the caddie: joins after the first piece, follows, fetches a dropped disc, points to the next hole, reads the wind
 {fresh();Q.S.lenny=0;go(18,23);Q.G.mode='play';Q.S.shards=[Q.HD0+1];Q.playScene('first');for(let i=0;i<20&&Q.G.mode==='scene';i++){K.Enter=1;T(1);K.Enter=0;T(30)}
  step(Q.S.lenny===1&&Q.G.mode==='dialog'&&/LENNY/.test(Q.G.dlg.pages.flat().join(' ')),'Lenny joins after the first crown piece');adv();adv();Q.G.mode='play';Q.G.dlg=null;
@@ -662,10 +689,12 @@ prac('putt',g=>{g.lie={x:g.c.bk.x,y:g.c.bk.y+25};Q.startPutt()});prac('retry',g=
 shot('hud crown complete',()=>{worst();go(18,23);Q.S.shards=[];for(let i=1;i<=27;i++)Q.S.shards.push(Q.HD0+i)});
 shot('hud crown new piece',()=>{worst();go(18,23);Q.S.shards=[];for(let i=1;i<=12;i++)Q.S.shards.push(Q.HD0+i);Q.drawHUD();Q.S.shards.push(Q.HD0+20);Q.drawHUD()});
 golf('aim',g=>{g.ph='aim';g.t=200;g.mk={x:g.lie.x,y:g.lie.y-210};g.pv=null});
-golf('power',g=>{g.ph='power';g.pw=1.1});
+golf('swing up',g=>{g.ph='swing';g.sw={st:'up',n:0.7,p:0,t:9}});golf('swing back',g=>{g.ph='swing';g.sw={st:'back',n:0.2,p:1.08,t:30}});golf('swing foot fault',g=>{g.ph='swing';g.sw={st:'back',n:1.12,p:1.15,t:30};g.msg={s:'GOOSE: FOOT FAULT! +1',c:'#fff',t:50}});
 golf('lenny wind',g=>{g.ph='aim';g.msg={s:'LENNY: PUSHES RIGHT, AIM LEFT',c:'#a0d0ff',t:50}});for(const w of ['rain','snow','fog','gusts']){golf('weather intro '+w,g=>{g.c.weather=w;g.ph='intro';g.t=20});golf('weather aim '+w,g=>{g.c.weather=w;g.c.gust=w==='gusts'?0.7:0;g.ph='aim';g.t=200})}
-golf('stance',g=>{g.ph='plant';g.ft=0.7});golf('foot fault msg',g=>{g.ph='plant';g.ft=0.7;g.msg={s:'GOOSE: FOOT FAULT! +1',c:'#fff',t:50}});prac('stance',g=>{g.ph='plant';g.ft=0.5});
-golf('release',g=>{g.ph='rel';g.pw=1;g.rel=0.9});
+golf('rough lie',g=>{g.ph='aim';g.t=200;g.lk='rough'});prac('swing',g=>{g.ph='swing';g.sw={st:'up',n:0.5,p:0,t:9}});prac('release',g=>{g.ph='swing';g.sw={st:'back',n:0.3,p:0.9,t:40}});
+golf('done over par',g=>{g.ph='done';g.made=1;g.over=1;g.strokes=g.c.par+2;g.t=50});golf('picked up',g=>{g.ph='retry';g.t=80;g.why='PICKED UP';g.failed=1});
+const putt=(name,f)=>golf('putt '+name,g=>{g.lie={x:g.c.bk.x+9,y:g.c.bk.y+28};g.c.gr={a:1,s:1};Q.startPutt();f(g.pt)});putt('aim',p=>{p.aim=-8.5});putt('power',p=>{p.ph='pow';p.pw=p.max*0.97;p.t=20});putt('miss',p=>{p.ph='miss';p.t=20;p.res='TOO HARD, FLIES PAST ROLLS AWAY';p.land={x:Q.G.golf.lie.x,y:Q.G.golf.c.bk.y-12}});putt('tap',p=>{p.ph='tap'});putt('in',p=>{p.ph='in';p.made=1;p.t=10;p.res='SLAMMED THE CHAINS!'});
+for(const n of [3,8,11,15,19,24])shot('hole '+n+' intro',()=>{worst();go(18,23);Q.startGolf(n);T(5);const g=Q.G.golf;g.ph='intro';g.t=20;g.admin=false;g.c.weather='fog'});
 golf('retry heart lost',g=>{g.ph='retry';g.t=80;g.heartLost=1;g.failed=1});
 golf('retry',g=>{g.ph='retry';g.t=80;g.heartLost=0;g.fails=1;g.failed=1});
 golf('retry no hearts at stake',g=>{g.ph='retry';g.t=80;g.heartLost=0;g.fails=4;g.failed=1;Q.S.golfLost={27:1}});golf('intro leave',g=>{g.ph='intro';g.t=40;g.admin=false});
@@ -727,7 +756,7 @@ for(let h=1;h<=27;h++){const H=Q.HOLES[h-1],[hx,hy]=H.key.split(',').map(Number)
   const da=Q.TUNE.golf.discAt[h];if(da)step(Q.S.items[da],'hole '+h+' keeper drops the '+da);
   // the bag in hand must reach: the longest disc owned covers the course in par strokes
   {const mx=Math.max(...g.bag.map(k=>Q.discStat(k).max||0));step(mx*(H.par-1)+Q.PUTT_FT>=g.c.L*0.9,'hole '+h+': the discs handed out so far reach ('+mx+' ft x'+(H.par-1)+' vs '+g.c.L+')')}
-  g.lie={x:g.c.bk.x,y:g.c.bk.y+20};g.strokes=H.par-2;g.ph='land';g.lt=1;T(3);if(g.ph==='putt'){const p=g.pt;T(12);p.x=p.ox;press('KeyJ');T(7);p.y=p.oy;press('KeyJ');T(45)}
+  g.lie={x:g.c.bk.x,y:g.c.bk.y+12};g.strokes=H.par-2;g.ph='land';g.lt=1;T(3);if(g.ph==='putt'){const p=g.pt;T(12);p.aim=p.ideal;press('KeyJ');T(6);p.pw=p.E;press('KeyJ');T(45)}
   for(let i=0;i<600&&Q.G.mode==='golf';i++){T(1);if(i%30===0){K.KeyJ=1;T(1);K.KeyJ=0}}drain();
   if(!step(Q.S.shards.includes(d),'hole '+h+' gives its crown piece'))break;
   Q.exitDungeon();T(60);drain();clear();log.push(h)}
