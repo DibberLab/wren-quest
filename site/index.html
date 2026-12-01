@@ -168,6 +168,7 @@ const TUNE={
   // index 3 is the honest King's match at the end of the Night Round (hole 27, mirrored)
   rival:{holes:[9,18,27],powerSd:[0.07,0.05,0.035,0.03],releaseSd:[0.22,0.16,0.1,0.08],puttMiss:[0.4,0.3,0.2,0.15],landSd:[12,10,8,6],maxOver:3,driveFt:30,puttWide:1.35},              // share of moat islands that become Ember thorn rings / Crystal seal rings
   charm:{chance:0.3,chanceOwed:0.6},           // Marebear charm duel chance (owed = while she holds one of your hearts)
+  puz:{plates:[210,170],brazier:[480,380],block:{pushes:8,turns:2},silence:600}, // puzzle timers [holes 1-14, 15-27] in frames; a block plan needs this many pushes and turns
   folk:0.22,                                    // share of eligible overworld screens with a wandering person
   combat:{arena:0.05,duel:0.02,duelGap:7200},  // ambush arenas (share of screens), random champion duel chance per new screen and the frames between them (fewer, by request: side quests over fight screens)
 };
@@ -957,7 +958,7 @@ function dunTiles(o){const D=DUN[o.d],ds=S.dun[o.d],t=new Uint8Array(176).fill(D
   o.doors.forEach((s,dd)=>{if(!s)return;const v=(s==='lock'&&!ds.unl.includes(edgeKey(o,dd)))?LK:DO;if(dd===0){t[7]=v;t[8]=v}else if(dd===2){t[167]=v;t[168]=v}else if(dd===3)t[80]=v;else t[95]=v});
   if(o.boss&&ds.boss)t[87]=ST;
   if(o.trap&&!(o.boss&&ds.boss)){for(let w=2;w<9;w++)for(let c=2;c<14;c++){if(c===7||c===8||w===5||t[w*16+c]!==DF)continue;if(o.trap==='spikes'&&(w===3||w===7)&&c%2===0)t[w*16+c]=SPK;if(o.trap==='crumble'&&(w===3||w===4||w===6||w===7)&&(c<=5||c>=10)&&((c+w)%3!==0))t[w*16+c]=CF}}
-  if(o.puz&&!(DUN[o.d].hole?ds.hps:ds.solved)){const S_=(c,w,v)=>t[w*16+c]=v;if(o.puz==='block'){S_(4,3,PB);S_(11,7,PL)}else if(o.puz==='crystals'){S_(3,2,CS);S_(12,2,CS);S_(12,8,CS);S_(3,8,CS)}else if(o.puz==='braziers'){for(const [c,w] of BZPOS)S_(c,w,BZ)}else if(o.puz==='silence'){S_(5,2,BL);S_(10,2,BL)}else if(o.puz==='plates'){for(const [c,w] of PLPOS)S_(c,w,PL)}}
+  if(o.puz&&!(DUN[o.d].hole?ds.hps:ds.solved)){const S_=(c,w,v)=>t[w*16+c]=v;if(o.puz==='block'){if(!o.bp)o.bp=blockPlan(t,SEED+o.d*977+o.x*31+o.y);for(const [c,w] of o.bp.pil)S_(c,w,BL);S_(o.bp.b[0],o.bp.b[1],PB);S_(o.bp.g[0],o.bp.g[1],PL)}else if(o.puz==='crystals'){S_(3,2,CS);S_(12,2,CS);S_(12,8,CS);S_(3,8,CS)}else if(o.puz==='braziers'){for(const [c,w] of BZPOS)S_(c,w,BZ)}else if(o.puz==='silence'){S_(5,2,BL);S_(10,2,BL)}else if(o.puz==='plates'){for(const [c,w] of PLPOS)S_(c,w,PL)}}
   if(o.curve){for(let w=1;w<=2;w++){t[w*16+4]=BL;for(let c=5;c<=14;c++)t[w*16+c]=PT}for(let c=4;c<=10;c++)t[3*16+c]=BL}  // the eye's pocket is pit floor: nowhere to stand in line with it
   return t}
 const BZPOS=[[3,2],[12,2],[3,8],[12,8],[5,3],[10,7]],PLPOS=[[3,2],[12,2],[3,8],[12,8]];
@@ -1613,7 +1614,44 @@ function talkTo(n){P.atk=0;P.atkHeld=0;P.charge=0;if(n.sign){say(n.text);return}
   say(tx,af)}
 const BOUNTIES=[['slime',20,'SLIMES'],['bat',15,'BATS'],['skeleton',15,'SKELETONS'],['wolf',12,'WOLVES'],['knight',10,'KNIGHTS'],['ghost',10,'GHOSTS']];
 // ---- puzzles ----
-function initPuzzle(rm){const ds=S.dun[rm.d],hole=DUN[rm.d].hole;const riddle={block:'Heavy things long to rest upon the glowing stone. Push.',braziers:'Light every flame before the first one fades. Swords and fire both will do.',silence:'Treasure comes only to those who do nothing at all.',plates:'Four stones remember a footstep. Wake them all before they forget.'}[rm.puz]||('The '+['FIRE','SEA','LEAF','CROWN'][rm.seq[0]]+' wakes the '+['FIRE','SEA','LEAF','CROWN'][rm.seq[1]]+', the '+['FIRE','SEA','LEAF','CROWN'][rm.seq[1]]+' wakes the '+['FIRE','SEA','LEAF','CROWN'][rm.seq[2]]+', and last the '+['FIRE','SEA','LEAF','CROWN'][rm.seq[3]]+'. (Red, blue, green, gold.)');
+// ---- harder puzzles (by request: "make those a little more difficult to figure out") ----------------------------
+// Block rooms get their own pillar layout per dungeon, chosen at load from candidates a solver checks: the block has to
+// travel a route with several pushes and turns. A block wedged where it can never reach the plate slides back home.
+const PFREE=v=>v===DF||v===PL;
+// fewest pushes to get the block from b to the plate at g, with the player starting at p (null if impossible)
+function blockSolve(t,b,g,p){const key=(bc,bw,pc,pw)=>bc+','+bw+'|'+pc+','+pw,start={b:b.slice(),p:p.slice(),n:0,turns:0,last:-1},seen=new Set();
+  const reach=(bc,bw,pc,pw)=>{const R=new Uint8Array(176),q=[pw*16+pc];R[pw*16+pc]=1;while(q.length){const i=q.pop(),c=i%16,w=i>>4;for(const [dx,dy] of DIRS){const nc=c+dx,nw=w+dy,j=nw*16+nc;if(nc<0||nw<0||nc>15||nw>10||R[j]||(nc===bc&&nw===bw)||!PFREE(t[j]))continue;R[j]=1;q.push(j)}}return R};
+  const norm=(bc,bw,R)=>{let m=999;for(let i=0;i<176;i++)if(R[i]){m=i;break}return key(bc,bw,m%16,m>>4)};
+  let R0=reach(b[0],b[1],p[0],p[1]);const qq=[Object.assign(start,{R:R0})];seen.add(norm(b[0],b[1],R0));
+  for(let h=0;h<qq.length&&h<6000;h++){const s=qq[h];if(s.b[0]===g[0]&&s.b[1]===g[1])return s;
+    DIRS.forEach(([dx,dy],d)=>{const pc=s.b[0]-dx,pw=s.b[1]-dy,nc=s.b[0]+dx,nw=s.b[1]+dy;if(pc<0||pw<0||nc<1||nw<1||nc>14||nw>9||!s.R[pw*16+pc]||!PFREE(t[nw*16+nc]))return;
+      const R=reach(nc,nw,s.b[0],s.b[1]),k=norm(nc,nw,R);if(seen.has(k))return;seen.add(k);qq.push({b:[nc,nw],p:[s.b[0],s.b[1]],R,n:s.n+1,turns:s.turns+(s.last>=0&&s.last!==d?1:0),last:d})})}
+  return null}
+// pick a layout: block, plate and pillars, never on the cross corridor (columns 7-8, row 5) so every door stays open
+function blockPlan(t,seed){const r=rng(seed),ri_=(a,b)=>a+Math.floor(r()*(b-a+1)),ok=(c,w)=>c>=2&&c<=13&&w>=2&&w<=8&&c!==7&&c!==8&&w!==5&&t[w*16+c]===DF;
+  for(let tries=0;tries<300;tries++){const b=[ri_(2,13),ri_(2,8)],g=[ri_(2,13),ri_(2,8)];if(!ok(...b)||!ok(...g)||Math.abs(b[0]-g[0])+Math.abs(b[1]-g[1])<6)continue;
+    const T=t.slice(),pil=[];for(let k=0;k<ri_(5,8);k++){const c=ri_(2,13),w=ri_(2,8);if(!ok(c,w)||(c===b[0]&&w===b[1])||(c===g[0]&&w===g[1]))continue;T[w*16+c]=BL;pil.push([c,w])}
+    T[g[1]*16+g[0]]=PL;const s=blockSolve(T,b,g,[7,5]);if(s&&s.n>=TUNE.puz.block.pushes&&s.turns>=TUNE.puz.block.turns)return{b,g,pil,n:s.n}}
+  return{b:[4,3],g:[11,7],pil:[],n:0}}
+// after a push: if the block can no longer reach the plate from anywhere, it slides back to where it started
+function blockStuck(){const rm=G.room,bp=rm.bp;if(!bp||!G.puz||G.puz.done)return;const t=rm.t;let b=null;for(let i=0;i<176;i++)if(t[i]===PB)b=[i%16,i>>4];if(!b)return;
+  if(blockSolve(t,b,bp.g,[Math.floor((P.x+8)/16),Math.floor((P.y+12)/16)]))return;G.puz.stuck=90}
+function updBlockStuck(){const z=G.puz;if(!z||!z.stuck)return;if(--z.stuck>0)return;const rm=G.room,bp=rm.bp;for(let i=0;i<176;i++)if(rm.t[i]===PB){setTile(i%16,i>>4,DF);puff((i%16)*16+8,(i>>4)*16+8,'#c8c0d8',10,1.2)}
+  setTile(bp.b[0],bp.b[1],PB);sfx('low');G.floats.push({x:bp.b[0]*16+8,y:bp.b[1]*16-6,s:'THE STONE SLIDES BACK',t:90,c:'#c8c0d8'})}
+// the silence room: stand still between the two pillars, nowhere else
+const silenceSpot=()=>{const c=Math.floor((P.x+8)/16),w=Math.floor((P.y+12)/16);return c>=6&&c<=9&&w>=2&&w<=3};
+// riddles: a different one per dungeon, and none of them spell it out
+const RIDDLES={block:['Something here was carried in and set down in the wrong place. It has been waiting a long time to be put right.','The plate is hungry. The stone is heavy. Neither can walk.','A stone that rests where it belongs opens what is shut. A stone in a corner rests forever.'],
+  braziers:['Six old hearths, and the cold comes quickly. A host who lights one and dawdles over the next will feast alone.','They go out one by one, the way people forget. Be quicker than forgetting.','Warmth does not keep. Get it all going at once.'],
+  silence:['Between the two who never move, be one who never moves.','The keepers of this room liked only one guest: the one standing between them, doing nothing at all.','Two pillars, one gap, no fidgeting.'],
+  plates:['Four stones remember a footstep, but not for long. They want company at the same time.','Every corner wants a visit. None of them can wait.','Four doors in the floor, and they close fast. Hurry, but in a circle.']};
+const CRYSTAL_NM=[['what burns','the hearth','the forge'],['what drowns','the tide','the deep'],['what grows','the root','the green'],['what rules','the crown','the throne']];
+function puzzleRiddle(rm){const r=rng(SEED+rm.d*131+7);if(rm.puz==='crystals'){const nm=i=>CRYSTAL_NM[i][Math.floor(r()*3)],q=rm.seq;
+    return pick2(r,['First '+nm(q[0])+', then '+nm(q[1])+', then '+nm(q[2])+'. Last of all, '+nm(q[3])+'.','Wake '+nm(q[0])+'. It wakes '+nm(q[1])+'. That wakes '+nm(q[2])+', and '+nm(q[3])+' sleeps until last.'])}
+  return pick2(r,RIDDLES[rm.puz]||RIDDLES.plates)}
+const pick2=(r,a)=>a[Math.floor(r()*a.length)];
+
+function initPuzzle(rm){const ds=S.dun[rm.d],hole=DUN[rm.d].hole;const riddle=puzzleRiddle(rm),_old={block:'Heavy things long to rest upon the glowing stone. Push.',braziers:'Light every flame before the first one fades. Swords and fire both will do.',silence:'Treasure comes only to those who do nothing at all.',plates:'Four stones remember a footstep. Wake them all before they forget.'}[rm.puz]||('The '+['FIRE','SEA','LEAF','CROWN'][rm.seq[0]]+' wakes the '+['FIRE','SEA','LEAF','CROWN'][rm.seq[1]]+', the '+['FIRE','SEA','LEAF','CROWN'][rm.seq[1]]+' wakes the '+['FIRE','SEA','LEAF','CROWN'][rm.seq[2]]+', and last the '+['FIRE','SEA','LEAF','CROWN'][rm.seq[3]]+'. (Red, blue, green, gold.)');
   G.npcs.push({sign:1,solid:1,x:96,y:16,text:riddle});
   if(hole){if(ds.hps){if(!ds.hpc)G.picks.push({kind:'chest',x:121,y:72,w:14,h:12,perm:1,content:'hpuz'});return}}
   else if(ds.solved){if(!ds.item)G.picks.push({kind:'chest',x:121,y:72,w:14,h:12,perm:1,content:DUN[rm.d].item});return}
@@ -1625,11 +1663,12 @@ function puzHitBox(b){if(!G.puz||G.puz.done)return;for(let w=0;w<11;w++)for(let 
 function puzHitTile(c,w){const z=G.puz;if(!z||z.done)return;const k=c+','+w;if(z.cd[k]>0)return;z.cd[k]=24;const v=G.room.t[w*16+c];
   if(v===CS){const ci=G.room.cs[k];if(z.lit.includes(ci))return;if(ci===z.seq[z.step]){z.lit.push(ci);z.step++;sfx('key');puff(c*16+8,w*16+8,'#ffffff',8,1.5);if(z.step>=4)solvePuzzle()}
     else{z.lit=[];z.step=0;sfx('hurt');G.floats.push({x:c*16+8,y:w*16-4,s:'WRONG!',t:50,c:'#ff4040'});spawnList(DUN[G.dn].en,2,DUN[G.dn].lvl)}}
-  else if(v===BZ){const i=BZPOS.findIndex(q=>q[0]===c&&q[1]===w);if(i>=0){if(!z.bz[i])sfx('fire');z.bz[i]=720}}}
+  else if(v===BZ){const i=BZPOS.findIndex(q=>q[0]===c&&q[1]===w);if(i>=0){if(!z.bz[i])sfx('fire');z.bz[i]=TUNE.puz.brazier[(DUN[G.dn].hole||1)>14?1:0]}}}
 function updPuzzle(){const z=G.puz;if(!z||z.done)return;for(const k in z.cd)if(z.cd[k]>0)z.cd[k]--;
-  if(z.type==='plates'){const pc=Math.floor((P.x+8)/16),pw=Math.floor((P.y+12)/16);z.bz=z.bz.map(v=>v>0?v-1:0);PLPOS.forEach(([c,w],i)=>{if(pc===c&&pw===w&&P.z===0){if(!z.bz[i])sfx('key');z.bz[i]=300}});if(z.bz.slice(0,4).every(v=>v>0))solvePuzzle()}
+  if(z.type==='plates'){const pc=Math.floor((P.x+8)/16),pw=Math.floor((P.y+12)/16);z.bz=z.bz.map(v=>v>0?v-1:0);PLPOS.forEach(([c,w],i)=>{if(pc===c&&pw===w&&P.z===0){if(!z.bz[i])sfx('key');z.bz[i]=TUNE.puz.plates[(DUN[G.dn].hole||1)>14?1:0]}});if(z.bz.slice(0,4).every(v=>v>0))solvePuzzle()}
   if(z.type==='braziers'){z.bz=z.bz.map(v=>v>0?v-1:0);if(z.bz.every(v=>v>0))solvePuzzle()}
-  if(z.type==='silence'){if(IN.x||IN.y||IN.a||IN.b||IN.i)z.still=0;else z.still++;if(z.still===240)G.floats.push({x:128,y:100,s:'...',t:60,c:'#9a9ac8'});if(z.still===420)G.floats.push({x:128,y:100,s:'...good...',t:60,c:'#9a9ac8'});if(z.still>=600)solvePuzzle()}}
+  updBlockStuck();
+  if(z.type==='silence'){if(IN.x||IN.y||IN.a||IN.b||IN.i||!silenceSpot())z.still=0;else z.still++;if(z.still===240)G.floats.push({x:128,y:100,s:'...',t:60,c:'#9a9ac8'});if(z.still===420)G.floats.push({x:128,y:100,s:'...good...',t:60,c:'#9a9ac8'});if(z.still>=TUNE.puz.silence)solvePuzzle()}}
 // ---- duels ----
 
 // ================= HOLE CHALLENGE: DISC GOLF AFTER THE BOSS =================
@@ -2269,7 +2308,7 @@ function freeP(x,y){const l=x+3,t=y+6,r=x+12.99,b=y+15.99;for(const q of [[l,t],
 function moveP(dx,dy){if(dx){if(freeP(P.x+dx,P.y))P.x+=dx;else{if(!bump(dx>0?1:3)&&!dy)nudge(0,dx)}}if(dy){if(freeP(P.x,P.y+dy))P.y+=dy;else{if(!bump(dy>0?2:0)&&!dx)nudge(1,dy)}}}
 function nudge(ax,d){for(let k=1;k<=7;k++)for(const s of [1,-1]){if(ax===0?freeP(P.x+d,P.y+s*k):freeP(P.x+s*k,P.y+d)){if(ax===0){if(freeP(P.x,P.y+s))P.y+=s}else{if(freeP(P.x+s,P.y))P.x+=s}return}}}
 function bump(dir){if(G.room.kind!=='dun')return false;const qx=P.x+8+DIRS[dir][0]*9,qy=P.y+11+DIRS[dir][1]*9,c=Math.floor(qx/16),w=Math.floor(qy/16);if(c<0||c>15||w<0||w>10)return false;
-  if(G.room.t[w*16+c]===PB){const k=c+','+w+','+dir;if(G.pushK!==k||G.t-G.pushL>3){G.pushK=k;G.pushN=0}G.pushL=G.t;if(++G.pushN>=16){G.pushN=0;const nc=c+DIRS[dir][0],nw=w+DIRS[dir][1];if(nc>=1&&nc<=14&&nw>=1&&nw<=9){const dv=G.room.t[nw*16+nc];if(dv===DF||dv===PL){setTile(c,w,DF);setTile(nc,nw,PB);sfx('door');G.shake=3;if(dv===PL)solvePuzzle()}}}return true}
+  if(G.room.t[w*16+c]===PB){const k=c+','+w+','+dir;if(G.pushK!==k||G.t-G.pushL>3){G.pushK=k;G.pushN=0}G.pushL=G.t;if(++G.pushN>=16){G.pushN=0;const nc=c+DIRS[dir][0],nw=w+DIRS[dir][1];if(nc>=1&&nc<=14&&nw>=1&&nw<=9){const dv=G.room.t[nw*16+nc];if(dv===DF||dv===PL){setTile(c,w,DF);setTile(nc,nw,PB);sfx('door');G.shake=3;if(dv===PL)solvePuzzle();else blockStuck()}}}return true}
   if(G.room.t[w*16+c]!==LK)return false;
   const d=G.dn;if((S.keys[d]||0)<=0){if(!G.lockMsg){G.lockMsg=1;G.floats.push({x:P.x+8,y:P.y-4,s:'LOCKED',t:40,c:'#ffb060'})}return false}
   const dd=w===0?0:w===10?2:c===0?3:1;S.keys[d]--;S.dun[d].unl.push(edgeKey(G.room,dd));const sh=G.shutOn;G.room.t=dunTiles(G.room);G.bg=buildBg(G.room);if(sh)shut(true);sfx('door');save();return true}
@@ -2358,7 +2397,7 @@ function curvePath(){const A=P.daim,D=ITEMS[S.sel];if(!A||!D)return[];const d=DI
 function drawCurveAim(){const A=P.daim;if(!A||A.t<TUNE.curve.hold)return;const pts=curvePath();pts.forEach(([x,y],i)=>px(ctx,i%2?'#ffe060':'#ffffff',Math.round(x)-1,Math.round(y)-1,2,2));
   ctxt(A.c===0?'STRAIGHT':(A.c>0?'CURVE RIGHT ':'CURVE LEFT ')+Math.round(Math.abs(A.c)*100)+'%',P.x+8,P.y-12,'#ffe060')}
 // the curve room: an eye in a pocket that no straight throw reaches; a disc that bends into it opens a chest
-function initCurve(rm){const ds=S.dun[rm.d];G.npcs.push({sign:1,solid:1,x:24,y:136,text:'The eye looks only sideways. Hold your throw and bend it around the stone.'});
+function initCurve(rm){const ds=S.dun[rm.d];G.npcs.push({sign:1,solid:1,x:24,y:136,text:'It never looks anyone in the face. Neither should your disc.'});
   if(ds.cps){if(!ds.cpc)G.picks.push({kind:'chest',x:57,y:72,w:14,h:12,perm:1,content:'cpuz'});return}G.curveEye={x:96,y:24}}
 function curveSolve(){const ds=S.dun[G.dn];G.curveEye=null;ds.cps=1;sfx('secret');G.shake=4;G.floats.push({x:96,y:44,s:'THE EYE OPENS!',t:90,c:'#ffe060'});puff(96,24,'#ffe060',16,1.6);G.picks.push({kind:'chest',x:57,y:72,w:14,h:12,perm:1,content:'cpuz'});save()}
 function drawCurveEye(){const e=G.curveEye;if(!e)return;const b=(Math.sin(G.t*0.1)+1)/2;px(ctx,'#1a1020',e.x-7,e.y-5,14,10);px(ctx,'#f0e8d0',e.x-6,e.y-4,12,8);px(ctx,'#3080d0',e.x-3,e.y-3,6,6);px(ctx,'#0a0610',e.x-1,e.y-2,2,4);ctx.globalAlpha=0.3+b*0.4;px(ctx,'#ffe060',e.x-8,e.y-6,16,1);px(ctx,'#ffe060',e.x-8,e.y+5,16,1);ctx.globalAlpha=1}

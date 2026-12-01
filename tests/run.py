@@ -56,6 +56,10 @@ for(const h of Q.HOLES){const [x,y]=h.key.split(',').map(Number),rm=Q.genScreen(
      for(const [dx,dy] of [[0,-1],[1,0],[0,1],[-1,0],[1,1],[1,-1],[-1,1],[-1,-1]]){const l=Math.hypot(dx,dy);if(sim(t,x,y,dx/l*D.sp,dy/l*D.sp,0,D))straight++;
        if(Math.abs(dx)+Math.abs(dy)===1)for(let cv=-1;cv<=1.001;cv+=0.1){if(Math.abs(cv)<0.05)continue;if(sim(t,x,y,dx*D.sp,dy*D.sp,cv*Q.TUNE.curve.turn,D))curved++}}}}
    if(!curved)bad.push('hole '+n+' curve room cannot be solved');if(straight)bad.push('hole '+n+' curve room falls to a straight throw ('+straight+')')}}
+// block puzzles: every block room has its own pillar layout that the solver can finish, with a real route
+{let nb=0;for(let n=1;n<=27;n++){const D=Q.DUN[Q.HD0+n];if(Q.HOLE_PUZ[Q.holeBiome(Q.HOLES[n-1])]!=='block')continue;const dg=D.dg||Q.genDungeon(Q.HD0+n);const o=(dg.list||[]).find(r=>r.puz==='block');if(!o){bad.push('hole '+n+' block room missing');continue}
+  const tt=Q.dunTiles(o);nb++;if(!o.bp||o.bp.n<Q.TUNE.puz.block.pushes)bad.push('hole '+n+' block plan too easy or missing ('+(o.bp&&o.bp.n)+')');else if(!Q.blockSolve(tt,o.bp.b,o.bp.g,[7,5]))bad.push('hole '+n+' block puzzle cannot be solved');
+  if(o.bp&&o.bp.pil.some(([c,w])=>c===7||c===8||w===5))bad.push('hole '+n+' a pillar blocks the cross corridor')}}
 // overworld: every exit reaches every other (jumps over up to 3 water/lava/hurdle tiles; rune pillars count as open)
 for(let y=0;y<Q.WH;y++)for(let x=0;x<Q.WW;x++){const t=Q.genScreen(x,y).t.slice();for(let i=0;i<176;i++)if(t[i]===Q.RP)t[i]=0;
   const ok=v=>WALK.has(v)||v===4||v===5,J=new Set([Q.WA,Q.LV,Q.HU]);let s0=-1;for(let i=0;i<176&&s0<0;i++){const c=i%16,w=i>>4;if((c===0||c===15||w===0||w===10)&&ok(t[i]))s0=i}if(s0<0)continue;
@@ -512,6 +516,14 @@ fresh();go(18,23);Q.G.slicks=[];Q.gooAt(100,100,1);step(Q.G.slicks[0].r<=8,'a bi
  step(Q.G.talk.turn.replies[0].text.length>100,'long replies arrive whole');const L=window.__frameText();step(L.some(x=>x.s.startsWith('ONE')||x.s.startsWith('one')),'the first reply is drawn');
  press('ArrowDown');press('ArrowDown');window.__frameText();step(Q.G.talk.rsc>0,'moving to a reply below scrolls the list');press('ArrowUp');press('ArrowUp');window.__frameText();step(Q.G.talk.rsc===0,'and back up');
  Q.G.talk.sel=3;press('KeyJ');Q.TALK.live=false;Q.TALK.url='';Q.G.mode='play'}
+// harder puzzles: riddles that don't spell it out, the silence spot, and a stuck block slides home
+{fresh();const want=k=>Q.HOLES.find(h=>Q.HOLE_PUZ[Q.holeBiome(h)]===k);
+ const cr=want('crystals');if(cr){Q.enterDungeon(Q.HD0+cr.n);T(60);adv();const o=Q.G.dg.list.find(r=>r.puz==='crystals');const rd=Q.puzzleRiddle(o);step(!/red|blue|green|gold/i.test(rd)&&!/FIRE|SEA|LEAF|CROWN/.test(rd),'the crystal riddle names no colours and no labels ('+rd+')')}
+ const si=want('silence');if(si){fresh();Q.enterDungeon(Q.HD0+si.n);T(60);adv();const o=Q.G.dg.list.find(r=>r.puz==='silence');o.t=Q.dunTiles(o);Q.setRoom(o);Q.P.x=24;Q.P.y=140;Q.onEnter();Q.G.mode='play';Q.G.ents=[];for(let i=0;i<Q.TUNE.puz.silence+30;i++)T(1);step(!Q.G.puz.done,'standing still in the wrong place does nothing');
+  Q.P.x=7*16;Q.P.y=2*16+2;for(let i=0;i<Q.TUNE.puz.silence+30;i++){T(1);Q.G.ents=[]}step(Q.G.puz.done,'standing still between the pillars solves it')}
+ const bl=want('block');if(bl){fresh();Q.enterDungeon(Q.HD0+bl.n);T(60);adv();const o=Q.G.dg.list.find(r=>r.puz==='block');o.t=Q.dunTiles(o);Q.setRoom(o);Q.P.x=112;Q.P.y=80;Q.onEnter();Q.G.mode='play';Q.G.ents=[];
+  const t=Q.G.room.t,b=o.bp.b;t[b[1]*16+b[0]]=Q.DF;let wedge=null;for(const [c,w] of [[1,1],[14,1],[1,9],[14,9]])if(t[w*16+c]===Q.DF){wedge=[c,w];break}if(wedge){t[wedge[1]*16+wedge[0]]=Q.PB;Q.blockStuck();step(Q.G.puz.stuck>0,'a block wedged in a corner is noticed');for(let i=0;i<100;i++){T(1);Q.G.ents=[]}step(Q.G.room.t[b[1]*16+b[0]]===Q.PB&&Q.G.room.t[wedge[1]*16+wedge[0]]===Q.DF,'and it slides back to where it started')}}
+ Q.G.mode='play'}
 // three save slots: each keeps its own game; the title loads the one you pick; erase empties it
 fresh();for(let i=0;i<3;i++)Q.eraseSave(i);Q.G.slot=1;Q.S.gems=111;Q.save();Q.G.slot=2;Q.S.gems=222;Q.save();
 step(!Q.slotInfo(0)&&Q.loadSave(1).gems===111&&Q.loadSave(2).gems===222,'two slots keep their own games and the third stays empty');
