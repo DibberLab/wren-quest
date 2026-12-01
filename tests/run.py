@@ -310,7 +310,7 @@ fresh();go(18,23);Q.P.x=112;Q.P.y=80;Q.onEnter();Q.G.mode='play';Q.G.dlg=null;Q.
 step(Q.DUN[Q.HD0+1].lvl===1&&Q.DUN[Q.HD0+27].lvl===10&&Q.HOLES.every(h=>h.n===1||Q.DUN[Q.HD0+h.n].lvl>=Q.DUN[Q.HD0+h.n-1].lvl),'dungeon foe level climbs from 1 at hole 1 to 10 at hole 27');
 {fresh();const a=Q.makeEnemy('skeleton',0,0,Q.DUN[Q.HD0+1].lvl),b=Q.makeEnemy('skeleton',0,0,Q.DUN[Q.HD0+27].lvl);step(b.hp>a.hp*1.8&&b.tier===2&&a.tier===0,'a hole 27 skeleton is much tougher than a hole 1 one ('+a.hp+' vs '+b.hp+')')}
 fresh();go(18,23);Q.G.slicks=[];Q.gooAt(100,100,1);step(Q.G.slicks[0].r<=8,'a big goo slick is small now (r '+Q.G.slicks[0].r+')');
-{fresh();const h=Q.HOLES[0],d=Q.HD0+1;Q.S.shards=[d];Q.S.dun[d]={unl:[],keys:[],item:0,boss:1,hc:0,vis:[]};step(!Q.holeDone(1),'a won hole with treasure left is not done');Q.S.dun[d].item=1;Q.S.dun[d].hc=1;step(Q.holeDone(1),'won with its item and heart taken, the hole is done')}
+{fresh();const h=Q.HOLES[0],d=Q.HD0+1;Q.S.shards=[d];Q.S.dun[d]={unl:[],keys:[],item:0,boss:1,hc:0,vis:[]};step(!Q.holeDone(1),'a won hole with treasure left is not done');Q.S.dun[d].item=1;Q.S.dun[d].hc=1;step(!Q.holeDone(1),'the puzzle chest is a secret too');Q.S.dun[d].hpc=1;step(Q.holeDone(1),'won with its item, heart and puzzle chest taken, the hole is done');step(Q.holeSecrets(2).some(q=>q[0]==='EYE'),'from hole 2 the curve-room chest counts')}
 // stance: A from aim plants the foot; green is a clean stance, early is off balance, past the line is a foot fault (+1)
 {fresh();go(18,23);Q.startGolf(5);T(3);const g=Q.G.golf;if(step(!!g,'the hole 5 challenge opens for the stance check')){g.ph='aim';g.t=200;g.mk={x:g.lie.x,y:g.lie.y-60};press('KeyJ');step(g.ph==='plant','A in aim goes to the stance');
   const z=Q.footZone();g.ft=1-z/2;press('KeyJ');step(g.ph==='power'&&!g.offBal&&g.strokes===0,'planting in the green is a clean stance');
@@ -524,6 +524,13 @@ fresh();go(18,23);Q.G.slicks=[];Q.gooAt(100,100,1);step(Q.G.slicks[0].r<=8,'a bi
  const bl=want('block');if(bl){fresh();Q.enterDungeon(Q.HD0+bl.n);T(60);adv();const o=Q.G.dg.list.find(r=>r.puz==='block');o.t=Q.dunTiles(o);Q.setRoom(o);Q.P.x=112;Q.P.y=80;Q.onEnter();Q.G.mode='play';Q.G.ents=[];
   const t=Q.G.room.t,b=o.bp.b;t[b[1]*16+b[0]]=Q.DF;let wedge=null;for(const [c,w] of [[1,1],[14,1],[1,9],[14,9]])if(t[w*16+c]===Q.DF){wedge=[c,w];break}if(wedge){t[wedge[1]*16+wedge[0]]=Q.PB;Q.blockStuck();step(Q.G.puz.stuck>0,'a block wedged in a corner is noticed');for(let i=0;i<100;i++){T(1);Q.G.ents=[]}step(Q.G.room.t[b[1]*16+b[0]]===Q.PB&&Q.G.room.t[wedge[1]*16+wedge[0]]===Q.DF,'and it slides back to where it started')}}
  Q.G.mode='play'}
+// pause map: a cursor; A on a won hole's tee fast-travels there from the overworld (not from a dungeon); the line under the map says what's been found
+{fresh();go(18,23);Q.onEnter();Q.G.mode='play';const h=Q.HOLES[2],d=Q.HD0+3;Q.S.shards=[Q.HD0+1,Q.HD0+2,d];Q.S.dun[d]={unl:[],keys:[],item:1,boss:1,hc:1,hpc:0,cpc:1,vis:[]};
+ press('Enter');press('KeyE');step(Q.G.mode==='pause'&&Q.G.ppage===1,'the map page');const [hx,hy]=h.key.split(',').map(Number);Q.G.mcur=[hx-1,hy];press('ArrowRight');step(Q.G.mcur[0]===hx&&Q.G.mcur[1]===hy,'arrows move the map cursor');
+ const L=window.__frameText().map(x=>x.s).join('|');step(/HOLE 3: .*MISSING PUZZLE/.test(L.replace(/\|/g,' '))&&/TRAVEL/.test(L),'the cursor on a won hole lists its secrets ('+L.split('|').find(x=>x.startsWith('HOLE 3'))+')');
+ press('KeyJ');for(let i=0;i<80&&Q.G.mode!=='play';i++)T(1);T(5);step(Q.G.room.kind==='over'&&Q.G.room.key===h.key,'A travels to that hole\'s tee');
+ Q.enterDungeon(Q.HD0+3);T(60);adv();Q.G.mode='play';press('Enter');Q.G.ppage=1;Q.G.mcur=[hx,hy];press('KeyJ');step(Q.G.mode==='pause'&&Q.G.mapMsg>0,'inside a dungeon it says to leave first');press('Enter');
+ step(Q.cavSecrets(0).length>=1,'a cavern lists its treasure');Q.G.mode='play'}
 // three save slots: each keeps its own game; the title loads the one you pick; erase empties it
 fresh();for(let i=0;i<3;i++)Q.eraseSave(i);Q.G.slot=1;Q.S.gems=111;Q.save();Q.G.slot=2;Q.S.gems=222;Q.save();
 step(!Q.slotInfo(0)&&Q.loadSave(1).gems===111&&Q.loadSave(2).gems===222,'two slots keep their own games and the third stays empty');
@@ -568,6 +575,8 @@ shot('golf hazard map',()=>{worst();Q.S.upg.map=1;go(18,23);Q.startGolf(8);T(3);
  talkShot('turn',{});talkShot('last reply',{},()=>{Q.G.talk.sel=2});talkShot('leave',{},()=>{Q.G.talk.sel=3});talkShot('ended',{end:true});
  talkShot('waiting',{},()=>{Q.G.talk.wait=true;Q.G.talk.waitT=200});talkShot('second page',{line:'word '.repeat(45)},()=>{});
  shot('adults only notice',()=>{worst();Q.ADULT=false;Q.G.mode='title';Q.G.t=16});Q.ADULT=true;Q.TALK.live=false;Q.TALK.url=''}
+shot('map cursor on a won hole',()=>{worst();go(18,23);Q.onEnter();const h=Q.HOLES.find(q=>q.n%2&&Q.DUN[Q.HD0+q.n].item);for(let i=1;i<=27;i++)Q.S.shards.push(Q.HD0+i);Q.S.dun[Q.HD0+h.n]={unl:[],keys:[],item:1,boss:1,hc:0,hpc:1,cpc:0,vis:[]};Q.G.mode='pause';Q.G.ppage=1;Q.G.mcur=h.key.split(',').map(Number)});
+shot('map travel refused',()=>{worst();go(18,23);Q.G.mode='pause';Q.G.ppage=1;Q.G.mapMsg=60});
 shot('curve aim',()=>{worst();go(18,23);Q.G.ents=[];Q.S.sel='disc_putt';Q.P.x=112;Q.P.y=100;Q.P.daim={t:99,c:-0.65,dir:0}});
 shot('curve aim edge',()=>{worst();go(18,23);Q.G.ents=[];Q.S.sel='disc_putt';Q.P.x=228;Q.P.y=20;Q.P.daim={t:99,c:1,dir:3}});
 shot('quick bar caddie bell',()=>{worst();Q.S.items.bell=1;go(18,23);Q.S.sel='bell';Q.G.qb={rep:0};Q.G.mode='qbar'});
