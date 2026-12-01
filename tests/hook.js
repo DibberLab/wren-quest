@@ -15,3 +15,7 @@ window.__offscreen=(list)=>{const L=list||window.__TXT;return L.filter(t=>t.x0<-
 
 // Tests start past the adults-only notice (the layout suite draws it on its own).
 ADULT=true;
+
+// Dialog text (dtxt) is Silkscreen, so its width is measured, not assumed.
+{const d0=dtxt;dtxt=function(s,x,y,col,al){if(window.__REC&&s!==''&&s!=null){ctx.font=DFONT;const m=ctx.getTransform(),w=ctx.measureText(String(s)).width,a=al||'left',x0=a==='center'?x-w/2:a==='right'?x-w:x;
+  window.__TXT.push({s:String(s),x0:m.a*x0+m.e,y0:m.d*y+m.f,x1:m.a*(x0+w)+m.e,y1:m.d*(y+8)+m.f})}return d0(s,x,y,col,al)}}
