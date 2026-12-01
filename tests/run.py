@@ -25,6 +25,12 @@ def build_copy():
     if src.count(ANCHOR) != 1:
         sys.exit('tests: expected exactly one top-level requestAnimationFrame(frame); line in site/index.html')
     out = src.replace(ANCHOR, ANCHOR + HOOK.read_text() + '\n', 1)
+    # the game's fonts come from Google Fonts, which a test machine may not reach; a fallback font measures narrower and hides
+    # text that collides in the real one. So the copy carries both fonts (tests/fonts, SIL Open Font License) inline.
+    import base64
+    fd = pathlib.Path(__file__).parent / 'fonts'
+    ff = ''.join("@font-face{font-family:'%s';src:url(data:font/woff2;base64,%s)}" % (n, base64.b64encode((fd / f).read_bytes()).decode()) for n, f in (('Press Start 2P', 'press-start-2p.woff2'), ('Silkscreen', 'silkscreen.woff2')))
+    out = out.replace('</head>', '<style>' + ff + '</style></head>', 1)
     d = tempfile.mkdtemp(prefix='wq-test-')
     p = pathlib.Path(d) / 'index.html'
     p.write_text(out)
@@ -144,6 +150,12 @@ Q.storyBeat();T(2);step(Q.G.mode==='play','each beat plays once');
 fresh();Q.S.shards=[];Q.enterDungeon(Q.NDUN);T(60);Q.G.mode='play';const tb=Q.G.dg.boss;tb.t=Q.dunTiles(tb);Q.setRoom(tb);Q.P.x=112;Q.P.y=124;Q.onEnter();Q.G.mode='play';T(3);step(Q.G.mode==='scene'&&Q.G.scene.name==='throne','the King speaks before the final fight');
 fresh();go(18,23);Q.winGame();step(Q.G.mode==='scene'&&Q.G.scene.name==='ending','winning plays the ending');for(let i=0;i<20&&Q.G.mode==='scene';i++){K.Enter=1;T(1);K.Enter=0;T(30)}step(Q.G.mode==='win','the ending leads to the win screen');
 fresh();go(18,23);Q.S.shards=[];for(let i=1;i<=18;i++)Q.S.shards.push(Q.HD0+i);step(Q.sceneEra()===2,'the land darkens after 18 pieces');
+// admin save update (?admin=sync or the admin menu): retired items go, earned items under today's rules arrive, nothing earned is taken
+{fresh();go(18,23);Q.S.items.bow=1;Q.S.sel='bow';Q.S.beats=['practice','first'];Q.S.lenny=0;Q.S.items.shield=0;Q.S.shards=[];for(let i=1;i<=18;i++)Q.S.shards.push(Q.HD0+i);
+  const d1=Q.HD0+1;Q.S.dun[d1]=Object.assign(Q.S.dun[d1]||{},{item:1});const it=Q.DUN[d1].item;delete Q.S.items[it];delete Q.S.items.disc_mid;delete Q.S.items.disc_drive;Q.S.items.sponsor=0;Q.S.bombs=7;
+  const r=Q.syncSave();step(!Q.S.items.bow&&Q.S.sel!=='bow','the bow is taken out of an old save');step(Q.S.items.disc_mid&&Q.S.items.disc_drive,'keepers\' discs for won holes arrive');
+  step(!it||Q.S.items[it]||Q.S.items.chakram,'a hole item already taken is handed over as it works now');step(Q.S.lenny&&Q.S.items.bell&&Q.S.items.shield,'Lenny, his bell and the groundskeeper kit arrive');
+  step(Q.S.items.sponsor&&Q.S.bombs>=7,'the sponsor at 18 pieces, and no bombs are lost');adv();const r2=Q.syncSave();step(!r2.add.length&&!r2.gone.length,'a second run changes nothing');adv();Q.G.mode='play'}
 // admin menu is hidden without the flag
 fresh();go(18,23);Q.openAdmin();step(Q.G.mode!=='admin','admin menu needs ?admin');
 // tee boxes: walk on to drop in; holes go in order; later tees sit inside a ring that needs an earlier hole's item
@@ -660,6 +672,7 @@ shot('win screen night prompt',()=>{worst();go(18,23);Q.G.mode='win';Q.G.winT=20
 shot('pause map',()=>{worst();go(18,23);Q.G.mode='pause';Q.G.ppage=1;Q.G.pcur=0});
 for(const c of [1,2,3])shot('scorecard '+c,()=>{worst();go(18,23);Q.openCard(c);T(60)});
 shot('admin menu',()=>{worst();go(18,23);Q.G.adm={i:26,col:1};Q.G.mode='admin'});
+shot('admin menu, update save row',()=>{worst();go(18,23);Q.G.adm={i:28,col:0};Q.G.mode='admin'});
 shot('warp menu',()=>{worst();go(18,23);for(const hh of Q.HOLES)Q.S.visited.push(hh.key);Q.openWarp()});
 shot('dialog',()=>{worst();go(18,23);Q.say('WWWWWWWWWWWWWWWWWWWWWWWWWWWW WWWWWWWWWWWWWWWWWWWWWWWWWWWW WWWWWWWWWWWWWWWWWWWWWWWWWWWW WWWWWWWWWWWWWWWWWWWWWWWWWWWW');T(200)});
 shot('marebear duel',()=>{worst();go(18,23);Q.startDuel('marebear',{lvl:9});T(130);Q.G.duel.love=88});
@@ -691,7 +704,10 @@ shot('hud crown new piece',()=>{worst();go(18,23);Q.S.shards=[];for(let i=1;i<=1
 golf('aim',g=>{g.ph='aim';g.t=200;g.mk={x:g.lie.x,y:g.lie.y-210};g.pv=null});
 golf('swing up',g=>{g.ph='swing';g.sw={st:'up',n:0.7,p:0,t:9}});golf('swing back',g=>{g.ph='swing';g.sw={st:'back',n:0.2,p:1.08,t:30}});golf('swing foot fault',g=>{g.ph='swing';g.sw={st:'back',n:1.12,p:1.15,t:30};g.msg={s:'GOOSE: FOOT FAULT! +1',c:'#fff',t:50}});
 golf('lenny wind',g=>{g.ph='aim';g.msg={s:'LENNY: PUSHES RIGHT, AIM LEFT',c:'#a0d0ff',t:50}});for(const w of ['rain','snow','fog','gusts']){golf('weather intro '+w,g=>{g.c.weather=w;g.ph='intro';g.t=20});golf('weather aim '+w,g=>{g.c.weather=w;g.c.gust=w==='gusts'?0.7:0;g.ph='aim';g.t=200})}
-golf('rough lie',g=>{g.ph='aim';g.t=200;g.lk='rough'});prac('swing',g=>{g.ph='swing';g.sw={st:'up',n:0.5,p:0,t:9}});prac('release',g=>{g.ph='swing';g.sw={st:'back',n:0.3,p:0.9,t:40}});
+{const wide=()=>{const c=document.createElement('canvas').getContext('2d');c.font=Q.DFONT;return Object.keys(Q.TUNE.golf.discs).sort((a,b)=>c.measureText(Q.discStat(b).nm).width-c.measureText(Q.discStat(a).nm).width)[0]};
+ const worstAim=(g,mx)=>{const k=wide();Q.S.items[k]=1;g.bag=[k];g.di=0;g.shape=2;g.lk='rough';g.ph='aim';g.t=200;g.lie={x:g.c.tee.x,y:g.c.tee.y};const M=Q.gDisc().max;g.mk={x:mx==null?g.lie.x:mx,y:g.lie.y-Math.sqrt(Math.max(1,M*M-Math.pow((mx==null?g.lie.x:mx)-g.lie.x,2)))};g.pv=null};
+ golf('rough lie',g=>worstAim(g));golf('rough lie, marker left',g=>worstAim(g,g.c.tee.x-120));golf('rough lie, marker right',g=>worstAim(g,g.c.tee.x+120))}
+prac('swing',g=>{g.ph='swing';g.sw={st:'up',n:0.5,p:0,t:9}});prac('release',g=>{g.ph='swing';g.sw={st:'back',n:0.3,p:0.9,t:40}});
 golf('done over par',g=>{g.ph='done';g.made=1;g.over=1;g.strokes=g.c.par+2;g.t=50});golf('picked up',g=>{g.ph='retry';g.t=80;g.why='PICKED UP';g.failed=1});
 const putt=(name,f)=>golf('putt '+name,g=>{g.lie={x:g.c.bk.x+9,y:g.c.bk.y+28};g.c.gr={a:1,s:1};Q.startPutt();f(g.pt)});putt('aim',p=>{p.aim=-8.5});putt('power',p=>{p.ph='pow';p.pw=p.max*0.97;p.t=20});putt('miss',p=>{p.ph='miss';p.t=20;p.res='TOO HARD, FLIES PAST ROLLS AWAY';p.land={x:Q.G.golf.lie.x,y:Q.G.golf.c.bk.y-12}});putt('tap',p=>{p.ph='tap'});putt('in',p=>{p.ph='in';p.made=1;p.t=10;p.res='SLAMMED THE CHAINS!'});
 for(const n of [3,8,11,15,19,24])shot('hole '+n+' intro',()=>{worst();go(18,23);Q.startGolf(n);T(5);const g=Q.G.golf;g.ph='intro';g.t=20;g.admin=false;g.c.weather='fog'});
@@ -783,6 +799,9 @@ async def run(names):
             page.on('pageerror', lambda e: errs.append(str(e)))
             page.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
             await page.goto(url)
+            await page.evaluate("""async()=>{await document.fonts.load("8px 'Press Start 2P'");await document.fonts.load("8px Silkscreen")}""")
+            if not await page.evaluate("""()=>document.fonts.check("8px Silkscreen")&&document.fonts.check("8px 'Press Start 2P'")"""):
+                sys.exit('tests: the fonts in tests/fonts did not load')
             await page.wait_for_timeout(700)
             await page.keyboard.down('Enter'); await page.wait_for_timeout(120); await page.keyboard.up('Enter')
             await page.wait_for_timeout(500)
