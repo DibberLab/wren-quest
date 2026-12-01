@@ -184,6 +184,11 @@ const SEED=20261125;
 function mk(w,h,fn){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.imageSmoothingEnabled=false;fn(g);return c}
 function px(g,c,x,y,w,h){g.fillStyle=c;g.fillRect(x,y,w,h)}
 function disc(g,c,x0,y0,r){g.fillStyle=c;for(let y=-r;y<=r;y++){const w=Math.floor(Math.sqrt(r*r-y*y)+0.3);g.fillRect(x0-w,y0+y,w*2+1,1)}}
+// dialog text (by request: smaller): Silkscreen at its native 8px; wrapped by measured width, not by character count
+const DFONT='8px Silkscreen, monospace';
+function dtxt(s,x,y,col,al){ctx.font=DFONT;ctx.textAlign=al||'left';ctx.textBaseline='top';ctx.fillStyle='#000';ctx.fillText(s,x+1,y+1);ctx.fillStyle=col||'#fff';ctx.fillText(s,x,y)}
+function wrapPx(t,w){ctx.font=DFONT;const words=String(t||'').replace(/\s+/g,' ').trim().split(' '),out=[];let cur='';for(let wd of words){if(!wd)continue;while(ctx.measureText(wd).width>w){let k=wd.length;while(k>1&&ctx.measureText(wd.slice(0,k)).width>w)k--;if(cur){out.push(cur);cur=''}out.push(wd.slice(0,k));wd=wd.slice(k)}
+  const nx=cur?cur+' '+wd:wd;if(ctx.measureText(nx).width>w){out.push(cur);cur=wd}else cur=nx}if(cur)out.push(cur);return out}
 function txt(s,x,y,col,al,sz){ctx.font=(sz||8)+'px "Press Start 2P", monospace';ctx.textAlign=al||'left';ctx.textBaseline='top';ctx.fillStyle='#000';ctx.fillText(s,x+1,y+1);ctx.fillStyle=col||'#fff';ctx.fillText(s,x,y)}
 
 // ================= AUDIO =================
@@ -1194,6 +1199,7 @@ function talkPost(path,body){if(!TALK.url)return Promise.reject(new Error('off')
     .then(j=>{TALK.fails=0;return j},e=>{clearTimeout(tm);if(++TALK.fails>=3||e.status===503||e.status===429)TALK.live=false;throw e})}
 // plain ASCII only: the 8-bit font draws nothing else
 const asc=s=>String(s||'').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,'-').replace(/[^\x20-\x7e]/g,'').replace(/\s+/g,' ').trim();
+const clipWords=(s,n)=>s.length<=n?s:s.slice(0,s.lastIndexOf(' ',n)>n*0.6?s.lastIndexOf(' ',n):n);
 function wrapTxt(s,w){const words=asc(s).split(' '),out=[];let cur='';for(let wd of words){while(wd.length>w){if(cur){out.push(cur);cur=''}out.push(wd.slice(0,w));wd=wd.slice(w)}if((cur+' '+wd).trim().length>w){out.push(cur);cur=wd}else cur=(cur+' '+wd).trim()}if(cur)out.push(cur);return out}
 
 // ---- what the world looks like right now -------------------------------------------------------------
@@ -1249,7 +1255,7 @@ function talkAsk(said){const T=G.talk,tok=T.tok;T.wait=true;T.waitT=0;
 function talkLost(){const T=G.talk;T.wait=false;T.turn={line:T.turns?'...they lose the thread, stare at the sky a while, and wave you off.':'...they look at you, decide against it, and say nothing.',replies:[],end:true,act:{type:'none'}};T.pg=0;T.sel=0;
   if(!T.turns&&T.spec.legacy){const L=T.spec.legacy;G.talk=null;G.mode='play';L()}}
 function talkTurn(t){const T=G.talk,sp=T.spec,s=soulOf(sp.sid);T.wait=false;T.turns++;T.pg=0;T.sel=0;
-  t.line=asc(t.line)||'...';t.replies=(t.replies||[]).slice(0,3).map(r=>({text:asc(r.text).slice(0,60),act:r.act}));
+  t.line=asc(t.line)||'...';t.replies=(t.replies||[]).slice(0,3).map(r=>({text:clipWords(asc(r.text),100),act:r.act}));
   if(t.soul&&!s.gist){if(t.soul.title)s.title=asc(t.soul.title).slice(0,22);if(t.soul.gist)s.gist=asc(t.soul.gist).slice(0,220)}
   s.r=clamp((s.r||0)+(t.rapport|0),-10,10);T.rap+=(t.rapport|0);if(t.note){s.mem.push(asc(t.note).slice(0,100));s.mem=s.mem.slice(-8)}
   T.hist.push({who:sp.name,text:t.line});s.said=(s.said||[]).concat([t.line.slice(0,120)]).slice(-6);if(T.turns>=TALK.turnMax)t.end=true;
@@ -1311,18 +1317,18 @@ function updTalk(){const T=G.talk;if(!T){G.mode='play';return}if(T.wait){T.waitT
 // replies, each wrapped whole; if three long replies won't fit, the ones not picked shrink to one line
 function talkHead(){const T=G.talk,sp=T.spec,s=soulOf(sp.sid),nm=asc(sp.name).toUpperCase(),ti=asc(s.title||sp.title||'').toUpperCase();
   return ti?(nm.length+2+ti.length<=28?[nm+', '+ti]:[nm.slice(0,28),ti.slice(0,28)]):[nm.slice(0,28)]}
-function talkPages(){const T=G.talk;if(!T.turn)return[[]];const n=7-talkHead().length,L=wrapTxt(T.turn.line,28),p=[];for(let i=0;i<L.length;i+=n)p.push(L.slice(i,i+n));return p.length?p:[[]]}
+function talkPages(){const T=G.talk;if(!T.turn)return[[]];const n=8-talkHead().length,L=wrapPx(T.turn.line,230),p=[];for(let i=0;i<L.length;i+=n)p.push(L.slice(i,i+n));return p.length?p:[[]]}
 function drawTalk(){const T=G.talk;if(!T)return;px(ctx,'rgba(0,0,0,0.5)',0,0,PW,PH);
   px(ctx,'#000',4,2,248,84);ctx.strokeStyle='#ff7a2f';ctx.lineWidth=2;ctx.strokeRect(5,3,246,82);
   const hd=talkHead();hd.forEach((h,i)=>txt(h,12,8+i*10,i?'#a08870':'#ff7a2f'));const y0=10+hd.length*10;
   if(T.wait){txt('.'.repeat(1+((G.t>>4)%3)),12,y0,'#c8c0d8');if(T.waitT>120)txt('B: GIVE UP',244,72,'#5a4a6a','right');return}
-  const pages=talkPages(),pg=pages[Math.min(T.pg,pages.length-1)];pg.forEach((l,i)=>txt(l,12,y0+i*10,'#ffffff'));if(T.pg<pages.length-1){if((G.t>>4)%2)txt('>',244,74,'#ff7a2f','right');return}
+  const pages=talkPages(),pg=pages[Math.min(T.pg,pages.length-1)];pg.forEach((l,i)=>dtxt(l,12,y0+i*9,'#ffffff'));if(T.pg<pages.length-1){if((G.t>>4)%2)txt('>',244,74,'#ff7a2f','right');return}
   const o=talkOpts();if(!o.length)return;
   px(ctx,'#000',4,90,248,84);ctx.strokeStyle='#7fffd4';ctx.lineWidth=1;ctx.strokeRect(4.5,90.5,247,83);
-  const R=o.filter(r=>!r.leave||o.length===1),room=o.length>1?66:78;let W=R.map(r=>wrapTxt(r.text,29));const tot=()=>W.reduce((a,l)=>a+l.length*10+3,0);
-  if(tot()>room)W=W.map((l,i)=>i===T.sel||l.length<2?l:[l[0].slice(0,27)+'..']);
-  let y=94;R.forEach((r,i)=>{const on=i===T.sel,L=W[i];if(on){px(ctx,'#2a4a44',6,y-1,244,L.length*10+1);px(ctx,'#7fffd4',8,y+2,3,3)}L.forEach((l,j)=>txt(l,13,y+j*10,on?'#7fffd4':'#c8c0d8'));y+=L.length*10+3});
-  if(o.length>1){const b=o.length-1,yy=162,on=T.sel===b;if(on){px(ctx,'#2a4a44',6,yy-1,244,10);px(ctx,'#7fffd4',8,yy+2,3,3)}txt('LEAVE',13,yy,on?'#7fffd4':'#8a7a9a')}}
+  const R=o.filter(r=>!r.leave||o.length===1),room=o.length>1?66:78;let W=R.map(r=>wrapPx(r.text,226));const tot=()=>W.reduce((a,l)=>a+l.length*9+4,0);
+  if(tot()>room)W=W.map((l,i)=>i===T.sel||l.length<2?l:[l[0]+' ...']);
+  let y=95;R.forEach((r,i)=>{const on=i===T.sel,L=W[i];if(on){px(ctx,'#2a4a44',6,y-2,244,L.length*9+2);px(ctx,'#7fffd4',8,y+1,3,3)}L.forEach((l,j)=>dtxt(l,14,y+j*9,on?'#7fffd4':'#c8c0d8'));y+=L.length*9+4});
+  if(o.length>1){const b=o.length-1,yy=162,on=T.sel===b;if(on){px(ctx,'#2a4a44',6,yy-1,244,10);px(ctx,'#7fffd4',8,yy+2,3,3)}dtxt('LEAVE',14,yy,on?'#7fffd4':'#8a7a9a')}}
 
 // ---- story scenes rewritten live (same speakers, same facts), fetched ahead so they never wait ---------
 const SCENE_MUST={opening:['Wren is Old Rowan\'s apprentice','27 holes, played in order','the King cheated with foot faults and threw his bag in front of his disc','an honest round breaks each seal'],
@@ -1332,7 +1338,7 @@ const SCENE_MUST={opening:['Wren is Old Rowan\'s apprentice','27 holes, played i
 const SCENE_LIVE={};
 function scenePrefetch(name){if(!TALK.live||!SCENES[name]||SCENE_LIVE[name])return;SCENE_LIVE[name]='wait';
   talkPost('/scene',{scene:{name,pages:SCENES[name],must:SCENE_MUST[name]||[]},world:S?talkWorld():{}}).then(j=>{if(j&&Array.isArray(j.pages)&&j.pages.length===SCENES[name].length)SCENE_LIVE[name]=j.pages.map(asc);else delete SCENE_LIVE[name]},()=>{delete SCENE_LIVE[name]})}
-function scenePages(name){const L=SCENE_LIVE[name];if(Array.isArray(L)){delete SCENE_LIVE[name];return SCENES[name].map((p,i)=>[p[0],p[1],L[i]&&wrapTxt(L[i],28).length<=5?L[i]:p[2]])}return SCENES[name]}  // a page that wouldn't fit five lines keeps its written text
+function scenePages(name){const L=SCENE_LIVE[name];if(Array.isArray(L)){delete SCENE_LIVE[name];return SCENES[name].map((p,i)=>[p[0],p[1],L[i]&&wrapPx(L[i],236).length<=5?L[i]:p[2]])}return SCENES[name]}  // a page that wouldn't fit five lines keeps its written text
 
 // ---- everyone else who speaks: the fixed characters, cave keepers and the places themselves ----------------
 // Each has a card for live talk. Their written lines are the fallback, and (for tips, quest steps and payouts) the
@@ -1868,7 +1874,7 @@ function drawSceneArt(bg,t){const cx=128,cy=74;
     else for(let i=0;i<27;i++){const a=i/27*6.283+t*0.004,r=30+(i%3)*10;px(ctx,'#ffc040',Math.round(cx+Math.cos(a)*r),Math.round(cy+Math.sin(a)*r*0.6),3,3)}}}
 function drawScene(){const sc=G.scene;if(!sc)return;const pg=sc.pages[Math.min(sc.i,sc.pages.length-1)];px(ctx,'#000',0,0,W,H);drawSceneArt(pg[0],G.t);
   px(ctx,'#000',0,150,W,82);px(ctx,'#ff7a2f',4,152,W-8,1);let y=158;if(pg[1]){txt(pg[1],10,y,'#ff9a50');y+=12}
-  const lines=paginate(pg[2])[0].concat(paginate(pg[2]).slice(1).flat()),n=Math.floor(sc.ch);let used=0;for(const ln of lines){const sh=ln.slice(0,Math.max(0,n-used));used+=ln.length+1;txt(sh,10,y,'#ffffff');y+=11}
+  const lines=wrapPx(pg[2],236),n=Math.floor(sc.ch);let used=0;for(const ln of lines){const sh=ln.slice(0,Math.max(0,n-used));used+=ln.length+1;dtxt(sh,10,y,'#ffffff');y+=11}
   txt((sc.i+1)+'/'+sc.pages.length,250,4,'#6a5a7a','right');txt('START: SKIP',6,4,'#6a5a7a');if(sc.ch>=pg[2].length&&(G.t>>4)%2)px(ctx,'#ff7a2f',242,222,6,4)}
 
 // ================= MEDALS AND RECORDS =================
@@ -2481,8 +2487,8 @@ function updBossDie(){const b=G.bossDie;b.t++;if(b.t%6===0){const x=b.x+(R()-0.5
 function winGame(){S.won=1;S.nightWon=S.ng||0;save();playScene('ending',()=>{G.mode='win';G.winT=0;jingle('win','title')})}
 
 // ================= DIALOG =================
-function paginate(t){const words=t.split(' '),lines=[];let cur='';for(const w of words){if((cur+' '+w).trim().length>28){lines.push(cur);cur=w}else cur=(cur+' '+w).trim()}if(cur)lines.push(cur);const pages=[];for(let i=0;i<lines.length;i+=4)pages.push(lines.slice(i,i+4));return pages}
-function say(t,after){if(G.bf)G.bf.flip=0;G.dlg={pages:paginate(t),pi:0,ch:0,after,len:0};G.mode='dialog'}
+function paginate(t){const lines=wrapPx(t,224),pages=[];for(let i=0;i<lines.length;i+=4)pages.push(lines.slice(i,i+4));return pages.length?pages:[['']]}
+function say(t,after){if(G.bf)G.bf.flip=0;const pages=paginate(t);G.dlg={pages,pi:0,ch:0,after,len:pages[0].join('').length};G.mode='dialog'}
 function updDialog(){const d=G.dlg,len=d.pages[d.pi].join('').length;d.len=len;
   if(d.ch<len){d.ch+=1;if(G.t%3===0)sfx('text')}
   if(d.opts&&d.pi===d.pages.length-1&&d.ch>=len){if(IN.pu){d.sel=(d.sel+d.opts.length-1)%d.opts.length;sfx('text')}if(IN.pd){d.sel=(d.sel+1)%d.opts.length;sfx('text')}if(IN.pa||IN.pi){const o=d.opts[d.sel];G.mode='play';G.dlg=null;P.atkHeld=0;sfx('sel');o[1]()}return}
@@ -2875,10 +2881,10 @@ function drawDuelHUD(){const D=G.duel,ch=G.ents.find(e=>e.champ);px(ctx,'rgba(0,
 function drawBuffs(){if(G.room&&(G.mode==='play'||G.mode==='hold')){const mx=stMax();if(P.st<mx-0.5){const w=14,f=Math.round(w*P.st/mx),x=Math.round(P.x+1),y=Math.round(P.y-6-(P.z||0));px(ctx,'#000',x-1,y-1,w+2,4);px(ctx,P.winded?((G.t>>3)%2?'#ff5040':'#a03020'):P.st>100?'#f4f4ec':'#60d860',x,y,f,2)}}if(S.relics.echo&&S.echoLeft>0){relicIcon('echo',3,PH-44);txt(''+S.echoLeft,20,PH-40,'#7fffd4')}let i=0;for(const [k,c,m] of [['swift','#3070ff',1200],['iron','#ff8030',2400],['spring','#80f0a0',1800],['frostAura','#a0e8ff',1200],['vigor','#40e060',1800],['giant','#9040c0',900],['ghost','#e8e8f8',600],['tiny','#ff80ff',600],['flip','#ff80ff',420],['rainbow','#ff80ff',600],['chill','#80d0ff',150],['sticky','#e8e4c8',30]]){const v=G.bf[k];if(v>0){const y=PH-8-i*6;px(ctx,'#000',4,y,34,4);px(ctx,c,5,y+1,Math.round(32*v/m),2);i++}}}
 function drawWarp(){const w=G.warp;px(ctx,'rgba(8,10,24,0.94)',20,10,216,156);txt('WIND WHISTLE: WARP TO',128,18,'#a0e0ff','center');const st=Math.max(0,Math.min(w.i-5,w.o.length-11));w.o.slice(st,st+11).forEach((o,j)=>{const i=st+j;txt(o.n,40,36+j*11,i===w.i?'#ffffff':'#7a8aaa');if(i===w.i)txt('>',28,36+j*11,'#7fffd4')})}
 function drawDialog(){const d=G.dlg,top=P.y>80,by=top?6:PH-64;px(ctx,'#000',6,by,244,58);ctx.strokeStyle='#ff7a2f';ctx.lineWidth=2;ctx.strokeRect(7,by+1,242,56);
-  const lines=d.pages[d.pi];let n=Math.floor(d.ch);for(let i=0;i<lines.length;i++){const s=lines[i].slice(0,Math.max(0,n));n-=lines[i].length;txt(s,14,by+8+i*12,'#ffffff')}
+  const lines=d.pages[d.pi];let n=Math.floor(d.ch);for(let i=0;i<lines.length;i++){const s=lines[i].slice(0,Math.max(0,n));n-=lines[i].length;dtxt(s,14,by+8+i*11,'#ffffff')}
   if(d.ch>=d.len&&!(d.opts&&d.pi===d.pages.length-1)&&(G.t>>4)%2)txt('>',240,by+46,'#ff7a2f');
   if(d.opts&&d.pi===d.pages.length-1&&d.ch>=d.len){const n=d.opts.length,h=8+n*12,oy=top?by+62:by-h-4;px(ctx,'#000',40,oy,210,h);ctx.strokeStyle='#7fffd4';ctx.lineWidth=1;ctx.strokeRect(40.5,oy+0.5,209,h-1);
-    d.opts.forEach((o,i)=>{const on=i===d.sel;if(on)px(ctx,'#2a4a44',42,oy+3+i*12,206,11);txt((on?'> ':'  ')+o[0],46,oy+5+i*12,on?'#7fffd4':'#c8c0d8')})}}
+    d.opts.forEach((o,i)=>{const on=i===d.sel;if(on)px(ctx,'#2a4a44',42,oy+3+i*12,206,11);dtxt((on?'> ':'  ')+o[0],46,oy+6+i*12,on?'#7fffd4':'#c8c0d8')})}}
 function drawMap(x0,y0,big){const r=G.room;
   if(r.kind==='cav'){const C=CAVS[r.cv],cw=big?16:8,chh=big?8:5,ox=x0+((big?216:72)-9*cw)/2;for(const k of C.cells.keys()){const q=k.split(',').map(Number),vis=S.cvis.includes('c'+r.cv+':'+k);if(vis)px(ctx,'#5a4a3a',ox+q[0]*cw,y0+q[1]*chh,cw-1,chh-1);
       if(vis&&C.mouths.some(m=>m.gx===q[0]&&m.gy===q[1]))px(ctx,'#a0e060',ox+q[0]*cw+1,y0+q[1]*chh+1,2,2);if((S.items.lamp||S.relics.lens)&&C.rwc[0]===q[0]&&C.rwc[1]===q[1]&&!S.cavr.includes(r.cv))px(ctx,'#ffe060',ox+q[0]*cw+cw-3,y0+q[1]*chh+1,2,2);
